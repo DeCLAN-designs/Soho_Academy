@@ -46,17 +46,17 @@ const ensureRoutesTable = () => {
 
 const mapRouteRow = (row) => ({
   id: row.id,
-  routeId: row.route_id,
-  routeName: row.route_name,
+  routeId: row.route_id ?? row.routeCode,
+  routeName: row.route_name ?? row.routeName,
   description: row.description,
-  vehiclePlate: row.vehicle_plate,
-  vehicleModel: row.vehicle_model,
-  assignedDriver: row.assigned_driver,
-  assignedAssistant: row.assigned_assistant,
-  totalStops: row.total_stops,
+  vehiclePlate: row.vehicle_plate ?? row.vehiclePlate ?? null,
+  vehicleModel: row.vehicle_model ?? row.vehicleModel ?? null,
+  assignedDriver: row.assigned_driver ?? row.assignedDriver ?? null,
+  assignedAssistant: row.assigned_assistant ?? row.assignedAssistant ?? null,
+  totalStops: row.total_stops ?? row.totalStops ?? 0,
   status: row.status,
-  createdAt: row.created_at,
-  updatedAt: row.updated_at,
+  createdAt: row.created_at ?? row.createdAt,
+  updatedAt: row.updated_at ?? row.updatedAt,
 });
 
 const normalizeRouteId = (routeId) => String(routeId || "").trim();
@@ -65,19 +65,7 @@ const listRoutes = async () => {
   await ensureRoutesTable();
 
   const [rows] = await pool.query(`
-    SELECT
-      id,
-      route_id,
-      route_name,
-      description,
-      vehicle_plate,
-      vehicle_model,
-      assigned_driver,
-      assigned_assistant,
-      total_stops,
-      status,
-      created_at,
-      updated_at
+    SELECT *
     FROM routes
     ORDER BY id ASC
   `);
