@@ -32,6 +32,11 @@ describe("routes.service listRoutes", () => {
         [],
       ])
       .mockResolvedValueOnce([
+        ["id", "routeId", "plate_number", "driverUserId", "assistantUserId", "status"].map((Field) => ({ Field })),
+        [],
+      ])
+      .mockResolvedValueOnce([[], []])
+      .mockResolvedValueOnce([
         [
           {
             id: 8,
@@ -41,7 +46,12 @@ describe("routes.service listRoutes", () => {
           },
         ],
         [],
-      ]);
+      ])
+      .mockResolvedValueOnce([
+        ["id", "routeId", "plate_number", "driverUserId", "assistantUserId", "status"].map((Field) => ({ Field })),
+        [],
+      ])
+      .mockResolvedValueOnce([[], []]);
 
     await expect(listRoutes()).resolves.toEqual([
       {
@@ -143,5 +153,109 @@ describe("routes.service listRoutes", () => {
     expect(insertCall[0]).toContain("`routeName`");
     expect(insertCall[0]).not.toContain("`route_id`");
     expect(insertCall[1]).toContain(5);
+  });
+
+  test("returns active relational assignments with route details", async () => {
+    pool.query
+      .mockResolvedValueOnce([[], []])
+      .mockResolvedValueOnce([
+        [
+          {
+            id: 7,
+            routeCode: "RT-007",
+            routeName: "North Route",
+            status: "active",
+          },
+        ],
+        [],
+      ])
+      .mockResolvedValueOnce([
+        ["id", "routeId", "plate_number", "driverUserId", "assistantUserId", "status"].map((Field) => ({ Field })),
+        [],
+      ])
+      .mockResolvedValueOnce([
+        [
+          {
+            route_id: 7,
+            vehicle_plate: "KBN 876F",
+            assigned_driver: "Cynthia Ruthrock",
+            assigned_assistant: "Alex Assistant",
+          },
+        ],
+        [],
+      ]);
+
+    await expect(listRoutes()).resolves.toMatchObject([
+      {
+        id: 7,
+        vehiclePlate: "KBN 876F",
+        assignedDriver: "Cynthia Ruthrock",
+        assignedAssistant: "Alex Assistant",
+      },
+    ]);
+  });
+
+  test("stores assignments against route IDs and staff user IDs", async () => {
+    pool.query
+      .mockResolvedValueOnce([[], []])
+      .mockResolvedValueOnce([
+        ["id", "routeCode", "routeName", "description", "createdByUserId", "status"].map((Field) => ({ Field })),
+        [],
+      ])
+      .mockResolvedValueOnce([[{ next_id: 8 }], []])
+      .mockResolvedValueOnce([{ insertId: 12 }, []])
+      .mockResolvedValueOnce([
+        ["id", "routeId", "plate_number", "driverUserId", "assistantUserId", "status", "createdByUserId"].map((Field) => ({ Field })),
+        [],
+      ])
+      .mockResolvedValueOnce([[{ id: 21 }], []])
+      .mockResolvedValueOnce([[{ id: 22 }], []])
+      .mockResolvedValueOnce([[], []])
+      .mockResolvedValueOnce([{ insertId: 30 }, []])
+      .mockResolvedValueOnce([
+        [
+          {
+            id: 12,
+            routeCode: "RT-008",
+            routeName: "West Route",
+            description: "School pickup",
+            status: "Active",
+          },
+        ],
+        [],
+      ])
+      .mockResolvedValueOnce([
+        [
+          {
+            route_id: 12,
+            vehicle_plate: "KBN 876F",
+            assigned_driver: "Cynthia Ruthrock",
+            assigned_assistant: "Alex Assistant",
+          },
+        ],
+        [],
+      ]);
+
+    await expect(
+      createRoute({
+        payload: {
+          routeName: "West Route",
+          description: "School pickup",
+          vehiclePlate: "KBN 876F",
+          assignedDriver: "Cynthia Ruthrock",
+          assignedAssistant: "Alex Assistant",
+          status: "Active",
+          createdByUserId: 5,
+        },
+      })
+    ).resolves.toMatchObject({
+      id: 12,
+      vehiclePlate: "KBN 876F",
+      assignedDriver: "Cynthia Ruthrock",
+      assignedAssistant: "Alex Assistant",
+    });
+
+    expect(pool.query.mock.calls[8][0]).toContain("INSERT INTO route_assignments");
+    expect(pool.query.mock.calls[8][1]).toEqual([12, "KBN 876F", 21, 22, "active", 5]);
   });
 });

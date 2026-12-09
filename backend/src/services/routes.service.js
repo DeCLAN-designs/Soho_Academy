@@ -4,6 +4,7 @@ const ROUTE_STATUSES = new Set(["Active", "Inactive", "Draft"]);
 
 let ensureRoutesTablesPromise;
 let routeColumnsPromise;
+let routeAssignmentColumnsPromise;
 
 const ensureRoutesTable = () => {
   if (!ensureRoutesTablesPromise) {
@@ -62,6 +63,177 @@ const findRouteColumn = (columns, ...names) =>
 
 const quoteIdentifier = (identifier) => `\`${identifier.replace(/`/g, "``")}\``;
 
+const getRouteAssignmentColumns = async () => {
+  if (!routeAssignmentColumnsPromise) {
+    routeAssignmentColumnsPromise = pool
+      .query("SHOW COLUMNS FROM route_assignments")
+      .then(([rows]) => new Set(rows.map((row) => row.Field)));
+  }
+
+  return routeAssignmentColumnsPromise;
+};
+
+const getRouteAssignments = async (routeIds) => {
+  if (!routeIds.length) return new Map();
+
+  const columns = await getRouteAssignmentColumns();
+  const routeIdColumn = findRouteColumn(columns, "routeId", "route_id");
+  const plateColumn = findRouteColumn(columns, "plate_number", "numberPlate", "vehicle_plate");
+  const driverColumn = findRouteColumn(columns, "driverUserId", "driver_user_id");
+  const assistantColumn = findRouteColumn(columns, "assistantUserId", "assistant_user_id");
+  const statusColumn = findRouteColumn(columns, "status");
+
+  if (!routeIdColumn || !plateColumn || !driverColumn || !statusColumn) {
+    const error = new Error("The route_assignments table is missing required columns.");
+    error.code = "ROUTE_ASSIGNMENTS_SCHEMA_INVALID";
+    throw error;
+  }
+
+  const idColumn = findRouteColumn(columns, "id");
+  const orderBy = idColumn ? `ra.${quoteIdentifier(idColumn)} DESC` : `ra.${quoteIdentifier(routeIdColumn)} ASC`;
+  const assistantSelect = assistantColumn
+    ? `CONCAT_WS(' ', NULLIF(TRIM(a.firstName), ''), NULLIF(TRIM(a.lastName), ''))`
+    : "NULL";
+  const [rows] = await pool.query(
+    `
+      SELECT
+        ra.${quoteIdentifier(routeIdColumn)} AS route_id,
+        ra.${quoteIdentifier(plateColumn)} AS vehicle_plate,
+        CONCAT_WS(' ', NULLIF(TRIM(d.firstName), ''), NULLIF(TRIM(d.lastName), '')) AS assigned_driver,
+        ${assistantSelect} AS assigned_assistant
+      FROM route_assignments ra
+      LEFT JOIN users d ON d.id = ra.${quoteIdentifier(driverColumn)}
+      ${assistantColumn ? `LEFT JOIN users a ON a.id = ra.${quoteIdentifier(assistantColumn)}` : ""}
+      WHERE LOWER(ra.${quoteIdentifier(statusColumn)}) = 'active'
+        AND ra.${quoteIdentifier(routeIdColumn)} IN (${routeIds.map(() => "?").join(", ")})
+      ORDER BY ${orderBy}
+    `,
+    routeIds
+  );
+
+  const assignments = new Map();
+  for (const row of rows) {
+    if (!assignments.has(Number(row.route_id))) {
+      assignments.set(Number(row.route_id), row);
+    }
+  }
+  return assignments;
+};
+
+const resolveAssignedUserId = async (name, role) => {
+  const [rows] = await pool.query(
+    `
+      SELECT id
+      FROM users
+      WHERE role = ?
+        AND CONCAT_WS(' ', NULLIF(TRIM(firstName), ''), NULLIF(TRIM(lastName), '')) = ?
+      LIMIT 1
+    `,
+    [role, name]
+  );
+
+  if (!rows.length) {
+    const error = new Error(`Selected ${role.toLowerCase()} was not found.`);
+    error.code = "INVALID_ROUTE_ASSIGNMENT";
+    throw error;
+  }
+  return rows[0].id;
+};
+
+const persistRouteAssignment = async ({ routeId, payload, currentRoute, columns }) => {
+  const assignmentKeys = ["vehiclePlate", "assignedDriver", "assignedAssistant"];
+  if (!assignmentKeys.some((key) => payload[key] !== undefined)) return;
+
+  const routeHasAssignments = [
+    findRouteColumn(columns, "vehicle_plate", "vehiclePlate"),
+    findRouteColumn(columns, "assigned_driver", "assignedDriver"),
+    findRouteColumn(columns, "assigned_assistant", "assignedAssistant"),
+  ].every(Boolean);
+  if (routeHasAssignments) return;
+
+  const plate = String(payload.vehiclePlate ?? currentRoute?.vehiclePlate ?? "").trim();
+  const driver = String(payload.assignedDriver ?? currentRoute?.assignedDriver ?? "").trim();
+  const assistant = String(payload.assignedAssistant ?? currentRoute?.assignedAssistant ?? "").trim();
+  const routeAssignmentColumns = await getRouteAssignmentColumns();
+  const routeIdColumn = findRouteColumn(routeAssignmentColumns, "routeId", "route_id");
+  const plateColumn = findRouteColumn(routeAssignmentColumns, "plate_number", "numberPlate", "vehicle_plate");
+  const driverColumn = findRouteColumn(routeAssignmentColumns, "driverUserId", "driver_user_id");
+  const assistantColumn = findRouteColumn(routeAssignmentColumns, "assistantUserId", "assistant_user_id");
+  const statusColumn = findRouteColumn(routeAssignmentColumns, "status");
+  const creatorColumn = findRouteColumn(routeAssignmentColumns, "createdByUserId", "created_by_user_id");
+  const idColumn = findRouteColumn(routeAssignmentColumns, "id");
+  const explicitlyCleared =
+    payload.assignedDriver !== undefined &&
+    payload.assignedAssistant !== undefined &&
+    !String(payload.assignedDriver || "").trim() &&
+    !String(payload.assignedAssistant || "").trim();
+
+  if (!routeIdColumn || !plateColumn || !driverColumn || !statusColumn) {
+    const error = new Error("The route_assignments table is missing required columns.");
+    error.code = "ROUTE_ASSIGNMENTS_SCHEMA_INVALID";
+    throw error;
+  }
+
+  if (explicitlyCleared || (!plate && !driver && !assistant)) {
+    await pool.query(
+      `UPDATE route_assignments SET ${quoteIdentifier(statusColumn)} = 'inactive' WHERE ${quoteIdentifier(routeIdColumn)} = ? AND LOWER(${quoteIdentifier(statusColumn)}) = 'active'`,
+      [routeId]
+    );
+    return;
+  }
+
+  if (!plate || !driver) {
+    const error = new Error("A vehicle and driver are required for a route assignment.");
+    error.code = "INVALID_ROUTE_ASSIGNMENT";
+    throw error;
+  }
+
+  const driverUserId = await resolveAssignedUserId(driver, "Driver");
+  const assistantUserId = assistant
+    ? await resolveAssignedUserId(assistant, "Bus Assistant")
+    : null;
+  const [existingRows] = await pool.query(
+    `
+      SELECT ${idColumn ? quoteIdentifier(idColumn) : "1"} AS id
+      FROM route_assignments
+      WHERE ${quoteIdentifier(routeIdColumn)} = ?
+        AND LOWER(${quoteIdentifier(statusColumn)}) = 'active'
+      ORDER BY ${idColumn ? `${quoteIdentifier(idColumn)} DESC` : `${quoteIdentifier(routeIdColumn)} ASC`}
+      LIMIT 1
+    `,
+    [routeId]
+  );
+
+  const assignmentValues = [
+    [plateColumn, plate],
+    [driverColumn, driverUserId],
+    [assistantColumn, assistantUserId],
+  ].filter(([column]) => column);
+
+  if (existingRows.length) {
+    const assignments = assignmentValues.map(
+      ([column]) => `${quoteIdentifier(column)} = ?`
+    );
+    await pool.query(
+      `UPDATE route_assignments SET ${assignments.join(", ")} WHERE ${quoteIdentifier(idColumn)} = ?`,
+      [...assignmentValues.map(([, value]) => value), existingRows[0].id]
+    );
+    return;
+  }
+
+  const insertValues = [
+    [routeIdColumn, routeId],
+    ...assignmentValues,
+    [statusColumn, "active"],
+    [creatorColumn, payload.createdByUserId],
+  ].filter(([column, value]) => column && value !== undefined);
+  const insertColumns = insertValues.map(([column]) => quoteIdentifier(column));
+  await pool.query(
+    `INSERT INTO route_assignments (${insertColumns.join(", ")}) VALUES (${insertValues.map(() => "?").join(", ")})`,
+    insertValues.map(([, value]) => value)
+  );
+};
+
 const mapRouteRow = (row) => ({
   id: row.id,
   routeId: row.route_id ?? row.routeCode,
@@ -77,6 +249,17 @@ const mapRouteRow = (row) => ({
   updatedAt: row.updated_at ?? row.updatedAt,
 });
 
+const hasFlatAssignmentColumns = (row) =>
+  ["vehicle_plate", "vehiclePlate"].some((column) =>
+    Object.prototype.hasOwnProperty.call(row, column)
+  ) &&
+  ["assigned_driver", "assignedDriver"].some((column) =>
+    Object.prototype.hasOwnProperty.call(row, column)
+  ) &&
+  ["assigned_assistant", "assignedAssistant"].some((column) =>
+    Object.prototype.hasOwnProperty.call(row, column)
+  );
+
 const normalizeRouteId = (routeId) => String(routeId || "").trim();
 
 const listRoutes = async () => {
@@ -88,7 +271,19 @@ const listRoutes = async () => {
     ORDER BY id ASC
   `);
 
-  return rows.map(mapRouteRow);
+  const rowsWithoutFlatAssignments = rows.filter((row) => !hasFlatAssignmentColumns(row));
+  const assignments = rowsWithoutFlatAssignments.length
+    ? await getRouteAssignments(rowsWithoutFlatAssignments.map((row) => Number(row.id)))
+    : new Map();
+  return rows.map((row) => {
+    const assignment = assignments.get(Number(row.id));
+    return mapRouteRow({
+      ...row,
+      vehicle_plate: row.vehicle_plate ?? row.vehiclePlate ?? assignment?.vehicle_plate,
+      assigned_driver: row.assigned_driver ?? row.assignedDriver ?? assignment?.assigned_driver,
+      assigned_assistant: row.assigned_assistant ?? row.assignedAssistant ?? assignment?.assigned_assistant,
+    });
+  });
 };
 
 const createRoute = async ({ payload }) => {
@@ -146,17 +341,12 @@ const createRoute = async ({ payload }) => {
       insertValues
     );
 
-    const [rows] = await pool.query(
-      `
-        SELECT *
-        FROM routes
-        WHERE id = ?
-        LIMIT 1
-      `,
-      [result.insertId]
-    );
-
-    return mapRouteRow(rows[0]);
+    await persistRouteAssignment({
+      routeId: result.insertId,
+      payload,
+      columns,
+    });
+    return getRouteById({ id: result.insertId });
   } catch (error) {
     if (error && error.code === "ER_DUP_ENTRY") {
       const duplicateError = new Error("Route ID already exists.");
@@ -181,7 +371,18 @@ const getRouteById = async ({ id }) => {
     [id]
   );
 
-  return rows.length > 0 ? mapRouteRow(rows[0]) : null;
+  if (!rows.length) return null;
+
+  const assignments = hasFlatAssignmentColumns(rows[0])
+    ? new Map()
+    : await getRouteAssignments([Number(id)]);
+  const assignment = assignments.get(Number(id));
+  return mapRouteRow({
+    ...rows[0],
+    vehicle_plate: rows[0].vehicle_plate ?? rows[0].vehiclePlate ?? assignment?.vehicle_plate,
+    assigned_driver: rows[0].assigned_driver ?? rows[0].assignedDriver ?? assignment?.assigned_driver,
+    assigned_assistant: rows[0].assigned_assistant ?? rows[0].assignedAssistant ?? assignment?.assigned_assistant,
+  });
 };
 
 const updateRoute = async ({ id, payload }) => {
@@ -247,20 +448,24 @@ const updateRoute = async ({ id, payload }) => {
     addField(findRouteColumn(columns, "status"), payload.status);
   }
 
-  if (fields.length === 0) {
-    return currentRoute;
+  if (fields.length > 0) {
+    values.push(id);
+    await pool.query(
+      `
+        UPDATE routes
+        SET ${fields.join(", ")}
+        WHERE id = ?
+      `,
+      values
+    );
   }
 
-  values.push(id);
-
-  await pool.query(
-    `
-      UPDATE routes
-      SET ${fields.join(", ")}
-      WHERE id = ?
-    `,
-    values
-  );
+  await persistRouteAssignment({
+    routeId: id,
+    payload: { ...payload, createdByUserId: payload.createdByUserId },
+    currentRoute,
+    columns,
+  });
 
   return getRouteById({ id });
 };
@@ -294,6 +499,15 @@ const updateRouteStatus = async ({ id, status }) => {
 
 const deleteRoute = async ({ id }) => {
   await ensureRoutesTable();
+
+  const assignmentColumns = await getRouteAssignmentColumns();
+  const routeIdColumn = findRouteColumn(assignmentColumns, "routeId", "route_id");
+  if (routeIdColumn) {
+    await pool.query(
+      `DELETE FROM route_assignments WHERE ${quoteIdentifier(routeIdColumn)} = ?`,
+      [id]
+    );
+  }
 
   const [result] = await pool.query(`DELETE FROM routes WHERE id = ?`, [id]);
 

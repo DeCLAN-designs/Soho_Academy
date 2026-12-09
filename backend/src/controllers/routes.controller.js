@@ -23,6 +23,10 @@ const handleRouteError = (res, error, fallbackMessage) => {
     return res.status(409).json({ message: "Route ID already exists." });
   }
 
+  if (error && error.code === "INVALID_ROUTE_ASSIGNMENT") {
+    return res.status(400).json({ message: error.message });
+  }
+
   console.error(fallbackMessage, error);
   return res.status(500).json({ message: fallbackMessage });
 };
@@ -62,7 +66,10 @@ const putRoute = async (req, res) => {
   try {
     const route = await updateRoute({
       id: Number(req.params.id),
-      payload: req.body || {},
+      payload: {
+        ...(req.body || {}),
+        createdByUserId: Number(req.user.sub),
+      },
     });
     return res.status(200).json({
       success: true,
