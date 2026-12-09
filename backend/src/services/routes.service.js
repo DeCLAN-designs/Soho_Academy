@@ -3,6 +3,7 @@ const pool = require("../config/db.js");
 const ROUTE_STATUSES = new Set(["Active", "Inactive", "Draft"]);
 
 let ensureRoutesTablesPromise;
+let routeColumnsPromise;
 
 const ensureRoutesTable = () => {
   if (!ensureRoutesTablesPromise) {
@@ -44,6 +45,23 @@ const ensureRoutesTable = () => {
   return ensureRoutesTablesPromise;
 };
 
+const getRouteColumns = async () => {
+  await ensureRoutesTable();
+
+  if (!routeColumnsPromise) {
+    routeColumnsPromise = pool
+      .query("SHOW COLUMNS FROM routes")
+      .then(([rows]) => new Set(rows.map((row) => row.Field)));
+  }
+
+  return routeColumnsPromise;
+};
+
+const findRouteColumn = (columns, ...names) =>
+  names.find((name) => columns.has(name));
+
+const quoteIdentifier = (identifier) => `\`${identifier.replace(/`/g, "``")}\``;
+
 const mapRouteRow = (row) => ({
   id: row.id,
   routeId: row.route_id ?? row.routeCode,
@@ -74,7 +92,7 @@ const listRoutes = async () => {
 };
 
 const createRoute = async ({ payload }) => {
-  await ensureRoutesTable();
+  const columns = await getRouteColumns();
 
   const routeName = String(payload.routeName || "").trim();
   if (!routeName) {
@@ -83,7 +101,18 @@ const createRoute = async ({ payload }) => {
     throw error;
   }
 
-  const routeId = normalizeRouteId(payload.routeId || "") || null;
+  let routeId = normalizeRouteId(payload.routeId || "") || null;
+  const routeIdColumn = findRouteColumn(columns, "route_id", "routeCode");
+  if (!routeId && routeIdColumn) {
+    const quotedColumn = quoteIdentifier(routeIdColumn);
+    const [rows] = await pool.query(`
+      SELECT COALESCE(MAX(CAST(SUBSTRING(${quotedColumn}, 4) AS UNSIGNED)), 0) + 1 AS next_id
+      FROM routes
+      WHERE ${quotedColumn} REGEXP '^RT-[0-9]+$'
+    `);
+    routeId = `RT-${String(rows[0].next_id).padStart(3, "0")}`;
+  }
+
   const normalizedPayload = {
     route_name: routeName,
     description: payload.description || "",
@@ -96,31 +125,25 @@ const createRoute = async ({ payload }) => {
   };
 
   try {
+    const routeValues = [
+      [routeIdColumn, routeId],
+      [findRouteColumn(columns, "route_name", "routeName"), normalizedPayload.route_name],
+      [findRouteColumn(columns, "description"), normalizedPayload.description],
+      [findRouteColumn(columns, "vehicle_plate", "vehiclePlate"), normalizedPayload.vehicle_plate],
+      [findRouteColumn(columns, "vehicle_model", "vehicleModel"), normalizedPayload.vehicle_model],
+      [findRouteColumn(columns, "assigned_driver", "assignedDriver"), normalizedPayload.assigned_driver],
+      [findRouteColumn(columns, "assigned_assistant", "assignedAssistant"), normalizedPayload.assigned_assistant],
+      [findRouteColumn(columns, "total_stops", "totalStops"), normalizedPayload.total_stops],
+      [findRouteColumn(columns, "status"), normalizedPayload.status],
+      [findRouteColumn(columns, "created_by_user_id", "createdByUserId"), payload.createdByUserId],
+    ].filter(([column, value]) => column && value !== undefined);
+
+    const insertColumns = routeValues.map(([column]) => quoteIdentifier(column));
+    const insertValues = routeValues.map(([, value]) => value);
+    const placeholders = insertValues.map(() => "?").join(", ");
     const [result] = await pool.query(
-      `
-        INSERT INTO routes (
-          route_id,
-          route_name,
-          description,
-          vehicle_plate,
-          vehicle_model,
-          assigned_driver,
-          assigned_assistant,
-          total_stops,
-          status
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `,
-      [
-        routeId,
-        normalizedPayload.route_name,
-        normalizedPayload.description,
-        normalizedPayload.vehicle_plate,
-        normalizedPayload.vehicle_model,
-        normalizedPayload.assigned_driver,
-        normalizedPayload.assigned_assistant,
-        normalizedPayload.total_stops,
-        normalizedPayload.status,
-      ]
+      `INSERT INTO routes (${insertColumns.join(", ")}) VALUES (${placeholders})`,
+      insertValues
     );
 
     const [rows] = await pool.query(
@@ -162,7 +185,7 @@ const getRouteById = async ({ id }) => {
 };
 
 const updateRoute = async ({ id, payload }) => {
-  await ensureRoutesTable();
+  const columns = await getRouteColumns();
 
   const currentRoute = await getRouteById({ id });
   if (!currentRoute) {
@@ -173,40 +196,45 @@ const updateRoute = async ({ id, payload }) => {
 
   const fields = [];
   const values = [];
+  const addField = (column, value) => {
+    if (column) {
+      fields.push(`${quoteIdentifier(column)} = ?`);
+      values.push(value);
+    }
+  };
 
   if (payload.routeName !== undefined) {
-    fields.push("route_name = ?");
-    values.push(String(payload.routeName || "").trim());
+    addField(
+      findRouteColumn(columns, "route_name", "routeName"),
+      String(payload.routeName || "").trim()
+    );
   }
 
   if (payload.description !== undefined) {
-    fields.push("description = ?");
-    values.push(payload.description || "");
+    addField(findRouteColumn(columns, "description"), payload.description || "");
   }
 
   if (payload.vehiclePlate !== undefined) {
-    fields.push("vehicle_plate = ?");
-    values.push(payload.vehiclePlate || "");
+    addField(findRouteColumn(columns, "vehicle_plate", "vehiclePlate"), payload.vehiclePlate || "");
   }
 
   if (payload.vehicleModel !== undefined) {
-    fields.push("vehicle_model = ?");
-    values.push(payload.vehicleModel || "");
+    addField(findRouteColumn(columns, "vehicle_model", "vehicleModel"), payload.vehicleModel || "");
   }
 
   if (payload.assignedDriver !== undefined) {
-    fields.push("assigned_driver = ?");
-    values.push(payload.assignedDriver || "");
+    addField(findRouteColumn(columns, "assigned_driver", "assignedDriver"), payload.assignedDriver || "");
   }
 
   if (payload.assignedAssistant !== undefined) {
-    fields.push("assigned_assistant = ?");
-    values.push(payload.assignedAssistant || "");
+    addField(findRouteColumn(columns, "assigned_assistant", "assignedAssistant"), payload.assignedAssistant || "");
   }
 
   if (payload.totalStops !== undefined) {
-    fields.push("total_stops = ?");
-    values.push(Number(payload.totalStops ?? 0));
+    addField(
+      findRouteColumn(columns, "total_stops", "totalStops"),
+      Number(payload.totalStops ?? 0)
+    );
   }
 
   if (payload.status !== undefined) {
@@ -216,8 +244,7 @@ const updateRoute = async ({ id, payload }) => {
       throw error;
     }
 
-    fields.push("status = ?");
-    values.push(payload.status);
+    addField(findRouteColumn(columns, "status"), payload.status);
   }
 
   if (fields.length === 0) {

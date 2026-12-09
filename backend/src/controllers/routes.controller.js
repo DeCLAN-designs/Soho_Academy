@@ -42,7 +42,12 @@ const getRoutes = async (_req, res) => {
 
 const postRoute = async (req, res) => {
   try {
-    const route = await createRoute({ payload: req.body || {} });
+    const route = await createRoute({
+      payload: {
+        ...(req.body || {}),
+        createdByUserId: Number(req.user.sub),
+      },
+    });
     return res.status(201).json({
       success: true,
       message: "Route created successfully.",
