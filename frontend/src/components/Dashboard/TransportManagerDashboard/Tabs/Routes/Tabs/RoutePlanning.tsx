@@ -97,7 +97,8 @@ interface StaffMember {
 }
 
 type ApiError = {
-  response?: { status?: number };
+  message?: string;
+  response?: { status?: number; data?: { message?: string } };
 };
 
 const isApiError = (err: unknown): err is ApiError =>
@@ -218,6 +219,7 @@ const RoutePlanning: React.FC<RoutePlanningProps> = ({ section }) => {
 
   const [form, setForm] = useState<RouteFormData>(EMPTY_FORM);
   const [formErrors, setFormErrors] = useState<FormErrors>({});
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [assignForm, setAssignForm] = useState<AssignFormData>({
     assignedDriver: '',
     assignedAssistant: '',
@@ -307,6 +309,7 @@ const RoutePlanning: React.FC<RoutePlanningProps> = ({ section }) => {
     setSelectedRoute(route ?? null);
     setModalType(type);
     setFormErrors({});
+    setSaveError(null);
     setActiveMenu(null);
     document.body.style.overflow = 'hidden';
 
@@ -333,6 +336,7 @@ const RoutePlanning: React.FC<RoutePlanningProps> = ({ section }) => {
     setModalType(null);
     setSelectedRoute(null);
     setFormErrors({});
+    setSaveError(null);
     document.body.style.overflow = '';
   }, []);
 
@@ -369,20 +373,12 @@ const RoutePlanning: React.FC<RoutePlanningProps> = ({ section }) => {
         status: form.status as RouteStatus,
         totalStops: 0,
       };
-      try {
-        const created = await apiService.createRoute(payload);
-        setRoutes(p => [created, ...p]);
-      } catch {
-        const newRoute: Route = {
-          ...(payload as Route),
-          id: Date.now(),
-          routeId: `RT-${String(routes.length + 1).padStart(3, '0')}`,
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
-        };
-        setRoutes(p => [newRoute, ...p]);
-      }
+      const created = await apiService.createRoute(payload);
+      setRoutes(p => [created, ...p]);
       closeModal();
+    } catch (err) {
+      const message = isApiError(err) ? err.response?.data?.message || err.message : null;
+      setSaveError(message || 'Failed to create route. The change was not saved.');
     } finally {
       setSubmitting(false);
     }
@@ -402,14 +398,12 @@ const RoutePlanning: React.FC<RoutePlanningProps> = ({ section }) => {
         assignedAssistant: form.assignedAssistant,
         status: form.status as RouteStatus,
       };
-      try {
-        const updated = await apiService.updateRoute(selectedRoute.id, payload);
-        setRoutes(p => p.map(r => r.id === selectedRoute.id ? updated : r));
-      } catch (err) {
-        console.error('Failed to update route:', err);
-        throw err;
-      }
+      const updated = await apiService.updateRoute(selectedRoute.id, payload);
+      setRoutes(p => p.map(r => r.id === selectedRoute.id ? updated : r));
       closeModal();
+    } catch (err) {
+      const message = isApiError(err) ? err.response?.data?.message || err.message : null;
+      setSaveError(message || 'Failed to update route. The change was not saved.');
     } finally {
       setSubmitting(false);
     }
@@ -487,6 +481,11 @@ const RoutePlanning: React.FC<RoutePlanningProps> = ({ section }) => {
         <div className="rp-modal rp-modal--lg" onClick={e => e.stopPropagation()}>
           <ModalHeader title={title} sub={subtitle} onClose={closeModal} />
           <div className="rp-modal-body">
+            {saveError && (
+              <div className="rp-error-banner" role="alert">
+                {saveError}
+              </div>
+            )}
             <div className="rp-form-grid">
               <RPInput
                 label="Route Name"

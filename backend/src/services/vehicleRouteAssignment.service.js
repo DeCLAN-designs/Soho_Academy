@@ -13,8 +13,8 @@ const getAssignmentsForDate = async ({ date }) => {
         vra.id,
         vra.vehicle_plate,
         vra.route_id,
-        r.route_name,
-        r.route_id AS route_code,
+        r.routeName AS route_name,
+        r.routeCode AS route_code,
         vra.time_period,
         vra.driver_user_id,
         d.firstName AS driver_first_name,
@@ -33,7 +33,7 @@ const getAssignmentsForDate = async ({ date }) => {
       WHERE vra.status = 'Active'
         AND vra.effective_from <= ?
         AND (vra.effective_to IS NULL OR vra.effective_to >= ?)
-      ORDER BY vra.time_period, r.route_name
+      ORDER BY vra.time_period, r.routeName
     `,
     [targetDate, targetDate]
   );
@@ -72,8 +72,8 @@ const getAssignmentsForVehicle = async ({ vehiclePlate, date }) => {
         vra.id,
         vra.vehicle_plate,
         vra.route_id,
-        r.route_name,
-        r.route_id AS route_code,
+        r.routeName AS route_name,
+        r.routeCode AS route_code,
         vra.time_period,
         vra.driver_user_id,
         d.firstName AS driver_first_name,
@@ -132,8 +132,8 @@ const getAssignmentForRouteAndPeriod = async ({ routeId, timePeriod, date }) => 
         vra.id,
         vra.vehicle_plate,
         vra.route_id,
-        r.route_name,
-        r.route_id AS route_code,
+        r.routeName AS route_name,
+        r.routeCode AS route_code,
         vra.time_period,
         vra.driver_user_id,
         d.firstName AS driver_first_name,

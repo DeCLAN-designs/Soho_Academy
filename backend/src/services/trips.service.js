@@ -70,8 +70,8 @@ const listTripsForDate = async (date) => {
     `
       SELECT
         tm.*,
-        r.route_name,
-        r.route_id AS route_code
+        r.routeName AS route_name,
+        r.routeCode AS route_code
       FROM trip_monitoring tm
       LEFT JOIN routes r ON r.id = tm.route_id
       WHERE DATE(tm.departure_time) = ?
@@ -128,8 +128,8 @@ const listOrRecoverTripsForDate = async (date) => {
     `
       SELECT
         tm.*,
-        r.route_name,
-        r.route_id AS route_code
+        r.routeName AS route_name,
+        r.routeCode AS route_code
       FROM trip_monitoring tm
       LEFT JOIN routes r ON r.id = tm.route_id
       WHERE DATE(tm.departure_time) = ?
@@ -149,8 +149,8 @@ const getTripById = async ({ id }) => {
     `
       SELECT
         tm.*,
-        r.route_name,
-        r.route_id AS route_code
+        r.routeName AS route_name,
+        r.routeCode AS route_code
       FROM trip_monitoring tm
       LEFT JOIN routes r ON r.id = tm.route_id
       WHERE tm.id = ?
@@ -222,7 +222,7 @@ const createTrip = async ({ payload }) => {
     }
     // 1. Fetch and validate Route details
     const [routes] = await connection.query(
-      "SELECT * FROM routes WHERE id = ? AND deleted_at IS NULL LIMIT 1",
+      "SELECT * FROM routes WHERE id = ? LIMIT 1",
       [routeId]
     );
 
@@ -263,14 +263,16 @@ const createTrip = async ({ payload }) => {
     const studentsSnapshot = matchingAssignmentsPre.map((asg) => ({ studentId: asg.student_id, stopId: asg.stop_id, tripType: asg.trip_type }));
     const routeSnapshot = {
       id: route.id,
-      routeCode: route.route_id,
-      routeName: route.route_name,
-      totalStops: route.total_stops,
+      routeCode: route.route_id ?? route.routeCode,
+      routeName: route.route_name ?? route.routeName,
+      totalStops: route.total_stops ?? route.totalStops ?? 0,
       status: route.status,
     };
-    const vehicleSnapshot = { plate: payload.vehiclePlate || route.vehicle_plate };
-    const driverSnapshot = { name: payload.driverName || route.assigned_driver };
-    const assistantSnapshot = { name: payload.assistantName || route.assigned_assistant || null };
+    const vehicleSnapshot = { plate: payload.vehiclePlate || route.vehicle_plate || route.vehiclePlate };
+    const driverSnapshot = { name: payload.driverName || route.assigned_driver || route.assignedDriver };
+    const assistantSnapshot = {
+      name: payload.assistantName || route.assigned_assistant || route.assignedAssistant || null,
+    };
 
 
     // 2. Prevent duplicate trip generation: check by route + date + session
@@ -290,7 +292,7 @@ const createTrip = async ({ payload }) => {
     if (existing.length > 0) {
       // Already generated for this route/date/session — return existing trip to ensure idempotency
       const [rows] = await connection.query(
-        `SELECT tm.*, r.route_name, r.route_id AS route_code FROM trip_monitoring tm LEFT JOIN routes r ON r.id = tm.route_id WHERE tm.id = ? LIMIT 1`,
+        `SELECT tm.*, r.routeName AS route_name, r.routeCode AS route_code FROM trip_monitoring tm LEFT JOIN routes r ON r.id = tm.route_id WHERE tm.id = ? LIMIT 1`,
         [existing[0].id]
       );
 
@@ -418,8 +420,8 @@ const createTrip = async ({ payload }) => {
       `
         SELECT
           tm.*,
-          r.route_name,
-          r.route_id AS route_code
+          r.routeName AS route_name,
+          r.routeCode AS route_code
         FROM trip_monitoring tm
         LEFT JOIN routes r ON r.id = tm.route_id
         WHERE tm.id = ?

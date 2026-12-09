@@ -79,8 +79,8 @@ const getStopById = async (id) => {
         s.status,
         s.created_at,
         s.updated_at,
-        r.route_id AS route_ref,
-        r.route_name
+        r.routeCode AS route_ref,
+        r.routeName AS route_name
       FROM stops s
       LEFT JOIN routes r ON r.id = s.route_id
       WHERE s.id = ? AND s.deleted_at IS NULL
@@ -115,9 +115,9 @@ const resolveRouteId = async (routeIdValue) => {
 
   const [rows] = await pool.query(
     `
-      SELECT id, route_id
+      SELECT id, routeCode AS route_id
       FROM routes
-      WHERE route_id = ?
+      WHERE routeCode = ?
       LIMIT 1
     `,
     [routeCode]
@@ -151,8 +151,8 @@ const listStops = async () => {
         s.status,
         s.created_at,
         s.updated_at,
-        r.route_id AS route_ref,
-        r.route_name
+        r.routeCode AS route_ref,
+        r.routeName AS route_name
       FROM stops s
       LEFT JOIN routes r ON r.id = s.route_id
       WHERE s.deleted_at IS NULL

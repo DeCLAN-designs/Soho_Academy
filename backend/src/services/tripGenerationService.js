@@ -204,7 +204,7 @@ const createTripWithAttendance = async (connection, {
   
   // Get route details for snapshot
   const [routes] = await connection.query(
-    "SELECT * FROM routes WHERE id = ? AND deleted_at IS NULL LIMIT 1",
+    "SELECT * FROM routes WHERE id = ? LIMIT 1",
     [routeId]
   );
   
@@ -234,8 +234,8 @@ const createTripWithAttendance = async (connection, {
     `Automated ${period} Trip`,
     JSON.stringify({
       id: route.id,
-      route_code: route.route_id,
-      route_name: route.route_name,
+      route_code: route.route_id ?? route.routeCode,
+      route_name: route.route_name ?? route.routeName,
       total_stops: route.total_stops,
       status: route.status
     }),

@@ -67,7 +67,7 @@ const listStudentAssignments = async () => {
       s.grade,
       s.stream,
       sra.route_id,
-      r.route_name,
+      r.routeName AS route_name,
       sra.stop_id,
       st.stop_name,
       sra.trip_type,

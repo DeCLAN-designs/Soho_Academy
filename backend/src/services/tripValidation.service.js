@@ -20,7 +20,7 @@ const validateTripById = async (tripId) => {
     return report;
   }
 
-  const [rows] = await pool.query(`SELECT tm.*, r.route_name, r.route_id AS route_code FROM trip_monitoring tm LEFT JOIN routes r ON r.id = tm.route_id WHERE tm.id = ? LIMIT 1`, [tripId]);
+  const [rows] = await pool.query(`SELECT tm.*, r.routeName AS route_name, r.routeCode AS route_code FROM trip_monitoring tm LEFT JOIN routes r ON r.id = tm.route_id WHERE tm.id = ? LIMIT 1`, [tripId]);
   if (!rows || rows.length === 0) {
     report.valid = false;
     report.issues.push('Trip not found');
@@ -34,7 +34,7 @@ const validateTripById = async (tripId) => {
     report.valid = false;
     report.issues.push('Trip has no route assigned');
   } else {
-    const [rrows] = await pool.query('SELECT * FROM routes WHERE id = ? AND deleted_at IS NULL LIMIT 1', [trip.route_id]);
+    const [rrows] = await pool.query('SELECT * FROM routes WHERE id = ? LIMIT 1', [trip.route_id]);
     if (!rrows || rrows.length === 0) {
       report.valid = false;
       report.issues.push('Assigned route not found or inactive');
