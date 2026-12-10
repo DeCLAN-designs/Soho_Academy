@@ -5,12 +5,13 @@ jest.mock("../src/config/db.js", () => ({
 let pool;
 let createRoute;
 let listRoutes;
+let updateRoute;
 
 describe("routes.service listRoutes", () => {
   beforeEach(() => {
     jest.resetModules();
     pool = require("../src/config/db.js");
-    ({ createRoute, listRoutes } = require("../src/services/routes.service.js"));
+    ({ createRoute, listRoutes, updateRoute } = require("../src/services/routes.service.js"));
     pool.query.mockReset();
   });
 
@@ -24,7 +25,7 @@ describe("routes.service listRoutes", () => {
             routeCode: "RT-007",
             routeName: "North Route",
             description: "Morning pickup",
-            status: "active",
+            status: "Active",
             createdAt: "2026-12-09 08:00:00",
             updatedAt: "2026-12-09 08:00:00",
           },
@@ -64,7 +65,7 @@ describe("routes.service listRoutes", () => {
         assignedDriver: null,
         assignedAssistant: null,
         totalStops: 0,
-        status: "active",
+        status: "Active",
         createdAt: "2026-12-09 08:00:00",
         updatedAt: "2026-12-09 08:00:00",
       },
@@ -285,5 +286,48 @@ describe("routes.service listRoutes", () => {
     ]);
     expect(pool.query.mock.calls[11][0]).toContain("INSERT INTO route_assignments");
     expect(pool.query.mock.calls[11][1]).toEqual([12, "KBN 876F", 21, 22, "active", 5]);
+  });
+
+  test("normalizes lowercase route statuses for the editor and accepts them on update", async () => {
+    pool.query
+      .mockResolvedValueOnce([[], []])
+      .mockResolvedValueOnce([
+        ["id", "route_name", "route_id", "description", "vehicle_plate", "assigned_driver", "assigned_assistant", "status"].map((Field) => ({ Field })),
+        [],
+      ])
+      .mockResolvedValueOnce([
+        [{
+          id: 1,
+          route_name: "Central Route",
+          route_id: "RT-001",
+          description: "",
+          vehicle_plate: "KBZ 087G",
+          assigned_driver: "Driver One",
+          assigned_assistant: "",
+          status: "active",
+        }],
+        [],
+      ])
+      .mockResolvedValueOnce([{ affectedRows: 1 }, []])
+      .mockResolvedValueOnce([
+        [{
+          id: 1,
+          route_name: "Central Route",
+          route_id: "RT-001",
+          description: "",
+          vehicle_plate: "KBZ 087G",
+          assigned_driver: "Driver One",
+          assigned_assistant: "",
+          status: "active",
+        }],
+        [],
+      ]);
+
+    await expect(
+      updateRoute({ id: 1, payload: { status: "active" } })
+    ).resolves.toMatchObject({ status: "Active" });
+
+    expect(pool.query.mock.calls[3][0]).toContain("UPDATE routes");
+    expect(pool.query.mock.calls[3][1]).toEqual(["Active", 1]);
   });
 });

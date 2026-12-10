@@ -67,6 +67,7 @@ describe("vehicleRouteAssignment.service", () => {
     expect(assignmentQuery).toContain(expectedName);
     expect(assignmentQuery).toContain(expectedCode);
     expect(assignmentQuery).toContain(`ORDER BY vra.time_period, ${expectedName.split(" AS ")[0]}`);
+    expect(assignmentQuery).toContain("LOWER(r.status) = 'active'");
   });
 
   test("registers the selected vehicle before creating its route assignment", async () => {

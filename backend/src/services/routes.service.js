@@ -64,6 +64,11 @@ const findRouteColumn = (columns, ...names) =>
 
 const quoteIdentifier = (identifier) => `\`${identifier.replace(/`/g, "``")}\``;
 
+const normalizeRouteStatus = (status) => {
+  const normalized = String(status || "").trim().toLowerCase();
+  return [...ROUTE_STATUSES].find((candidate) => candidate.toLowerCase() === normalized);
+};
+
 const getRouteAssignmentColumns = async () => {
   if (!routeAssignmentColumnsPromise) {
     routeAssignmentColumnsPromise = pool
@@ -246,7 +251,7 @@ const mapRouteRow = (row) => ({
   assignedDriver: row.assigned_driver ?? row.assignedDriver ?? null,
   assignedAssistant: row.assigned_assistant ?? row.assignedAssistant ?? null,
   totalStops: row.total_stops ?? row.totalStops ?? 0,
-  status: row.status,
+  status: normalizeRouteStatus(row.status) || row.status,
   createdAt: row.created_at ?? row.createdAt,
   updatedAt: row.updated_at ?? row.updatedAt,
 });
@@ -318,7 +323,7 @@ const createRoute = async ({ payload }) => {
     assigned_driver: payload.assignedDriver || "",
     assigned_assistant: payload.assignedAssistant || "",
     total_stops: Number(payload.totalStops ?? 0),
-    status: ROUTE_STATUSES.has(payload.status) ? payload.status : "Draft",
+    status: normalizeRouteStatus(payload.status) || "Draft",
   };
 
   try {
@@ -441,13 +446,14 @@ const updateRoute = async ({ id, payload }) => {
   }
 
   if (payload.status !== undefined) {
-    if (!ROUTE_STATUSES.has(payload.status)) {
+    const status = normalizeRouteStatus(payload.status);
+    if (!status) {
       const error = new Error("Invalid route status.");
       error.code = "INVALID_ROUTE_STATUS";
       throw error;
     }
 
-    addField(findRouteColumn(columns, "status"), payload.status);
+    addField(findRouteColumn(columns, "status"), status);
   }
 
   if (fields.length > 0) {
@@ -475,7 +481,8 @@ const updateRoute = async ({ id, payload }) => {
 const updateRouteStatus = async ({ id, status }) => {
   await ensureRoutesTable();
 
-  if (!ROUTE_STATUSES.has(status)) {
+  const normalizedStatus = normalizeRouteStatus(status);
+  if (!normalizedStatus) {
     const error = new Error("Invalid route status.");
     error.code = "INVALID_ROUTE_STATUS";
     throw error;
@@ -487,7 +494,7 @@ const updateRouteStatus = async ({ id, status }) => {
       SET status = ?
       WHERE id = ?
     `,
-    [status, id]
+    [normalizedStatus, id]
   );
 
   if (result.affectedRows === 0) {

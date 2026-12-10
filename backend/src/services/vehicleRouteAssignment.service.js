@@ -60,6 +60,7 @@ const getAssignmentsForDate = async ({ date }) => {
       LEFT JOIN users d ON d.id = vra.driver_user_id
       LEFT JOIN users a ON a.id = vra.assistant_user_id
       WHERE vra.status = 'Active'
+        AND LOWER(r.status) = 'active'
         AND vra.effective_from <= ?
         AND (vra.effective_to IS NULL OR vra.effective_to >= ?)
       ORDER BY vra.time_period, ${routeColumns.routeName}
