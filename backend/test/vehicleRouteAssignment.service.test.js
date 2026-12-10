@@ -58,5 +58,6 @@ describe("vehicleRouteAssignment.service", () => {
     const assignmentQuery = pool.query.mock.calls[1][0];
     expect(assignmentQuery).toContain(expectedName);
     expect(assignmentQuery).toContain(expectedCode);
+    expect(assignmentQuery).toContain(`ORDER BY vra.time_period, ${expectedName.split(" AS ")[0]}`);
   });
 });

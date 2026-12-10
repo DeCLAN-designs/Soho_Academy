@@ -61,7 +61,7 @@ const getAssignmentsForDate = async ({ date }) => {
       WHERE vra.status = 'Active'
         AND vra.effective_from <= ?
         AND (vra.effective_to IS NULL OR vra.effective_to >= ?)
-      ORDER BY vra.time_period, r.routeName
+      ORDER BY vra.time_period, ${routeColumns.routeName}
     `,
     [targetDate, targetDate]
   );
