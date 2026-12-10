@@ -1,11 +1,39 @@
 const pool = require("../config/db.js");
 
+let routeColumnsPromise;
+
+const getRouteColumns = async () => {
+  if (!routeColumnsPromise) {
+    routeColumnsPromise = pool
+      .query("SHOW COLUMNS FROM routes")
+      .then(([rows]) => new Set(rows.map((row) => row.Field)));
+  }
+
+  return routeColumnsPromise;
+};
+
+const getRouteSelectColumns = async () => {
+  const columns = await getRouteColumns();
+  const routeNameColumn = ["routeName", "route_name"].find((column) => columns.has(column));
+  const routeCodeColumn = ["routeCode", "route_id"].find((column) => columns.has(column));
+
+  if (!routeNameColumn || !routeCodeColumn) {
+    throw new Error("The routes table is missing its name or code column.");
+  }
+
+  return {
+    routeName: `r.\`${routeNameColumn}\``,
+    routeCode: `r.\`${routeCodeColumn}\``,
+  };
+};
+
 /**
  * Get active vehicle-route assignments for a specific date
  * Returns assignments that are effective on the given date
  */
 const getAssignmentsForDate = async ({ date }) => {
   const targetDate = date || new Date().toISOString().slice(0, 10);
+  const routeColumns = await getRouteSelectColumns();
 
   const [rows] = await pool.query(
     `
@@ -13,8 +41,8 @@ const getAssignmentsForDate = async ({ date }) => {
         vra.id,
         vra.vehicle_plate,
         vra.route_id,
-        r.routeName AS route_name,
-        r.routeCode AS route_code,
+        ${routeColumns.routeName} AS route_name,
+        ${routeColumns.routeCode} AS route_code,
         vra.time_period,
         vra.driver_user_id,
         d.firstName AS driver_first_name,
@@ -65,6 +93,7 @@ const getAssignmentsForDate = async ({ date }) => {
  */
 const getAssignmentsForVehicle = async ({ vehiclePlate, date }) => {
   const targetDate = date || new Date().toISOString().slice(0, 10);
+  const routeColumns = await getRouteSelectColumns();
 
   const [rows] = await pool.query(
     `
@@ -72,8 +101,8 @@ const getAssignmentsForVehicle = async ({ vehiclePlate, date }) => {
         vra.id,
         vra.vehicle_plate,
         vra.route_id,
-        r.routeName AS route_name,
-        r.routeCode AS route_code,
+        ${routeColumns.routeName} AS route_name,
+        ${routeColumns.routeCode} AS route_code,
         vra.time_period,
         vra.driver_user_id,
         d.firstName AS driver_first_name,
@@ -125,6 +154,7 @@ const getAssignmentsForVehicle = async ({ vehiclePlate, date }) => {
  */
 const getAssignmentForRouteAndPeriod = async ({ routeId, timePeriod, date }) => {
   const targetDate = date || new Date().toISOString().slice(0, 10);
+  const routeColumns = await getRouteSelectColumns();
 
   const [rows] = await pool.query(
     `
@@ -132,8 +162,8 @@ const getAssignmentForRouteAndPeriod = async ({ routeId, timePeriod, date }) => 
         vra.id,
         vra.vehicle_plate,
         vra.route_id,
-        r.routeName AS route_name,
-        r.routeCode AS route_code,
+        ${routeColumns.routeName} AS route_name,
+        ${routeColumns.routeCode} AS route_code,
         vra.time_period,
         vra.driver_user_id,
         d.firstName AS driver_first_name,
