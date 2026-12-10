@@ -1,5 +1,19 @@
 const pool = require("../config/db.js");
 
+let stopColumnsPromise;
+
+const getStopColumns = async () => {
+  if (!stopColumnsPromise) {
+    stopColumnsPromise = pool
+      .query("SHOW COLUMNS FROM stops")
+      .then(([rows]) => new Set(rows.map((row) => row.Field)));
+  }
+  return stopColumnsPromise;
+};
+
+const findStopColumn = (columns, ...names) => names.find((name) => columns.has(name));
+const quoteIdentifier = (identifier) => `\`${identifier.replace(/`/g, "``")}\``;
+
 const normalizeDate = (value) => {
   if (!value) return null;
   const normalized = new Date(value);
@@ -22,7 +36,22 @@ const ensureStudentAssignmentRecord = async ({ studentId, routeId, stopId }) => 
     throw error;
   }
 
-  const [stopRows] = await pool.query("SELECT id, route_id FROM stops WHERE id = ? AND deleted_at IS NULL LIMIT 1", [stopId]);
+  const stopColumns = await getStopColumns();
+  const routeColumn = findStopColumn(stopColumns, "route_id", "routeId");
+  if (!routeColumn) {
+    const error = new Error("The stops table is missing its route column.");
+    error.code = "STOPS_SCHEMA_INVALID";
+    throw error;
+  }
+
+  const deletedColumn = findStopColumn(stopColumns, "deleted_at", "deletedAt");
+  const deletedFilter = deletedColumn
+    ? ` AND ${quoteIdentifier(deletedColumn)} IS NULL`
+    : "";
+  const [stopRows] = await pool.query(
+    `SELECT id, ${quoteIdentifier(routeColumn)} AS route_id FROM stops WHERE id = ?${deletedFilter} LIMIT 1`,
+    [stopId]
+  );
   if (!stopRows.length) {
     const error = new Error("Stop not found.");
     error.code = "STOP_NOT_FOUND";
@@ -58,6 +87,14 @@ const ensureUniqueStudentAssignment = async ({ studentId, routeId, tripType, exc
 };
 
 const listStudentAssignments = async () => {
+  const stopColumns = await getStopColumns();
+  const stopNameColumn = findStopColumn(stopColumns, "stop_name", "stopName", "locationName");
+  if (!stopNameColumn) {
+    const error = new Error("The stops table is missing its stop name column.");
+    error.code = "STOPS_SCHEMA_INVALID";
+    throw error;
+  }
+
   const [rows] = await pool.query(`
     SELECT
       sra.id,
@@ -69,7 +106,7 @@ const listStudentAssignments = async () => {
       sra.route_id,
       r.routeName AS route_name,
       sra.stop_id,
-      st.stop_name,
+      st.${quoteIdentifier(stopNameColumn)} AS stop_name,
       sra.trip_type,
       sra.status,
       sra.effective_from,
