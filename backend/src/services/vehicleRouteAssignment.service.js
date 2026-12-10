@@ -1,4 +1,5 @@
 const pool = require("../config/db.js");
+const { ensureVehicleRegistered } = require("./vehicleRegistry.service.js");
 
 let routeColumnsPromise;
 
@@ -247,6 +248,7 @@ const createAssignment = async ({ payload, userId }) => {
     throw error;
   }
 
+  const registeredVehiclePlate = await ensureVehicleRegistered(vehiclePlate);
   const effectiveFromDate = effectiveFrom || new Date().toISOString().slice(0, 10);
 
   const [result] = await pool.query(
@@ -265,7 +267,7 @@ const createAssignment = async ({ payload, userId }) => {
       ) VALUES (?, ?, ?, ?, ?, ?, ?, 'Active', ?, ?)
     `,
     [
-      vehiclePlate,
+      registeredVehiclePlate,
       routeId,
       timePeriod,
       driverUserId || null,
@@ -279,7 +281,7 @@ const createAssignment = async ({ payload, userId }) => {
 
   return {
     id: result.insertId,
-    vehiclePlate,
+    vehiclePlate: registeredVehiclePlate,
     routeId,
     timePeriod,
     driverUserId,

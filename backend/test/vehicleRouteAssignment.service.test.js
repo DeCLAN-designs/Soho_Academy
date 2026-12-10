@@ -2,15 +2,23 @@ jest.mock("../src/config/db.js", () => ({
   query: jest.fn(),
 }));
 
+jest.mock("../src/services/vehicleRegistry.service.js", () => ({
+  ensureVehicleRegistered: jest.fn(),
+}));
+
 let pool;
 let getAssignmentsForDate;
+let createAssignment;
+let ensureVehicleRegistered;
 
 describe("vehicleRouteAssignment.service", () => {
   beforeEach(() => {
     jest.resetModules();
     pool = require("../src/config/db.js");
-    ({ getAssignmentsForDate } = require("../src/services/vehicleRouteAssignment.service.js"));
+    ensureVehicleRegistered = require("../src/services/vehicleRegistry.service.js").ensureVehicleRegistered;
+    ({ getAssignmentsForDate, createAssignment } = require("../src/services/vehicleRouteAssignment.service.js"));
     pool.query.mockReset();
+    ensureVehicleRegistered.mockReset();
   });
 
   test.each([
@@ -59,5 +67,24 @@ describe("vehicleRouteAssignment.service", () => {
     expect(assignmentQuery).toContain(expectedName);
     expect(assignmentQuery).toContain(expectedCode);
     expect(assignmentQuery).toContain(`ORDER BY vra.time_period, ${expectedName.split(" AS ")[0]}`);
+  });
+
+  test("registers the selected vehicle before creating its route assignment", async () => {
+    ensureVehicleRegistered.mockResolvedValueOnce("KBZ 087G");
+    pool.query.mockResolvedValueOnce([{ insertId: 3 }, []]);
+
+    await expect(
+      createAssignment({
+        payload: {
+          vehiclePlate: "kbz 087g",
+          routeId: 4,
+          timePeriod: "Both",
+        },
+        userId: 1,
+      })
+    ).resolves.toMatchObject({ vehiclePlate: "KBZ 087G" });
+
+    expect(ensureVehicleRegistered).toHaveBeenCalledWith("kbz 087g");
+    expect(pool.query.mock.calls[0][1][0]).toBe("KBZ 087G");
   });
 });

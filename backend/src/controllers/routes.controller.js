@@ -23,7 +23,7 @@ const handleRouteError = (res, error, fallbackMessage) => {
     return res.status(409).json({ message: "Route ID already exists." });
   }
 
-  if (error && error.code === "INVALID_ROUTE_ASSIGNMENT") {
+  if (error && ["INVALID_ROUTE_ASSIGNMENT", "VEHICLE_NOT_REGISTERED"].includes(error.code)) {
     return res.status(400).json({ message: error.message });
   }
 

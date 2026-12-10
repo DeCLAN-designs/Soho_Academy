@@ -113,6 +113,13 @@ const postAssignment = async (req, res) => {
       });
     }
 
+    if (error && error.code === "VEHICLE_NOT_REGISTERED") {
+      return res.status(400).json({
+        success: false,
+        message: "Selected vehicle is not registered in the fleet. Save its vehicle details before assigning it.",
+      });
+    }
+
     console.error("Create assignment error:", error);
     return res.status(500).json({
       success: false,
