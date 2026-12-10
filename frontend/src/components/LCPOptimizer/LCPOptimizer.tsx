@@ -1031,9 +1031,6 @@ interface PreloadConfig {
 
 export const preloadCriticalResources = (customResources?: PreloadConfig[]) => {
   const defaultResources: PreloadConfig[] = [
-    { href: '/src/main.tsx', as: 'script', type: 'module', importance: 'high' },
-    { href: '/src/App.tsx', as: 'script', type: 'module', importance: 'high' },
-    { href: '/src/components/DashboardHeader/DashboardHeader.tsx', as: 'script', type: 'module' },
     { href: '/logo.png', as: 'image', importance: 'high' }
   ]
   
