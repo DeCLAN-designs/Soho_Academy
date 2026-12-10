@@ -630,6 +630,49 @@ The system includes a comprehensive **Vehicle Assignments** interface with:
 
 If you need to generate trips manually (e.g., after setting up assignments during the day):
 
+#### Step-by-Step: Generate Trips for One Date
+
+There is currently no dashboard button for manually generating trips. Use the authenticated API below, or the CLI script for today's trips.
+
+1. **Prepare the data for the target date.**
+   - Ensure the route is active.
+   - Create an active vehicle-route assignment covering the date, with a period of `Morning`, `Evening`, or `Both`.
+   - For attendance records, create active student-route assignments covering the date and matching the trip period (or `Both`). Each student assignment needs a stop.
+   - Check the transport calendar: generation is skipped when transport is disabled for that date.
+
+2. **Validate the date before generating.** Replace the sample date and token with your values:
+
+   ```bash
+   curl -X GET "http://localhost:5000/api/trip-generation/validate?date=2026-09-01" \
+     -H "Authorization: Bearer YOUR_TOKEN"
+   ```
+
+   Check that `checks.transportAvailable` and `checks.assignmentsExist` are `true`. `checks.studentsAssigned` reports whether there are students to create attendance for; a trip can still be created without student assignments.
+
+3. **Generate one period for that date.**
+
+   ```bash
+   curl -X POST http://localhost:5000/api/trip-generation/generate \
+     -H "Authorization: Bearer YOUR_TOKEN" \
+     -H "Content-Type: application/json" \
+     -d '{"date":"2026-09-01","period":"Morning"}'
+   ```
+
+   Use `"Evening"` to generate the evening trip instead. The API accepts only `Morning` or `Evening` for this endpoint.
+
+4. **Read the result.** The response includes `tripsCreated`, `tripsSkipped`, and `attendanceCreated`. A trip already present for the same route, date, and period is skipped; rerunning the request is safe and does not create duplicates. Attendance records are created for matching active student assignments.
+
+5. **Verify trip progress** for the same date:
+
+   ```bash
+   curl -X GET "http://localhost:5000/api/trip-generation/progress?date=2026-09-01" \
+     -H "Authorization: Bearer YOUR_TOKEN"
+   ```
+
+For multiple dates, use `POST /api/trip-generation/generate-range` with `startDate` and `endDate`. The range endpoint generates periods from each assignment's configured `time_period`.
+
+> **Caution:** Do not set `"force": true` for a normal retry. Force regeneration deletes the existing trip and its attendance records before recreating them.
+
 Run the script with exactly one period:
 
 ```bash
