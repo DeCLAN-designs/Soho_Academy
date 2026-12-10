@@ -111,11 +111,25 @@ export const Layout: React.FC = () => {
   }, [location.pathname, role])
 
   useEffect(() => {
-    document.body.style.overflow = isMobileMenuOpen ? 'hidden' : ''
+    const previousOverflow = document.body.style.overflow
+    if (isMobileMenuOpen) {
+      document.body.style.overflow = 'hidden'
+    }
 
     return () => {
-      document.body.style.overflow = ''
+      document.body.style.overflow = previousOverflow
     }
+  }, [isMobileMenuOpen])
+
+  useEffect(() => {
+    if (!isMobileMenuOpen) return
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') closeMobileMenu()
+    }
+
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
   }, [isMobileMenuOpen])
 
   useEffect(() => {
@@ -152,7 +166,7 @@ export const Layout: React.FC = () => {
 
   useEffect(() => {
     const handleResize = () => {
-      if (window.innerWidth > 768) {
+      if (window.innerWidth > 1024) {
         setIsMobileMenuOpen(false)
       }
     }
@@ -169,24 +183,13 @@ export const Layout: React.FC = () => {
 
   return (
     <div className="layout">
-      {/* Mobile Menu Button */}
-      <button 
-        className="mobile-menu-button" 
-        onClick={toggleMobileMenu}
-        aria-label="Toggle mobile menu"
-        aria-expanded={isMobileMenuOpen}
-        aria-controls="mobile-sidebar"
-      >
-        <span className={`hamburger ${isMobileMenuOpen ? 'open' : ''}`}>
-          <span></span>
-          <span></span>
-          <span></span>
-        </span>
-      </button>
-
-      {/* Mobile Overlay */}
       {isMobileMenuOpen && (
-        <div className="mobile-overlay" onClick={closeMobileMenu}></div>
+        <button
+          type="button"
+          className="mobile-overlay"
+          onClick={closeMobileMenu}
+          aria-label="Close navigation menu"
+        />
       )}
 
       <aside 
@@ -230,6 +233,8 @@ export const Layout: React.FC = () => {
             quickActions={quickActions}
             userName={fullName || displayName}
             profilePhotoUrl={user?.profilePhotoUrl || null}
+            isMobileMenuOpen={isMobileMenuOpen}
+            onToggleMobileMenu={toggleMobileMenu}
           />
         </header>
         
