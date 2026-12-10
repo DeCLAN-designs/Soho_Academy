@@ -4,12 +4,13 @@ jest.mock("../src/config/db.js", () => ({
 
 let pool;
 let listStops;
+let createStop;
 
 describe("stops.service listStops", () => {
   beforeEach(() => {
     jest.resetModules();
     pool = require("../src/config/db.js");
-    ({ listStops } = require("../src/services/stops.service.js"));
+    ({ createStop, listStops } = require("../src/services/stops.service.js"));
     pool.query.mockReset();
   });
 
@@ -81,5 +82,101 @@ describe("stops.service listStops", () => {
     expect(pool.query.mock.calls[3][0]).toContain("s.`locationName` AS stop_name");
     expect(pool.query.mock.calls[3][0]).not.toContain("s.stop_id");
     expect(pool.query.mock.calls[3][0]).toContain("s.`routeId`");
+  });
+
+  test("creates Both stops when the legacy enum has been migrated", async () => {
+    const stopColumns = [
+      ["id", "int"],
+      ["routeId", "int"],
+      ["stopOrder", "int"],
+      ["stopType", "enum('pickup','dropoff','both')"],
+      ["locationName", "varchar(255)"],
+      ["address", "text"],
+      ["latitude", "decimal"],
+      ["longitude", "decimal"],
+    ].map(([Field, Type]) => ({ Field, Type }));
+
+    pool.query
+      .mockResolvedValueOnce([[], []])
+      .mockResolvedValueOnce([stopColumns, []])
+      .mockResolvedValueOnce([
+        ["id", "routeCode", "routeName"].map((Field) => ({ Field })),
+        [],
+      ])
+      .mockResolvedValueOnce([[{ id: 9, route_id: "RT-001" }], []])
+      .mockResolvedValueOnce([{ insertId: 12 }, []])
+      .mockResolvedValueOnce([
+        [
+          {
+            id: 12,
+            stop_id: "ST-012",
+            stop_name: "School Gate",
+            stop_type: "both",
+            address: "Main Road",
+            route_ref: "RT-001",
+          },
+        ],
+        [],
+      ]);
+
+    await expect(
+      createStop({
+        payload: {
+          stopName: "School Gate",
+          stopType: "Both",
+          address: "Main Road",
+          routeId: "RT-001",
+          sequenceOrder: 2,
+        },
+      })
+    ).resolves.toMatchObject({ stopType: "Both", stopName: "School Gate" });
+
+    expect(pool.query.mock.calls[4][0]).toContain("INSERT INTO stops");
+    expect(pool.query.mock.calls[4][1]).toEqual([
+      "School Gate",
+      "both",
+      "Main Road",
+      null,
+      null,
+      2,
+      9,
+    ]);
+  });
+
+  test("rejects Both stops until the legacy enum migration is applied", async () => {
+    const stopColumns = [
+      ["id", "int"],
+      ["routeId", "int"],
+      ["stopOrder", "int"],
+      ["stopType", "enum('pickup','dropoff')"],
+      ["locationName", "varchar(255)"],
+      ["address", "text"],
+    ].map(([Field, Type]) => ({ Field, Type }));
+
+    pool.query
+      .mockResolvedValueOnce([[], []])
+      .mockResolvedValueOnce([stopColumns, []])
+      .mockResolvedValueOnce([
+        ["id", "routeCode", "routeName"].map((Field) => ({ Field })),
+        [],
+      ])
+      .mockResolvedValueOnce([[{ id: 9, route_id: "RT-001" }], []]);
+
+    await expect(
+      createStop({
+        payload: {
+          stopName: "School Gate",
+          stopType: "Both",
+          address: "Main Road",
+          routeId: "RT-001",
+          sequenceOrder: 2,
+        },
+      })
+    ).rejects.toMatchObject({ code: "INVALID_STOP_TYPE" });
+
+    expect(pool.query).not.toHaveBeenCalledWith(
+      expect.stringContaining("INSERT INTO stops"),
+      expect.anything()
+    );
   });
 });

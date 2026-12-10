@@ -60,6 +60,9 @@ const getRouteColumns = async () => {
 
 const findColumn = (columns, ...names) => names.find((name) => columns.has(name));
 const findStopColumn = (columns, ...names) => names.find((name) => columns.has(name));
+const enumSupportsValue = (definition, value) =>
+  !/^enum\(/i.test(definition) ||
+  definition.toLowerCase().includes(`'${value.toLowerCase()}'`);
 
 const normalizeRouteId = (value) => String(value || "").trim();
 
@@ -243,7 +246,7 @@ const createStop = async ({ payload }) => {
   const typeColumn = findStopColumn(columns, "stop_type", "stopType");
   const typeDefinition = typeColumn ? columns.get(typeColumn) : "";
   const isLowercaseEnum = /enum\('pickup'/.test(typeDefinition);
-  if (stopType === "Both" && isLowercaseEnum) {
+  if (stopType === "Both" && !enumSupportsValue(typeDefinition, stopType)) {
     const error = new Error("The current stops schema does not support Both stop types.");
     error.code = "INVALID_STOP_TYPE";
     throw error;
@@ -313,7 +316,10 @@ const updateStop = async ({ id, payload }) => {
     const stopType = normalizeOptionalText(payload.stopType ?? payload.stop_type);
     const typeColumn = findStopColumn(columns, "stop_type", "stopType");
     const isLowercaseEnum = typeColumn && /enum\('pickup'/.test(columns.get(typeColumn));
-    if (!STOP_TYPES.has(stopType) || (stopType === "Both" && isLowercaseEnum)) {
+    if (
+      !STOP_TYPES.has(stopType) ||
+      (stopType === "Both" && !enumSupportsValue(columns.get(typeColumn) || "", stopType))
+    ) {
       const error = new Error("Stop type is not supported by the current stops schema.");
       error.code = "INVALID_STOP_TYPE";
       throw error;

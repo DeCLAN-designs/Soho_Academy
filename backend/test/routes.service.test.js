@@ -195,7 +195,7 @@ describe("routes.service listRoutes", () => {
     ]);
   });
 
-  test("stores assignments against route IDs and staff user IDs", async () => {
+  test("registers fleet vehicles before storing route assignments", async () => {
     pool.query
       .mockResolvedValueOnce([[], []])
       .mockResolvedValueOnce([
@@ -208,6 +208,23 @@ describe("routes.service listRoutes", () => {
         ["id", "routeId", "plate_number", "driverUserId", "assistantUserId", "status", "createdByUserId"].map((Field) => ({ Field })),
         [],
       ])
+      .mockResolvedValueOnce([[], []])
+      .mockResolvedValueOnce([
+        [
+          {
+            plate_number: "KBN 876F",
+            model: "QDF",
+            type: "School Bus",
+            year: 2018,
+            capacity: 50,
+            fuelType: "Diesel",
+            status: "Active",
+            mileage: 1200,
+          },
+        ],
+        [],
+      ])
+      .mockResolvedValueOnce([{ insertId: 25 }, []])
       .mockResolvedValueOnce([[{ id: 21 }], []])
       .mockResolvedValueOnce([[{ id: 22 }], []])
       .mockResolvedValueOnce([[], []])
@@ -255,7 +272,18 @@ describe("routes.service listRoutes", () => {
       assignedAssistant: "Alex Assistant",
     });
 
-    expect(pool.query.mock.calls[8][0]).toContain("INSERT INTO route_assignments");
-    expect(pool.query.mock.calls[8][1]).toEqual([12, "KBN 876F", 21, 22, "active", 5]);
+    expect(pool.query.mock.calls[7][0]).toContain("INSERT INTO vehicles");
+    expect(pool.query.mock.calls[7][1]).toEqual([
+      "KBN 876F",
+      "active",
+      50,
+      "Bus",
+      "QDF",
+      2018,
+      "diesel",
+      1200,
+    ]);
+    expect(pool.query.mock.calls[11][0]).toContain("INSERT INTO route_assignments");
+    expect(pool.query.mock.calls[11][1]).toEqual([12, "KBN 876F", 21, 22, "active", 5]);
   });
 });

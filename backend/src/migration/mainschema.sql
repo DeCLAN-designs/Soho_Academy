@@ -216,7 +216,7 @@ CREATE TABLE IF NOT EXISTS stops (
     id INT AUTO_INCREMENT PRIMARY KEY,
     routeId INT NOT NULL COMMENT 'FK to routes.id',
     stopOrder INT NOT NULL COMMENT 'Sequence along the route',
-    stopType ENUM('pickup', 'dropoff') NOT NULL,
+    stopType ENUM('pickup', 'dropoff', 'both') NOT NULL,
     locationName VARCHAR(255) NOT NULL,
     address TEXT NULL,
     latitude DECIMAL(10,8) NULL,
