@@ -43,6 +43,7 @@ const ROLE_NAVIGATION_ITEMS: Record<string, NavigationItem[]> = {
             label: 'Fleet',
             children: [
                 { id: 'vehicles', label: 'Vehicles' },
+                { id: 'vehicle-assignments', label: 'Vehicle Assignments' },
                 { id: 'fuel-management', label: 'Fuel Management' },
                 { id: 'maintenance', label: 'Maintenance' },
                 { id: 'vehicle-documents', label: 'Vehicle Documents' },
