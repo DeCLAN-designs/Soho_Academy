@@ -1,17 +1,21 @@
 -- =============================================================================
 --                    SCHOOL TRANSPORT MANAGEMENT SYSTEM
---                   Consolidated Database Schema v2.0
+--                 Complete Fresh-Install Database Schema (64 Tables)
 -- =============================================================================
--- This schema merges all previous versions, eliminates duplicates, and adds
--- comprehensive comments. All tables are defined once with the richest
--- column set. Foreign keys are updated to reference the consolidated tables.
--- =============================================================================
+-- MySQL 8.0+ / TiDB compatible. This is the authoritative baseline for a new
+-- database and incorporates both normalized and legacy application schemas.
+SET NAMES utf8mb4;
+SET time_zone = '+00:00';
+SET FOREIGN_KEY_CHECKS = 0;
 
 -- =============================================================================
 -- 1.  CORE IDENTITY & ACCESS MANAGEMENT
 -- =============================================================================
 
--- Users: system actors (parents, drivers, staff, admins)
+-- -----------------------------------------------------------------------------
+-- 1. users
+-- System actors (parents, drivers, staff, admins) with roles and security tracking.
+-- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS users (
     id INT AUTO_INCREMENT PRIMARY KEY COMMENT 'Unique user ID',
     firstName VARCHAR(255) NOT NULL COMMENT 'Given name',
@@ -23,7 +27,7 @@ CREATE TABLE IF NOT EXISTS users (
     numberPlate VARCHAR(20) NULL COMMENT 'Vehicle plate if user is a driver',
     profilePhotoUrl VARCHAR(500) NULL COMMENT 'S3/Cloudinary URL of profile picture',
     profilePhotoKey VARCHAR(255) NULL COMMENT 'Storage key for the photo',
-    password VARCHAR(255) NOT NULL COMMENT 'Bcrypt‑hashed password',
+    password VARCHAR(255) NOT NULL COMMENT 'Bcrypt-hashed password',
     role ENUM('Parent', 'Driver', 'Bus Assistant', 'Transport Manager', 'Fuel Manager', 'School Admin') NOT NULL COMMENT 'User role',
     status ENUM('active', 'suspended', 'inactive') NOT NULL DEFAULT 'active' COMMENT 'Account status',
     failedLoginAttempts INT NOT NULL DEFAULT 0 COMMENT 'Consecutive failed logins',
@@ -40,7 +44,53 @@ CREATE TABLE IF NOT EXISTS users (
     INDEX idx_users_email (email)
 ) COMMENT='System users with roles and security tracking';
 
--- Staff Profiles: additional HR data for employees
+-- -----------------------------------------------------------------------------
+-- 2. students
+-- Core learner records and parent linkage.
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS students (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    admissionNumber VARCHAR(50) NOT NULL UNIQUE,
+    firstName VARCHAR(255) NOT NULL,
+    lastName VARCHAR(255) NOT NULL,
+    grade VARCHAR(100) NOT NULL,
+    stream VARCHAR(50) NOT NULL,
+    parentContact VARCHAR(20) NOT NULL,
+    parentIdType VARCHAR(10) NULL,
+    parentIdNumber VARCHAR(50) NULL,
+    admissionDate DATE NOT NULL,
+    status ENUM('active', 'withdrawn') NOT NULL DEFAULT 'active',
+    withdrawalDate DATE NULL,
+    withdrawalReason VARCHAR(255) NULL,
+    createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updatedAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX idx_students_parent_identifier (parentIdType, parentIdNumber),
+    INDEX idx_students_status (status)
+) COMMENT='Student master records';
+
+-- -----------------------------------------------------------------------------
+-- 3. student_parent_contact_changes
+-- Audit trail for student parent contact changes.
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS student_parent_contact_changes (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    studentId INT NOT NULL,
+    previousContact VARCHAR(20) NOT NULL,
+    newContact VARCHAR(20) NOT NULL,
+    changedByUserId INT NOT NULL,
+    changedAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_student_contact_student FOREIGN KEY (studentId)
+        REFERENCES students(id) ON UPDATE CASCADE ON DELETE CASCADE,
+    CONSTRAINT fk_student_contact_user FOREIGN KEY (changedByUserId)
+        REFERENCES users(id) ON UPDATE CASCADE ON DELETE RESTRICT,
+    INDEX idx_student_contact_student (studentId),
+    INDEX idx_student_contact_changed_at (changedAt)
+) COMMENT='Audit trail for student parent contact changes';
+
+-- -----------------------------------------------------------------------------
+-- 4. staff_profiles
+-- Extended profile for employees (drivers, assistants, managers).
+-- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS staff_profiles (
     id INT AUTO_INCREMENT PRIMARY KEY,
     userId INT NOT NULL UNIQUE COMMENT 'FK to users.id',
@@ -61,7 +111,10 @@ CREATE TABLE IF NOT EXISTS staff_profiles (
     INDEX idx_staff_employee_id (employeeId)
 ) COMMENT='Extended profile for employees (drivers, assistants, managers)';
 
--- Driver Licenses: track driver qualifications and expiry
+-- -----------------------------------------------------------------------------
+-- 5. driver_licenses
+-- Driver license and PSV badge details.
+-- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS driver_licenses (
     id INT AUTO_INCREMENT PRIMARY KEY,
     userId INT NOT NULL COMMENT 'FK to users.id',
@@ -86,12 +139,16 @@ CREATE TABLE IF NOT EXISTS driver_licenses (
 -- 2.  FLEET MANAGEMENT (Vehicles, Fuel, Maintenance)
 -- =============================================================================
 
--- Vehicles: replaces number_plates and vehicle_details
+-- -----------------------------------------------------------------------------
+-- 6. vehicles
+-- Fleet vehicles with compliance tracking. (isCompliant generated column removed
+-- for TiDB compatibility; compute in queries instead.)
+-- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS vehicles (
     id INT AUTO_INCREMENT PRIMARY KEY,
     plate_number VARCHAR(20) NOT NULL UNIQUE COMMENT 'Vehicle registration number',
     status ENUM('active', 'in_route', 'maintenance', 'breakdown', 'retired', 'inactive') NOT NULL DEFAULT 'active',
-    capacity INT NOT NULL DEFAULT 0 CHECK (capacity >= 0) COMMENT 'Seating capacity',
+    capacity INT NOT NULL DEFAULT 0 COMMENT 'Seating capacity',
     vehicleType ENUM('Bus', 'Mini Bus', 'Van', 'SUV', 'Sedan') NOT NULL DEFAULT 'Bus',
     make VARCHAR(100) NULL,
     model VARCHAR(100) NULL,
@@ -109,20 +166,81 @@ CREATE TABLE IF NOT EXISTS vehicles (
     nextServiceMileage INT NULL,
     currentMileage INT NOT NULL DEFAULT 0 COMMENT 'Odometer reading',
     fuelCapacity DECIMAL(8,2) NULL COMMENT 'Tank capacity in liters',
-    isCompliant BOOLEAN GENERATED ALWAYS AS (
-        (status NOT IN ('maintenance', 'breakdown', 'retired')) AND
-        (insuranceExpiryDate IS NULL OR insuranceExpiryDate > CURDATE()) AND
-        (inspectionExpiryDate IS NULL OR inspectionExpiryDate > CURDATE())
-    ) STORED COMMENT 'Computed: vehicle is fully compliant',
     createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updatedAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     INDEX idx_vehicle_status (status),
-    INDEX idx_vehicle_compliance (isCompliant),
     INDEX idx_vehicle_insurance_expiry (insuranceExpiryDate),
     INDEX idx_vehicle_inspection_expiry (inspectionExpiryDate)
 ) COMMENT='Fleet vehicles with compliance tracking';
 
--- Fuel Logs: individual fuel fill‑ups
+-- -----------------------------------------------------------------------------
+-- 7. number_plates
+-- Legacy vehicle registry.
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS number_plates (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    plate_number VARCHAR(20) NOT NULL UNIQUE,
+    status ENUM('active', 'inactive') NOT NULL DEFAULT 'active',
+    capacity INT NOT NULL DEFAULT 0,
+    insuranceExpiryDate DATE NULL,
+    inspectionExpiryDate DATE NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX idx_number_plates_status (status)
+) COMMENT='Legacy vehicle registry';
+
+-- -----------------------------------------------------------------------------
+-- 8. vehicle_details
+-- Legacy detailed vehicle metadata.
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS vehicle_details (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    plate_number VARCHAR(20) NOT NULL UNIQUE,
+    model VARCHAR(255) NULL,
+    type ENUM('School Bus', 'Mini Van', 'Coaster') NULL,
+    year INT NULL,
+    capacity INT NULL,
+    color VARCHAR(100) NULL,
+    fuelType ENUM('Diesel', 'Petrol', 'Electric') NULL,
+    status ENUM('Active', 'Maintenance', 'Inactive') NULL,
+    assignedDriver VARCHAR(255) NULL,
+    assignedAssistant VARCHAR(255) NULL,
+    assignedRoute VARCHAR(255) NULL,
+    lastService VARCHAR(50) NULL,
+    mileage INT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    CONSTRAINT fk_vehicle_details_plate FOREIGN KEY (plate_number)
+        REFERENCES number_plates(plate_number) ON UPDATE CASCADE ON DELETE CASCADE
+) COMMENT='Legacy detailed vehicle metadata';
+
+-- -----------------------------------------------------------------------------
+-- 9. vehicle_assignments
+-- Historical vehicle-to-driver assignments.
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS vehicle_assignments (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    plate_number VARCHAR(20) NOT NULL,
+    driverUserId INT NOT NULL,
+    startDate DATE NOT NULL,
+    endDate DATE NULL,
+    reason VARCHAR(255) NULL,
+    createdByUserId INT NOT NULL,
+    createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updatedAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    CONSTRAINT fk_vehicle_assign_plate FOREIGN KEY (plate_number)
+        REFERENCES vehicles(plate_number) ON UPDATE CASCADE ON DELETE RESTRICT,
+    CONSTRAINT fk_vehicle_assign_driver FOREIGN KEY (driverUserId)
+        REFERENCES users(id) ON UPDATE CASCADE ON DELETE RESTRICT,
+    CONSTRAINT fk_vehicle_assign_created_by FOREIGN KEY (createdByUserId)
+        REFERENCES users(id) ON UPDATE CASCADE ON DELETE RESTRICT,
+    INDEX idx_vehicle_assign_dates (startDate, endDate)
+) COMMENT='Historical vehicle-to-driver assignments';
+
+-- -----------------------------------------------------------------------------
+-- 10. fuel_logs
+-- Fuel purchase logs for each vehicle.
+-- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS fuel_logs (
     id INT AUTO_INCREMENT PRIMARY KEY,
     plate_number VARCHAR(20) NOT NULL COMMENT 'FK to vehicles.plate_number',
@@ -151,7 +269,10 @@ CREATE TABLE IF NOT EXISTS fuel_logs (
     INDEX idx_fuel_log_date (fuelDate)
 ) COMMENT='Fuel purchase logs for each vehicle';
 
--- Maintenance Records: work performed on vehicles
+-- -----------------------------------------------------------------------------
+-- 11. maintenance_records
+-- Vehicle maintenance and repair jobs.
+-- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS maintenance_records (
     id INT AUTO_INCREMENT PRIMARY KEY,
     plate_number VARCHAR(20) NOT NULL COMMENT 'FK to vehicles.plate_number',
@@ -190,74 +311,169 @@ CREATE TABLE IF NOT EXISTS maintenance_records (
 -- 3.  ROUTE MANAGEMENT
 -- =============================================================================
 
--- Routes: templates for pick‑up/drop‑off routes (no date, reusable)
+-- -----------------------------------------------------------------------------
+-- 12. routes
+-- Route templates (recurring, without specific dates). (isFull generated column
+-- removed for TiDB compatibility; compute in queries instead.)
+-- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS routes (
     id INT AUTO_INCREMENT PRIMARY KEY,
-    routeCode VARCHAR(50) NOT NULL UNIQUE COMMENT 'Unique identifier (e.g., RT-001)',
-    routeName VARCHAR(255) NOT NULL,
+    routeCode VARCHAR(50) NULL UNIQUE COMMENT 'Normalized route identifier',
+    routeName VARCHAR(255) NULL COMMENT 'Normalized route name',
+    route_id VARCHAR(50) NULL UNIQUE COMMENT 'Legacy route identifier',
+    route_name VARCHAR(200) NULL COMMENT 'Legacy route name',
     description TEXT NULL,
-    routeType ENUM('pickup', 'dropoff', 'combined') NOT NULL DEFAULT 'combined',
+    routeType ENUM('pickup', 'dropoff', 'combined') NULL DEFAULT 'combined',
+    routeDate DATE NULL,
+    startTime TIME NULL,
+    endTime TIME NULL,
     estimatedDurationMinutes INT NULL,
     totalDistanceKm DECIMAL(8,2) NULL,
-    status ENUM('active', 'inactive', 'completed', 'cancelled') NOT NULL DEFAULT 'active',
+    status ENUM('active', 'inactive', 'completed', 'cancelled', 'Active', 'Inactive', 'Draft') NOT NULL DEFAULT 'active',
     maxCapacity INT NOT NULL DEFAULT 0 COMMENT 'Maximum students on this route',
     currentStudentCount INT NOT NULL DEFAULT 0 COMMENT 'Currently assigned students',
-    isFull BOOLEAN GENERATED ALWAYS AS (currentStudentCount >= maxCapacity) STORED,
-    createdByUserId INT NOT NULL COMMENT 'Who created the route',
+    total_stops INT NOT NULL DEFAULT 0,
+    vehicle_plate VARCHAR(20) NULL,
+    vehicle_model VARCHAR(100) NULL,
+    assigned_driver VARCHAR(100) NULL,
+    assigned_assistant VARCHAR(100) NULL,
+    driver_id INT NULL,
+    assistant_id INT NULL,
+    createdByUserId INT NULL COMMENT 'Who created the normalized route',
+    created_by_user_id INT NULL COMMENT 'Who created the legacy route',
+    deleted_at TIMESTAMP NULL,
     createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updatedAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     CONSTRAINT fk_routes_created_by FOREIGN KEY (createdByUserId) REFERENCES users(id) ON DELETE RESTRICT,
+    CONSTRAINT fk_routes_created_by_legacy FOREIGN KEY (created_by_user_id) REFERENCES users(id) ON DELETE SET NULL,
+    CONSTRAINT fk_routes_vehicle_plate FOREIGN KEY (vehicle_plate) REFERENCES number_plates(plate_number) ON UPDATE CASCADE ON DELETE RESTRICT,
+    CONSTRAINT fk_routes_driver FOREIGN KEY (driver_id) REFERENCES users(id) ON DELETE SET NULL,
+    CONSTRAINT fk_routes_assistant FOREIGN KEY (assistant_id) REFERENCES users(id) ON DELETE SET NULL,
     INDEX idx_route_status (status),
-    INDEX idx_route_full (isFull)
+    INDEX idx_routes_route_id (route_id),
+    INDEX idx_routes_vehicle_plate (vehicle_plate),
+    INDEX idx_routes_deleted (deleted_at)
 ) COMMENT='Route templates (recurring, without specific dates)';
 
--- Stops: locations on a route (pick‑up/drop‑off points)
+-- -----------------------------------------------------------------------------
+-- 13. stops
+-- Route stops with GPS and timing data.
+-- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS stops (
     id INT AUTO_INCREMENT PRIMARY KEY,
-    routeId INT NOT NULL COMMENT 'FK to routes.id',
-    stopOrder INT NOT NULL COMMENT 'Sequence along the route',
-    stopType ENUM('pickup', 'dropoff', 'both') NOT NULL,
-    locationName VARCHAR(255) NOT NULL,
+    stop_id VARCHAR(20) NULL UNIQUE COMMENT 'Legacy stop identifier',
+    routeId INT NULL COMMENT 'FK to routes.id for normalized routes',
+    route_id INT NULL COMMENT 'FK to routes.id for legacy routes',
+    stopOrder INT NULL COMMENT 'Sequence along the normalized route',
+    sequence_order INT NULL COMMENT 'Sequence along the legacy route',
+    stopType ENUM('pickup', 'dropoff', 'both', 'Pickup', 'Dropoff', 'Both') NULL,
+    stop_type ENUM('pickup', 'dropoff', 'both', 'Pickup', 'Dropoff', 'Both') NULL,
+    locationName VARCHAR(255) NULL,
+    stop_name VARCHAR(200) NULL,
     address TEXT NULL,
+    landmark VARCHAR(200) NULL,
     latitude DECIMAL(10,8) NULL,
     longitude DECIMAL(11,8) NULL,
     geofenceRadiusMeters INT NULL DEFAULT 100 COMMENT 'GPS geofence radius',
     scheduledTime TIME NULL COMMENT 'Target arrival time',
     timeWindowMinutes INT NULL DEFAULT 5 COMMENT 'Allowed lateness (minutes)',
+    timeAllocation TIME NULL,
+    estimatedArrival TIME NULL,
     isMandatory BOOLEAN NOT NULL DEFAULT TRUE COMMENT 'Must stop even if no students?',
+    students_assigned INT NOT NULL DEFAULT 0,
+    status ENUM('active', 'inactive', 'Active', 'Inactive') NOT NULL DEFAULT 'active',
+    created_by_user_id INT NULL,
     createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updatedAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    deleted_at TIMESTAMP NULL,
     CONSTRAINT uq_route_stop_order UNIQUE (routeId, stopOrder),
+    CONSTRAINT uk_stops_route_sequence UNIQUE (route_id, sequence_order),
     CONSTRAINT fk_stops_route FOREIGN KEY (routeId) REFERENCES routes(id) ON DELETE CASCADE,
+    CONSTRAINT fk_stops_route_legacy FOREIGN KEY (route_id) REFERENCES routes(id) ON DELETE CASCADE,
+    CONSTRAINT fk_stops_created_by FOREIGN KEY (created_by_user_id) REFERENCES users(id) ON DELETE SET NULL,
     INDEX idx_stops_route (routeId),
-    INDEX idx_stops_location (latitude, longitude)
+    INDEX idx_stops_route_legacy (route_id),
+    INDEX idx_stops_location (latitude, longitude),
+    INDEX idx_stops_status (status),
+    INDEX idx_stops_deleted (deleted_at)
 ) COMMENT='Route stops with GPS and timing data';
 
--- Route Assignments: assign a vehicle, driver, assistant to a route for a period
+-- -----------------------------------------------------------------------------
+-- 14. route_stops
+-- Legacy route stop records.
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS route_stops (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    routeId INT NOT NULL,
+    stopType ENUM('pickup', 'dropoff') NOT NULL,
+    stopOrder INT NOT NULL,
+    locationName VARCHAR(255) NOT NULL,
+    address TEXT NULL,
+    latitude DECIMAL(10,8) NULL,
+    longitude DECIMAL(11,8) NULL,
+    geofenceRadiusMeters INT NULL DEFAULT 100,
+    scheduledTime TIME NULL,
+    timeWindowMinutes INT NULL DEFAULT 5,
+    estimatedArrival TIME NULL,
+    isMandatory BOOLEAN NOT NULL DEFAULT TRUE,
+    createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updatedAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    CONSTRAINT uq_route_stop_order_legacy UNIQUE (routeId, stopOrder),
+    CONSTRAINT fk_route_stops_route FOREIGN KEY (routeId)
+        REFERENCES routes(id) ON UPDATE CASCADE ON DELETE CASCADE,
+    INDEX idx_route_stop_route (routeId),
+    INDEX idx_route_stop_location (latitude, longitude)
+) COMMENT='Legacy route stop records';
+
+-- -----------------------------------------------------------------------------
+-- 15. route_assignments
+-- Assignment of vehicles/staff to routes (historical and current).
+-- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS route_assignments (
     id INT AUTO_INCREMENT PRIMARY KEY,
     routeId INT NOT NULL COMMENT 'FK to routes.id',
-    plate_number VARCHAR(20) NOT NULL COMMENT 'FK to vehicles.plate_number',
+    route_id INT NULL COMMENT 'Legacy FK alias',
+    plate_number VARCHAR(20) NULL COMMENT 'FK to vehicles.plate_number',
+    numberPlate VARCHAR(20) NULL COMMENT 'Legacy plate alias',
+    vehicle_plate VARCHAR(20) NULL COMMENT 'Legacy plate alias',
     driverUserId INT NOT NULL COMMENT 'FK to users.id (role Driver)',
+    driver_user_id INT NULL COMMENT 'Legacy driver alias',
     assistantUserId INT NULL COMMENT 'FK to users.id (role Bus Assistant)',
-    status ENUM('active', 'inactive', 'completed', 'cancelled') NOT NULL DEFAULT 'active',
+    assistant_user_id INT NULL COMMENT 'Legacy assistant alias',
+    status ENUM('active', 'inactive', 'completed', 'cancelled', 'Active', 'Inactive') NOT NULL DEFAULT 'active',
     assignedAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     completedAt TIMESTAMP NULL,
     assignmentNotes TEXT NULL,
-    createdByUserId INT NOT NULL,
+    createdByUserId INT NULL,
+    created_by_user_id INT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updatedAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     CONSTRAINT uq_route_assignment_active UNIQUE (routeId, status, assignedAt),
     CONSTRAINT fk_route_assign_route FOREIGN KEY (routeId) REFERENCES routes(id) ON DELETE RESTRICT,
+    CONSTRAINT fk_route_assign_route_legacy FOREIGN KEY (route_id) REFERENCES routes(id) ON DELETE RESTRICT,
     CONSTRAINT fk_route_assign_plate FOREIGN KEY (plate_number) REFERENCES vehicles(plate_number) ON DELETE RESTRICT,
+    CONSTRAINT fk_route_assign_number_plate FOREIGN KEY (numberPlate) REFERENCES number_plates(plate_number) ON UPDATE CASCADE ON DELETE RESTRICT,
+    CONSTRAINT fk_route_assign_vehicle_plate FOREIGN KEY (vehicle_plate) REFERENCES number_plates(plate_number) ON UPDATE CASCADE ON DELETE RESTRICT,
     CONSTRAINT fk_route_assign_driver FOREIGN KEY (driverUserId) REFERENCES users(id) ON DELETE RESTRICT,
+    CONSTRAINT fk_route_assign_driver_legacy FOREIGN KEY (driver_user_id) REFERENCES users(id) ON DELETE RESTRICT,
     CONSTRAINT fk_route_assign_assistant FOREIGN KEY (assistantUserId) REFERENCES users(id) ON DELETE SET NULL,
+    CONSTRAINT fk_route_assign_assistant_legacy FOREIGN KEY (assistant_user_id) REFERENCES users(id) ON DELETE SET NULL,
     CONSTRAINT fk_route_assign_created_by FOREIGN KEY (createdByUserId) REFERENCES users(id) ON DELETE RESTRICT,
+    CONSTRAINT fk_route_assign_created_by_legacy FOREIGN KEY (created_by_user_id) REFERENCES users(id) ON DELETE SET NULL,
     INDEX idx_route_assign_route (routeId, status),
     INDEX idx_route_assign_driver (driverUserId, status),
     INDEX idx_route_assign_plate (plate_number, status)
 ) COMMENT='Assignment of vehicles/staff to routes (historical and current)';
 
--- Student Route Assignments: link students to a route and specific stops
+-- -----------------------------------------------------------------------------
+-- 16. route_student_assignments
+-- Which students are assigned to which route and their boarding/alighting stops.
+-- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS route_student_assignments (
     id INT AUTO_INCREMENT PRIMARY KEY,
     routeId INT NOT NULL COMMENT 'FK to routes.id',
@@ -272,6 +488,7 @@ CREATE TABLE IF NOT EXISTS route_student_assignments (
     updatedAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     CONSTRAINT uq_route_student_active UNIQUE (routeId, studentId, status),
     CONSTRAINT fk_route_student_route FOREIGN KEY (routeId) REFERENCES routes(id) ON DELETE RESTRICT,
+    CONSTRAINT fk_route_student_student FOREIGN KEY (studentId) REFERENCES students(id) ON DELETE RESTRICT,
     CONSTRAINT fk_route_student_pickup_stop FOREIGN KEY (pickupStopId) REFERENCES stops(id) ON DELETE SET NULL,
     CONSTRAINT fk_route_student_dropoff_stop FOREIGN KEY (dropoffStopId) REFERENCES stops(id) ON DELETE SET NULL,
     CONSTRAINT fk_route_student_assigned_by FOREIGN KEY (assignedByUserId) REFERENCES users(id) ON DELETE RESTRICT,
@@ -283,7 +500,10 @@ CREATE TABLE IF NOT EXISTS route_student_assignments (
 -- 4.  TRIP & ATTENDANCE DOMAIN (Daily execution)
 -- =============================================================================
 
--- Trips: actual instances of a route on a specific date/time
+-- -----------------------------------------------------------------------------
+-- 17. trips
+-- Daily trips (instances of routes) with status and student counts.
+-- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS trips (
     id INT AUTO_INCREMENT PRIMARY KEY,
     routeId INT NOT NULL COMMENT 'FK to routes.id',
@@ -293,6 +513,7 @@ CREATE TABLE IF NOT EXISTS trips (
     assistantUserId INT NULL,
     tripDate DATE NOT NULL,
     scheduledStartTime TIME NOT NULL,
+    trip_type ENUM('Morning', 'Evening') NOT NULL DEFAULT 'Morning',
     actualStartTime TIME NULL,
     estimatedEndTime TIME NULL,
     actualEndTime TIME NULL,
@@ -315,13 +536,18 @@ CREATE TABLE IF NOT EXISTS trips (
     CONSTRAINT fk_trips_driver FOREIGN KEY (driverUserId) REFERENCES users(id) ON DELETE RESTRICT,
     CONSTRAINT fk_trips_assistant FOREIGN KEY (assistantUserId) REFERENCES users(id) ON DELETE SET NULL,
     CONSTRAINT fk_trips_created_by FOREIGN KEY (createdByUserId) REFERENCES users(id) ON DELETE RESTRICT,
+    CONSTRAINT uq_trip_date_type_assignment UNIQUE (tripDate, trip_type, routeAssignmentId),
     INDEX idx_trip_route (routeId),
     INDEX idx_trip_date (tripDate),
     INDEX idx_trip_status (status),
-    INDEX idx_trip_assignment (routeAssignmentId)
+    INDEX idx_trip_assignment (routeAssignmentId),
+    INDEX idx_trip_type (trip_type)
 ) COMMENT='Daily trips (instances of routes) with status and student counts';
 
--- GPS Location Tracking: continuous positions during a trip
+-- -----------------------------------------------------------------------------
+-- 18. trip_locations
+-- Real-time GPS breadcrumbs for each trip.
+-- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS trip_locations (
     id INT AUTO_INCREMENT PRIMARY KEY,
     tripId INT NOT NULL COMMENT 'FK to trips.id',
@@ -335,11 +561,15 @@ CREATE TABLE IF NOT EXISTS trip_locations (
     recordedByUserId INT NULL,
     createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT fk_trip_locations_trip FOREIGN KEY (tripId) REFERENCES trips(id) ON DELETE CASCADE,
+    CONSTRAINT fk_trip_locations_recorded_by FOREIGN KEY (recordedByUserId) REFERENCES users(id) ON DELETE SET NULL,
     INDEX idx_trip_locations_trip_time (tripId, recordedAt),
     INDEX idx_trip_locations_coords (latitude, longitude)
-) COMMENT='Real‑time GPS breadcrumbs for each trip';
+) COMMENT='Real-time GPS breadcrumbs for each trip';
 
--- Trip Student Attendance: per‑student boarding and drop‑off status
+-- -----------------------------------------------------------------------------
+-- 19. trip_student_attendance
+-- Individual student attendance for each trip.
+-- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS trip_student_attendance (
     id INT AUTO_INCREMENT PRIMARY KEY,
     tripId INT NOT NULL COMMENT 'FK to trips.id',
@@ -359,12 +589,16 @@ CREATE TABLE IF NOT EXISTS trip_student_attendance (
     CONSTRAINT uq_trip_student_attendance UNIQUE (tripId, studentId),
     CONSTRAINT fk_trip_attendance_trip FOREIGN KEY (tripId) REFERENCES trips(id) ON DELETE CASCADE,
     CONSTRAINT fk_trip_attendance_stop FOREIGN KEY (routeStopId) REFERENCES stops(id) ON DELETE SET NULL,
+    CONSTRAINT fk_trip_attendance_student FOREIGN KEY (studentId) REFERENCES students(id) ON DELETE RESTRICT,
     CONSTRAINT fk_trip_attendance_driver FOREIGN KEY (verifiedByDriverId) REFERENCES users(id) ON DELETE SET NULL,
     INDEX idx_trip_attendance_trip (tripId),
     INDEX idx_trip_attendance_status (boardingStatus)
 ) COMMENT='Individual student attendance for each trip';
 
--- Trip Lifecycle Events: log of all actions and status changes
+-- -----------------------------------------------------------------------------
+-- 20. trip_events
+-- Audit trail of trip events and actions.
+-- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS trip_events (
     id INT AUTO_INCREMENT PRIMARY KEY,
     tripId INT NOT NULL COMMENT 'FK to trips.id',
@@ -386,14 +620,308 @@ CREATE TABLE IF NOT EXISTS trip_events (
     INDEX idx_trip_events_type (eventType)
 ) COMMENT='Audit trail of trip events and actions';
 
+-- -----------------------------------------------------------------------------
+-- 21. trip_monitoring
+-- Operational daily trip records.
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS trip_monitoring (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    trip_id VARCHAR(30) NOT NULL UNIQUE,
+    trip_uuid CHAR(36) NULL UNIQUE,
+    route_id INT NOT NULL,
+    session ENUM('Morning', 'Evening') NOT NULL DEFAULT 'Morning',
+    route_snapshot JSON NULL,
+    students_snapshot JSON NULL,
+    vehicle_snapshot JSON NULL,
+    driver_snapshot JSON NULL,
+    assistant_snapshot JSON NULL,
+    version INT NOT NULL DEFAULT 1,
+    created_by_user_id INT NULL,
+    generation_source ENUM('cron', 'api', 'cli') NOT NULL DEFAULT 'api',
+    vehicle_plate VARCHAR(20) NOT NULL,
+    driver_name VARCHAR(100) NOT NULL,
+    assistant_name VARCHAR(100) NULL,
+    departure_time DATETIME NOT NULL,
+    departure_date DATE GENERATED ALWAYS AS (DATE(departure_time)) STORED,
+    expected_return_time DATETIME NOT NULL,
+    actual_return_time DATETIME NULL,
+    status ENUM('On Time', 'Delayed', 'Completed', 'Not Started', 'Overdue') NOT NULL DEFAULT 'Not Started',
+    last_updated TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    stops_completed INT NOT NULL DEFAULT 0,
+    total_stops INT NOT NULL,
+    delay_reason TEXT NULL,
+    delay_minutes INT NULL,
+    notes TEXT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    CONSTRAINT fk_trip_monitoring_route FOREIGN KEY (route_id)
+        REFERENCES routes(id) ON UPDATE CASCADE ON DELETE RESTRICT,
+    CONSTRAINT fk_trip_monitoring_vehicle FOREIGN KEY (vehicle_plate)
+        REFERENCES number_plates(plate_number) ON UPDATE CASCADE ON DELETE RESTRICT,
+    CONSTRAINT fk_trip_monitoring_created_by FOREIGN KEY (created_by_user_id)
+        REFERENCES users(id) ON UPDATE CASCADE ON DELETE SET NULL,
+    CONSTRAINT uk_trip_route_date_session UNIQUE (route_id, departure_date, session),
+    INDEX idx_trip_monitoring_date (departure_time),
+    INDEX idx_trip_monitoring_status (status),
+    INDEX idx_trip_monitoring_route (route_id),
+    INDEX idx_trip_monitoring_vehicle (vehicle_plate),
+    INDEX idx_trip_monitoring_created_by (created_by_user_id),
+    INDEX idx_trip_monitoring_session (session)
+) COMMENT='Operational daily trip records';
+
+-- -----------------------------------------------------------------------------
+-- 22. trip_stops
+-- Per-stop progress for operational trips.
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS trip_stops (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    trip_id INT NOT NULL,
+    stop_id INT NOT NULL,
+    stop_name VARCHAR(200) NOT NULL,
+    scheduled_time TIME NOT NULL,
+    actual_time DATETIME NULL,
+    status ENUM('Pending', 'Completed', 'Missed', 'Skipped') NOT NULL DEFAULT 'Pending',
+    sequence_order INT NOT NULL,
+    arrival_latitude DECIMAL(10,8) NULL,
+    arrival_longitude DECIMAL(11,8) NULL,
+    students_picked INT NOT NULL DEFAULT 0,
+    students_dropped INT NOT NULL DEFAULT 0,
+    completed_at TIMESTAMP NULL,
+    CONSTRAINT fk_trip_stops_trip FOREIGN KEY (trip_id)
+        REFERENCES trip_monitoring(id) ON UPDATE CASCADE ON DELETE CASCADE,
+    CONSTRAINT fk_trip_stops_stop FOREIGN KEY (stop_id)
+        REFERENCES stops(id) ON UPDATE CASCADE ON DELETE RESTRICT,
+    INDEX idx_trip_stops_trip (trip_id),
+    INDEX idx_trip_stops_status (status),
+    INDEX idx_trip_stops_sequence (trip_id, sequence_order)
+) COMMENT='Per-stop progress for operational trips';
+
+-- -----------------------------------------------------------------------------
+-- 23. daily_schedule
+-- Pre-planned daily trips.
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS daily_schedule (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    schedule_date DATE NOT NULL,
+    route_id INT NOT NULL,
+    trip_id VARCHAR(30) NULL UNIQUE,
+    departure_time TIME NOT NULL,
+    expected_return_time TIME NOT NULL,
+    vehicle_plate VARCHAR(20) NOT NULL,
+    driver_name VARCHAR(100) NOT NULL,
+    assistant_name VARCHAR(100) NULL,
+    status ENUM('Scheduled', 'Completed', 'Cancelled', 'Delayed') NOT NULL DEFAULT 'Scheduled',
+    actual_trip_id INT NULL,
+    notes TEXT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    created_by_user_id INT NULL,
+    CONSTRAINT fk_schedule_route FOREIGN KEY (route_id)
+        REFERENCES routes(id) ON UPDATE CASCADE ON DELETE RESTRICT,
+    CONSTRAINT fk_schedule_vehicle FOREIGN KEY (vehicle_plate)
+        REFERENCES number_plates(plate_number) ON UPDATE CASCADE ON DELETE RESTRICT,
+    CONSTRAINT fk_schedule_actual_trip FOREIGN KEY (actual_trip_id)
+        REFERENCES trip_monitoring(id) ON UPDATE CASCADE ON DELETE SET NULL,
+    CONSTRAINT fk_schedule_created_by FOREIGN KEY (created_by_user_id)
+        REFERENCES users(id) ON UPDATE CASCADE ON DELETE SET NULL,
+    CONSTRAINT uk_schedule_date_route UNIQUE (schedule_date, route_id),
+    INDEX idx_schedule_date (schedule_date),
+    INDEX idx_schedule_route (route_id),
+    INDEX idx_schedule_status (status)
+) COMMENT='Pre-planned daily trips';
+
+-- -----------------------------------------------------------------------------
+-- 24. route_assignment_history
+-- Legacy route assignment change history.
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS route_assignment_history (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    route_id INT NOT NULL,
+    changed_by_user_id INT NULL,
+    change_type ENUM('vehicle_change', 'driver_change', 'assistant_change', 'status_change') NOT NULL,
+    old_value VARCHAR(200) NULL,
+    new_value VARCHAR(200) NULL,
+    change_reason TEXT NULL,
+    changed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_history_route FOREIGN KEY (route_id)
+        REFERENCES routes(id) ON UPDATE CASCADE ON DELETE CASCADE,
+    CONSTRAINT fk_history_changed_by FOREIGN KEY (changed_by_user_id)
+        REFERENCES users(id) ON UPDATE CASCADE ON DELETE RESTRICT,
+    INDEX idx_history_route (route_id),
+    INDEX idx_history_date (changed_at),
+    INDEX idx_history_type (change_type)
+) COMMENT='Legacy route assignment change history';
+
+-- -----------------------------------------------------------------------------
+-- 25. student_route_assignment
+-- Student assignments to routes and stops.
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS student_route_assignment (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    student_id INT NOT NULL,
+    route_id INT NOT NULL,
+    stop_id INT NOT NULL,
+    trip_type ENUM('Morning', 'Evening', 'Both') NOT NULL DEFAULT 'Both',
+    assigned_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    assigned_by_user_id INT NOT NULL,
+    status ENUM('Active', 'Inactive', 'Temporary') NOT NULL DEFAULT 'Active',
+    effective_from DATE NOT NULL,
+    effective_to DATE NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    CONSTRAINT fk_student_route_student FOREIGN KEY (student_id)
+        REFERENCES students(id) ON UPDATE CASCADE ON DELETE CASCADE,
+    CONSTRAINT fk_student_route_route FOREIGN KEY (route_id)
+        REFERENCES routes(id) ON UPDATE CASCADE ON DELETE CASCADE,
+    CONSTRAINT fk_student_route_stop FOREIGN KEY (stop_id)
+        REFERENCES stops(id) ON UPDATE CASCADE ON DELETE CASCADE,
+    CONSTRAINT fk_student_route_assigned_by FOREIGN KEY (assigned_by_user_id)
+        REFERENCES users(id) ON UPDATE CASCADE ON DELETE RESTRICT,
+    CONSTRAINT uk_student_route_type UNIQUE (student_id, route_id, trip_type),
+    INDEX idx_student_route_student (student_id),
+    INDEX idx_student_route_route (route_id),
+    INDEX idx_student_route_stop (stop_id),
+    INDEX idx_student_route_status (status)
+) COMMENT='Student assignments to routes and stops';
+
+-- -----------------------------------------------------------------------------
+-- 26. student_attendance
+-- Daily student boarding and drop-off attendance.
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS student_attendance (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    trip_id INT NOT NULL,
+    student_id INT NOT NULL,
+    stop_id INT NOT NULL,
+    trip_type ENUM('Morning', 'Evening') NOT NULL,
+    boarding_status ENUM('Boarded', 'Absent', 'Missed Pickup', 'Parent Pickup') NOT NULL DEFAULT 'Absent',
+    dropoff_status ENUM('Dropped Off', 'Not Dropped', 'Parent Pickup', 'Pending') NOT NULL DEFAULT 'Pending',
+    boarded_at DATETIME NULL,
+    dropped_off_at DATETIME NULL,
+    confirmed_by_user_id INT NULL,
+    notes TEXT NULL,
+    attendance_date DATE NOT NULL,
+    createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updatedAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    CONSTRAINT uq_student_trip_type UNIQUE (student_id, trip_id, trip_type),
+    CONSTRAINT fk_attendance_trip FOREIGN KEY (trip_id)
+        REFERENCES trip_monitoring(id) ON UPDATE CASCADE ON DELETE RESTRICT,
+    CONSTRAINT fk_attendance_student FOREIGN KEY (student_id)
+        REFERENCES students(id) ON UPDATE CASCADE ON DELETE RESTRICT,
+    CONSTRAINT fk_attendance_stop FOREIGN KEY (stop_id)
+        REFERENCES stops(id) ON UPDATE CASCADE ON DELETE RESTRICT,
+    CONSTRAINT fk_attendance_confirmed_by FOREIGN KEY (confirmed_by_user_id)
+        REFERENCES users(id) ON UPDATE CASCADE ON DELETE SET NULL,
+    INDEX idx_attendance_date (attendance_date),
+    INDEX idx_attendance_student (student_id),
+    INDEX idx_attendance_trip (trip_id),
+    INDEX idx_attendance_stop (stop_id),
+    INDEX idx_attendance_boarding_status (boarding_status),
+    INDEX idx_attendance_dropoff_status (dropoff_status)
+) COMMENT='Daily student boarding and drop-off attendance';
+
+-- -----------------------------------------------------------------------------
+-- 27. route_optimization_logs
+-- Route optimization results and audit trail.
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS route_optimization_logs (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    route_id INT NOT NULL,
+    optimization_date DATE NOT NULL,
+    original_distance_km DECIMAL(10,2) NULL,
+    optimized_distance_km DECIMAL(10,2) NULL,
+    distance_saved_km DECIMAL(10,2) NULL,
+    original_fuel_cost DECIMAL(12,2) NULL,
+    optimized_fuel_cost DECIMAL(12,2) NULL,
+    fuel_savings DECIMAL(12,2) NULL,
+    original_duration_min INT NULL,
+    optimized_duration_min INT NULL,
+    time_saved_min INT NULL,
+    peak_hours_avoided BOOLEAN NOT NULL DEFAULT FALSE,
+    alternate_routes_suggested TEXT NULL,
+    status ENUM('Pending', 'Applied', 'Rejected') NOT NULL DEFAULT 'Pending',
+    optimization_data JSON NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    created_by_user_id INT NULL,
+    applied_at TIMESTAMP NULL,
+    applied_by_user_id INT NULL,
+    CONSTRAINT fk_opt_route FOREIGN KEY (route_id)
+        REFERENCES routes(id) ON UPDATE CASCADE ON DELETE CASCADE,
+    CONSTRAINT fk_opt_created_by FOREIGN KEY (created_by_user_id)
+        REFERENCES users(id) ON UPDATE CASCADE ON DELETE SET NULL,
+    CONSTRAINT fk_opt_applied_by FOREIGN KEY (applied_by_user_id)
+        REFERENCES users(id) ON UPDATE CASCADE ON DELETE SET NULL,
+    INDEX idx_opt_route (route_id),
+    INDEX idx_opt_date (optimization_date)
+) COMMENT='Route optimization results and audit trail';
+
+-- -----------------------------------------------------------------------------
+-- 28. scheduler_logs
+-- Scheduled job execution and recovery log.
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS scheduler_logs (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    job_name VARCHAR(100) NOT NULL,
+    run_date DATETIME NOT NULL,
+    status ENUM('SUCCESS', 'FAILED', 'SKIPPED') NOT NULL DEFAULT 'SUCCESS',
+    details JSON NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_scheduler_logs_job_date (job_name, run_date),
+    INDEX idx_scheduler_logs_status (status)
+) COMMENT='Scheduled job execution and recovery log';
+
+-- -----------------------------------------------------------------------------
+-- 29. trip_generation_audit
+-- Trip generation execution audit.
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS trip_generation_audit (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    generation_date DATE NOT NULL,
+    generation_source ENUM('cron', 'api', 'cli') NOT NULL,
+    user_id INT NULL,
+    stats JSON NOT NULL,
+    success BOOLEAN NOT NULL,
+    error_message TEXT NULL,
+    execution_time_ms INT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_trip_generation_audit_user FOREIGN KEY (user_id)
+        REFERENCES users(id) ON DELETE SET NULL,
+    INDEX idx_generation_date (generation_date),
+    INDEX idx_generation_source (generation_source)
+) COMMENT='Trip generation execution audit';
+
+-- -----------------------------------------------------------------------------
+-- 30. staff_attendance
+-- Daily staff attendance.
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS staff_attendance (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    attendance_date DATE NOT NULL,
+    present BOOLEAN NOT NULL DEFAULT FALSE,
+    check_in_at DATETIME NULL,
+    check_out_at DATETIME NULL,
+    notes TEXT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    CONSTRAINT fk_staff_attendance_user FOREIGN KEY (user_id)
+        REFERENCES users(id) ON UPDATE CASCADE ON DELETE CASCADE,
+    CONSTRAINT uq_staff_attendance_user_date UNIQUE (user_id, attendance_date),
+    INDEX idx_staff_attendance_date (attendance_date),
+    INDEX idx_staff_attendance_present (present)
+) COMMENT='Daily staff attendance';
+
 -- =============================================================================
 -- 5.  INCIDENTS, COMPLAINTS, AND COMPLIANCE
 -- =============================================================================
 
--- Incident Reports: accidents, breakdowns, misconduct, etc.
+-- -----------------------------------------------------------------------------
+-- 31. incident_reports
+-- Reports of accidents, breakdowns, and other incidents.
+-- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS incident_reports (
     id INT AUTO_INCREMENT PRIMARY KEY,
-    incidentNumber VARCHAR(50) NOT NULL UNIQUE COMMENT 'Auto‑generated identifier',
+    incidentNumber VARCHAR(50) NULL UNIQUE COMMENT 'Auto-generated identifier',
     incidentDate DATE NOT NULL,
     incidentTime TIME NOT NULL,
     reportedAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -405,21 +933,26 @@ CREATE TABLE IF NOT EXISTS incident_reports (
     incidentType ENUM(
         'Accident', 'Breakdown', 'Student Injury', 'Medical Emergency',
         'Security Threat', 'Driver Misconduct', 'Vehicle Damage', 'Route Deviation', 'Other'
-    ) NOT NULL,
+    ) NULL,
     childrenInvolved TEXT NOT NULL COMMENT 'List of student IDs or names',
     description TEXT NOT NULL,
-    immediateActionTaken TEXT NOT NULL,
+    immediateActionTaken TEXT NULL,
+    actionTaken TEXT NULL,
     followUpRequired BOOLEAN NOT NULL DEFAULT FALSE,
     followUpCompletedAt TIMESTAMP NULL,
     followUpCompletedByUserId INT NULL,
     resolutionStatus ENUM('open', 'investigating', 'resolved', 'closed') NOT NULL DEFAULT 'open',
     resolutionNotes TEXT NULL,
-    plate_number VARCHAR(20) NOT NULL COMMENT 'Vehicle involved',
+    plate_number VARCHAR(20) NULL COMMENT 'Normalized vehicle involved',
+    numberPlate VARCHAR(20) NULL COMMENT 'Legacy vehicle involved',
+    confirmedBy VARCHAR(255) NULL,
+    status ENUM('Pending', 'Approved', 'Rejected', 'open', 'investigating', 'resolved', 'closed') NOT NULL DEFAULT 'Pending',
     driverUserId INT NULL COMMENT 'Driver involved (if any)',
     createdByUserId INT NOT NULL,
     createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updatedAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     CONSTRAINT fk_incident_report_plate FOREIGN KEY (plate_number) REFERENCES vehicles(plate_number) ON DELETE RESTRICT,
+    CONSTRAINT fk_incident_report_number_plate FOREIGN KEY (numberPlate) REFERENCES number_plates(plate_number) ON UPDATE CASCADE ON DELETE RESTRICT,
     CONSTRAINT fk_incident_report_driver FOREIGN KEY (driverUserId) REFERENCES users(id) ON DELETE SET NULL,
     CONSTRAINT fk_incident_report_created_by FOREIGN KEY (createdByUserId) REFERENCES users(id) ON DELETE RESTRICT,
     INDEX idx_incident_severity (severityLevel),
@@ -428,35 +961,45 @@ CREATE TABLE IF NOT EXISTS incident_reports (
     INDEX idx_incident_date (incidentDate)
 ) COMMENT='Reports of accidents, breakdowns, and other incidents';
 
--- Complaint Reports: grievances from parents, staff, or community
+-- -----------------------------------------------------------------------------
+-- 32. complaint_reports
+-- Complaints from parents/community about transport services.
+-- (CHECK moved to named table-level constraint for TiDB compatibility.)
+-- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS complaint_reports (
     id INT AUTO_INCREMENT PRIMARY KEY,
-    complaintNumber VARCHAR(50) NOT NULL UNIQUE,
-    reportedBy VARCHAR(255) NOT NULL COMMENT 'Name of complainant',
-    reporterType ENUM('Parent', 'Driver', 'Assistant', 'Student', 'Staff', 'Community', 'Anonymous') NOT NULL,
+    complaintNumber VARCHAR(50) NULL UNIQUE,
+    reportedBy VARCHAR(255) NULL COMMENT 'Name of complainant',
+    requestedBy VARCHAR(255) NULL COMMENT 'Legacy complainant name',
+    reporterType ENUM('Parent', 'Driver', 'Assistant', 'Student', 'Staff', 'Community', 'Anonymous') NULL,
     contactPhoneNumber VARCHAR(20) NULL,
     contactEmail VARCHAR(255) NULL,
     plate_number VARCHAR(20) NULL COMMENT 'Vehicle involved (if any)',
+    numberPlate VARCHAR(20) NULL COMMENT 'Legacy vehicle involved',
     tripId INT NULL COMMENT 'Trip involved (if any)',
     timing ENUM('Morning', 'Evening', 'Both') NULL,
-    tripNumber TINYINT NULL CHECK (tripNumber BETWEEN 1 AND 5),
+    tripNumber TINYINT NULL,
     complaintType ENUM(
         'Learner Behavior', 'Driver Conduct', 'Bus Condition', 'Route Issue',
-        'Timing Issue', 'Safety Concern', 'Bus Assistant Conduct', 'Other'
+        'Timing Issue', 'Safety Concern', 'Bus Assistant Conduct', 'Learner', 'Driver',
+        'Bus', 'Community', 'Bus Assistant', 'Other'
     ) NOT NULL,
     severity ENUM('low', 'medium', 'high', 'critical') NOT NULL DEFAULT 'medium',
     learnerName VARCHAR(255) NULL,
     learnerAdmissionNumber VARCHAR(50) NULL,
     details TEXT NOT NULL,
     expectedResolution TEXT NULL,
-    status ENUM('submitted', 'under_review', 'escalated', 'resolved', 'closed', 'rejected') NOT NULL DEFAULT 'submitted',
+    status ENUM('submitted', 'under_review', 'escalated', 'resolved', 'closed', 'rejected', 'Pending', 'Approved', 'Rejected') NOT NULL DEFAULT 'submitted',
     assignedToUserId INT NULL,
+    confirmedBy VARCHAR(255) NULL,
     resolution TEXT NULL,
     resolvedAt TIMESTAMP NULL,
     createdByUserId INT NULL,
     createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updatedAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    CONSTRAINT chk_trip_number CHECK (tripNumber BETWEEN 1 AND 5),
     CONSTRAINT fk_complaint_report_plate FOREIGN KEY (plate_number) REFERENCES vehicles(plate_number) ON DELETE SET NULL,
+    CONSTRAINT fk_complaint_report_number_plate FOREIGN KEY (numberPlate) REFERENCES number_plates(plate_number) ON UPDATE CASCADE ON DELETE RESTRICT,
     CONSTRAINT fk_complaint_report_trip FOREIGN KEY (tripId) REFERENCES trips(id) ON DELETE SET NULL,
     CONSTRAINT fk_complaint_report_assigned_to FOREIGN KEY (assignedToUserId) REFERENCES users(id) ON DELETE SET NULL,
     INDEX idx_complaint_status (status),
@@ -464,7 +1007,98 @@ CREATE TABLE IF NOT EXISTS complaint_reports (
     INDEX idx_complaint_assigned (assignedToUserId)
 ) COMMENT='Complaints from parents/community about transport services';
 
--- Compliance Documents: mandatory certificates, insurance, licenses
+-- -----------------------------------------------------------------------------
+-- 33. uploads
+-- Uploaded files stored in object storage.
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS uploads (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    file_name VARCHAR(255) NOT NULL,
+    file_key VARCHAR(255) NOT NULL,
+    file_url VARCHAR(500) NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT uq_uploads_file_key UNIQUE (file_key),
+    CONSTRAINT fk_uploads_user FOREIGN KEY (user_id)
+        REFERENCES users(id) ON UPDATE CASCADE ON DELETE RESTRICT,
+    INDEX idx_uploads_user (user_id)
+) COMMENT='Uploaded files stored in object storage';
+
+-- -----------------------------------------------------------------------------
+-- 34. incident_report_uploads
+-- Incident report attachments.
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS incident_report_uploads (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    incident_report_id INT NOT NULL,
+    upload_id INT NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT uq_incident_report_upload UNIQUE (incident_report_id, upload_id),
+    CONSTRAINT fk_incident_report_upload_report FOREIGN KEY (incident_report_id)
+        REFERENCES incident_reports(id) ON UPDATE CASCADE ON DELETE CASCADE,
+    CONSTRAINT fk_incident_report_upload_upload FOREIGN KEY (upload_id)
+        REFERENCES uploads(id) ON UPDATE CASCADE ON DELETE CASCADE
+) COMMENT='Incident report attachments';
+
+-- -----------------------------------------------------------------------------
+-- 35. complaint_report_uploads
+-- Complaint report attachments.
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS complaint_report_uploads (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    complaint_report_id INT NOT NULL,
+    upload_id INT NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT uq_complaint_report_upload UNIQUE (complaint_report_id, upload_id),
+    CONSTRAINT fk_complaint_report_upload_report FOREIGN KEY (complaint_report_id)
+        REFERENCES complaint_reports(id) ON UPDATE CASCADE ON DELETE CASCADE,
+    CONSTRAINT fk_complaint_report_upload_upload FOREIGN KEY (upload_id)
+        REFERENCES uploads(id) ON UPDATE CASCADE ON DELETE CASCADE
+) COMMENT='Complaint report attachments';
+
+-- -----------------------------------------------------------------------------
+-- 36. fuel_maintenance_requests
+-- Legacy fuel and maintenance requests.
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS fuel_maintenance_requests (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    requestDate DATE NOT NULL,
+    requestTime TIME NOT NULL,
+    numberPlate VARCHAR(20) NOT NULL,
+    currentMileage INT NOT NULL,
+    requestType ENUM('Fuel', 'Service', 'Repair and Maintenance', 'Compliance') NOT NULL,
+    requestedBy VARCHAR(255) NOT NULL,
+    category ENUM(
+        'Fuels & Oils', 'Body Works and Body Parts', 'Mechanical', 'Wiring',
+        'Puncture & Tires', 'Insurance', 'RSL', 'Inspection / Speed Governors'
+    ) NOT NULL,
+    description TEXT NOT NULL,
+    amount DECIMAL(12,2) NULL,
+    confirmedBy VARCHAR(255) NOT NULL,
+    confirmedByUserId INT NULL,
+    confirmationStatus ENUM('PENDING', 'CONFIRMED', 'REJECTED') NOT NULL DEFAULT 'PENDING',
+    confirmedAt TIMESTAMP NULL,
+    status ENUM('Pending', 'Approved', 'Rejected', 'Completed') NOT NULL DEFAULT 'Pending',
+    createdByUserId INT NOT NULL,
+    createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updatedAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    CONSTRAINT fk_fuel_maintenance_plate FOREIGN KEY (numberPlate)
+        REFERENCES number_plates(plate_number) ON UPDATE CASCADE ON DELETE RESTRICT,
+    CONSTRAINT fk_fuel_maintenance_created_by FOREIGN KEY (createdByUserId)
+        REFERENCES users(id) ON UPDATE CASCADE ON DELETE RESTRICT,
+    CONSTRAINT fk_fuel_maintenance_confirmed_by FOREIGN KEY (confirmedByUserId)
+        REFERENCES users(id) ON UPDATE CASCADE ON DELETE SET NULL,
+    INDEX idx_fuel_maintenance_plate (numberPlate),
+    INDEX idx_fuel_maintenance_status (status),
+    INDEX idx_confirmation_status (confirmationStatus),
+    INDEX idx_confirmed_by_user (confirmedByUserId),
+    INDEX idx_confirmed_at (confirmedAt)
+) COMMENT='Legacy fuel and maintenance requests';
+
+-- -----------------------------------------------------------------------------
+-- 37. compliance_documents
+-- All compliance documents with versioning and expiry alerts.
+-- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS compliance_documents (
     id INT AUTO_INCREMENT PRIMARY KEY,
     documentNumber VARCHAR(100) NULL,
@@ -474,7 +1108,8 @@ CREATE TABLE IF NOT EXISTS compliance_documents (
     documentType ENUM(
         'Vehicle Insurance', 'Vehicle Registration', 'NTSA Inspection', 'Speed Governor Certificate',
         'RSL', 'Driving License', 'PSV License', 'Police Clearance', 'Medical Certificate',
-        'First Aid Certificate', 'Fire Safety Certificate', 'Warranty Certificate', 'Route Permit', 'Other'
+        'First Aid Certificate', 'Fire Safety Certificate', 'Warranty Certificate', 'Route Permit',
+        'Insurance', 'Speed Governor', 'PSV', 'Other'
     ) NOT NULL,
     documentCategory ENUM('mandatory', 'recommended', 'optional') NOT NULL DEFAULT 'mandatory',
     validFromDate DATE NOT NULL,
@@ -508,7 +1143,10 @@ CREATE TABLE IF NOT EXISTS compliance_documents (
     INDEX idx_compliance_latest (isLatestVersion)
 ) COMMENT='All compliance documents with versioning and expiry alerts';
 
--- Compliance Alerts: automated warnings for expiring/expired documents
+-- -----------------------------------------------------------------------------
+-- 38. compliance_alerts
+-- Alerts generated by compliance document expiry.
+-- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS compliance_alerts (
     id INT AUTO_INCREMENT PRIMARY KEY,
     documentId INT NOT NULL COMMENT 'FK to compliance_documents.id',
@@ -529,10 +1167,13 @@ CREATE TABLE IF NOT EXISTS compliance_alerts (
 -- 6.  PARENT REQUESTS, NOTIFICATIONS & EVENT STORE
 -- =============================================================================
 
--- Parent Transport Requests: route changes, complaints, support tickets
+-- -----------------------------------------------------------------------------
+-- 39. parent_transport_requests
+-- Parent-initiated requests for route changes or support.
+-- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS parent_transport_requests (
     id INT AUTO_INCREMENT PRIMARY KEY,
-    requestNumber VARCHAR(50) NOT NULL UNIQUE,
+    requestNumber VARCHAR(50) NULL UNIQUE,
     parentUserId INT NOT NULL COMMENT 'FK to users.id',
     studentId INT NOT NULL COMMENT 'FK to students.id',
     currentRouteId INT NULL COMMENT 'Current route (if any)',
@@ -554,16 +1195,21 @@ CREATE TABLE IF NOT EXISTS parent_transport_requests (
     createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updatedAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     CONSTRAINT fk_parent_request_parent FOREIGN KEY (parentUserId) REFERENCES users(id) ON DELETE RESTRICT,
+    CONSTRAINT fk_parent_request_student FOREIGN KEY (studentId) REFERENCES students(id) ON DELETE RESTRICT,
     CONSTRAINT fk_parent_request_current_route FOREIGN KEY (currentRouteId) REFERENCES routes(id) ON DELETE SET NULL,
     CONSTRAINT fk_parent_request_pickup_stop FOREIGN KEY (requestedPickupStopId) REFERENCES stops(id) ON DELETE SET NULL,
+    CONSTRAINT fk_parent_request_dropoff_stop FOREIGN KEY (requestedDropoffStopId) REFERENCES stops(id) ON DELETE SET NULL,
     CONSTRAINT fk_parent_request_preferred_route FOREIGN KEY (preferredRouteId) REFERENCES routes(id) ON DELETE SET NULL,
     CONSTRAINT fk_parent_request_reviewed_by FOREIGN KEY (reviewedByUserId) REFERENCES users(id) ON DELETE SET NULL,
     INDEX idx_parent_request_status (status),
     INDEX idx_parent_request_parent (parentUserId),
     INDEX idx_parent_request_priority (priority)
-) COMMENT='Parent‑initiated requests for route changes or support';
+) COMMENT='Parent-initiated requests for route changes or support';
 
--- Notification Templates: reusable templates for different events
+-- -----------------------------------------------------------------------------
+-- 40. notification_templates
+-- Templates for generating notifications.
+-- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS notification_templates (
     id INT AUTO_INCREMENT PRIMARY KEY,
     templateCode VARCHAR(50) NOT NULL UNIQUE,
@@ -584,7 +1230,10 @@ CREATE TABLE IF NOT EXISTS notification_templates (
     INDEX idx_notification_template_event (eventType, channel)
 ) COMMENT='Templates for generating notifications';
 
--- Notifications: outbound messages to users
+-- -----------------------------------------------------------------------------
+-- 41. notifications
+-- Queued and sent notifications.
+-- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS notifications (
     id INT AUTO_INCREMENT PRIMARY KEY,
     templateId INT NULL,
@@ -608,13 +1257,17 @@ CREATE TABLE IF NOT EXISTS notifications (
     maxRetries INT NOT NULL DEFAULT 3,
     createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updatedAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    CONSTRAINT fk_notification_template FOREIGN KEY (templateId) REFERENCES notification_templates(id) ON DELETE SET NULL,
     CONSTRAINT fk_notification_recipient FOREIGN KEY (recipientUserId) REFERENCES users(id) ON DELETE SET NULL,
     INDEX idx_notification_recipient (recipientUserId, status),
     INDEX idx_notification_status (status, retryCount),
     INDEX idx_notification_event (eventType)
 ) COMMENT='Queued and sent notifications';
 
--- Event Store: event‑sourcing log for domain events
+-- -----------------------------------------------------------------------------
+-- 42. event_store
+-- Event-sourcing log for all domain events.
+-- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS event_store (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
     eventId VARCHAR(36) NOT NULL UNIQUE COMMENT 'UUID',
@@ -634,13 +1287,16 @@ CREATE TABLE IF NOT EXISTS event_store (
     INDEX idx_event_type (eventType, occurredAt),
     INDEX idx_event_aggregate (aggregateType, aggregateId),
     INDEX idx_event_unpublished (isPublished, createdAt)
-) COMMENT='Event‑sourcing log for all domain events';
+) COMMENT='Event-sourcing log for all domain events';
 
 -- =============================================================================
 -- 7.  AUDIT LOGGING & SECURITY
 -- =============================================================================
 
--- Comprehensive Audit Logs: track all data changes
+-- -----------------------------------------------------------------------------
+-- 43. audit_logs
+-- Audit trail of all data modifications.
+-- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS audit_logs (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
     actorUserId INT NULL,
@@ -669,7 +1325,10 @@ CREATE TABLE IF NOT EXISTS audit_logs (
     INDEX idx_audit_created (createdAt)
 ) COMMENT='Audit trail of all data modifications';
 
--- Security Audit Logs: login, logout, password changes, etc.
+-- -----------------------------------------------------------------------------
+-- 44. security_audit_logs
+-- Security-related events (logins, password changes, etc.).
+-- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS security_audit_logs (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
     userId INT NULL,
@@ -690,9 +1349,12 @@ CREATE TABLE IF NOT EXISTS security_audit_logs (
     INDEX idx_security_audit_user (userId, createdAt),
     INDEX idx_security_audit_event (eventType, createdAt),
     INDEX idx_security_audit_ip (ipAddress, createdAt)
-) COMMENT='Security‑related events (logins, password changes, etc.)';
+) COMMENT='Security-related events (logins, password changes, etc.)';
 
--- Failed Login Attempts: used for brute‑force detection
+-- -----------------------------------------------------------------------------
+-- 45. failed_login_attempts
+-- Track failed login attempts for security monitoring.
+-- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS failed_login_attempts (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
     usernameOrEmail VARCHAR(255) NOT NULL,
@@ -708,7 +1370,10 @@ CREATE TABLE IF NOT EXISTS failed_login_attempts (
 -- 8.  REPORTING & ANALYTICS
 -- =============================================================================
 
--- Daily Summary: aggregated metrics per day
+-- -----------------------------------------------------------------------------
+-- 46. analytics_daily_summary
+-- Daily aggregated metrics for dashboards.
+-- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS analytics_daily_summary (
     id INT AUTO_INCREMENT PRIMARY KEY,
     summaryDate DATE NOT NULL,
@@ -732,7 +1397,10 @@ CREATE TABLE IF NOT EXISTS analytics_daily_summary (
     INDEX idx_analytics_date (summaryDate)
 ) COMMENT='Daily aggregated metrics for dashboards';
 
--- Driver Performance Metrics: monthly evaluation
+-- -----------------------------------------------------------------------------
+-- 47. driver_performance_metrics
+-- Monthly performance KPIs for drivers.
+-- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS driver_performance_metrics (
     id INT AUTO_INCREMENT PRIMARY KEY,
     driverUserId INT NOT NULL,
@@ -753,7 +1421,10 @@ CREATE TABLE IF NOT EXISTS driver_performance_metrics (
     INDEX idx_performance_driver (driverUserId)
 ) COMMENT='Monthly performance KPIs for drivers';
 
--- Vehicle Utilization Metrics: monthly usage stats
+-- -----------------------------------------------------------------------------
+-- 48. vehicle_utilization_metrics
+-- Monthly utilization and cost metrics per vehicle.
+-- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS vehicle_utilization_metrics (
     id INT AUTO_INCREMENT PRIMARY KEY,
     plate_number VARCHAR(20) NOT NULL,
@@ -775,7 +1446,10 @@ CREATE TABLE IF NOT EXISTS vehicle_utilization_metrics (
     INDEX idx_utilization_plate (plate_number)
 ) COMMENT='Monthly utilization and cost metrics per vehicle';
 
--- Route Efficiency Metrics: monthly route performance
+-- -----------------------------------------------------------------------------
+-- 49. route_efficiency_metrics
+-- Monthly efficiency metrics per route.
+-- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS route_efficiency_metrics (
     id INT AUTO_INCREMENT PRIMARY KEY,
     routeId INT NOT NULL,
@@ -799,7 +1473,10 @@ CREATE TABLE IF NOT EXISTS route_efficiency_metrics (
 -- 9.  TRANSPORT CALENDAR & SCHEDULING
 -- =============================================================================
 
--- Academic Years
+-- -----------------------------------------------------------------------------
+-- 50. academic_years
+-- Academic years for transport scheduling.
+-- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS academic_years (
     id INT AUTO_INCREMENT PRIMARY KEY,
     name VARCHAR(100) NOT NULL,
@@ -812,7 +1489,10 @@ CREATE TABLE IF NOT EXISTS academic_years (
     INDEX idx_academic_years_range (start_date, end_date)
 ) COMMENT='Academic years for transport scheduling';
 
--- Academic Terms
+-- -----------------------------------------------------------------------------
+-- 51. academic_terms
+-- Terms within academic years.
+-- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS academic_terms (
     id INT AUTO_INCREMENT PRIMARY KEY,
     academic_year_id INT NOT NULL,
@@ -828,7 +1508,10 @@ CREATE TABLE IF NOT EXISTS academic_terms (
     INDEX idx_terms_range (start_date, end_date)
 ) COMMENT='Terms within academic years';
 
--- Transport Operating Days: which days of the week are active
+-- -----------------------------------------------------------------------------
+-- 52. transport_operating_days
+-- Weekday-by-weekday operating status for a year.
+-- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS transport_operating_days (
     id INT AUTO_INCREMENT PRIMARY KEY,
     academic_year_id INT NULL,
@@ -837,9 +1520,12 @@ CREATE TABLE IF NOT EXISTS transport_operating_days (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     FOREIGN KEY (academic_year_id) REFERENCES academic_years(id) ON DELETE SET NULL
-) COMMENT='Weekday‑by‑weekday operating status for a year';
+) COMMENT='Weekday-by-weekday operating status for a year';
 
--- Transport Calendar Events: holidays, closures, special days
+-- -----------------------------------------------------------------------------
+-- 53. transport_calendar_events
+-- Calendar events affecting transport availability.
+-- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS transport_calendar_events (
     id INT AUTO_INCREMENT PRIMARY KEY,
     academic_year_id INT NULL,
@@ -860,33 +1546,49 @@ CREATE TABLE IF NOT EXISTS transport_calendar_events (
     INDEX idx_calendar_events_dates (start_date, end_date)
 ) COMMENT='Calendar events affecting transport availability';
 
--- Holiday Overrides: specific dates when transport is turned off/on
+-- -----------------------------------------------------------------------------
+-- 54. holiday_overrides
+-- Date-specific overrides for holidays or special closures.
+-- Uses `override_date` instead of the reserved word `date` for safety.
+-- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS holiday_overrides (
     id INT AUTO_INCREMENT PRIMARY KEY,
-    date DATE NOT NULL UNIQUE,
-    name VARCHAR(255) NOT NULL,
-    reason TEXT,
-    transport_enabled TINYINT(1) DEFAULT 0,
-    created_by INT NULL,
+    override_date DATE NOT NULL UNIQUE COMMENT 'The specific calendar date this override applies to',
+    name VARCHAR(255) NOT NULL COMMENT 'Human-readable label (e.g., "Mid-term break", "Public holiday")',
+    reason TEXT NULL COMMENT 'Optional explanation for the override',
+    transport_enabled TINYINT(1) NOT NULL DEFAULT 0 COMMENT '1 = transport runs; 0 = transport suspended',
+    created_by INT NULL COMMENT 'FK to users.id (who created the override)',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    INDEX idx_holiday_overrides_date (date)
-) COMMENT='Date‑specific overrides for holidays or special closures';
+    CONSTRAINT fk_holiday_override_created_by FOREIGN KEY (created_by)
+        REFERENCES users(id) ON UPDATE CASCADE ON DELETE SET NULL,
+    INDEX idx_holiday_overrides_date (override_date)
+) COMMENT='Date-specific overrides for holidays or special closures';
 
--- Special Transport Days: extra transport on otherwise off days
+-- -----------------------------------------------------------------------------
+-- 55. special_transport_days
+-- Days when transport is provided outside the normal schedule.
+-- Uses `special_date` instead of the reserved word `date` for consistency
+-- with `holiday_overrides.override_date`.
+-- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS special_transport_days (
     id INT AUTO_INCREMENT PRIMARY KEY,
-    date DATE NOT NULL UNIQUE,
-    name VARCHAR(255) NOT NULL,
-    transport_enabled TINYINT(1) DEFAULT 1,
-    description TEXT,
-    created_by INT NULL,
+    special_date DATE NOT NULL UNIQUE COMMENT 'The specific calendar date transport is provided',
+    name VARCHAR(255) NOT NULL COMMENT 'Human-readable label (e.g., "Sports day", "Make-up day")',
+    transport_enabled TINYINT(1) NOT NULL DEFAULT 1 COMMENT '1 = transport runs; 0 = transport suspended',
+    description TEXT NULL COMMENT 'Optional details about the special day',
+    created_by INT NULL COMMENT 'FK to users.id (who created the entry)',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    INDEX idx_special_transport_days_date (date)
+    CONSTRAINT fk_special_transport_day_created_by FOREIGN KEY (created_by)
+        REFERENCES users(id) ON UPDATE CASCADE ON DELETE SET NULL,
+    INDEX idx_special_transport_days_date (special_date)
 ) COMMENT='Days when transport is provided outside normal schedule';
 
--- Trip Generation Rules: configuration for auto‑generating trips
+-- -----------------------------------------------------------------------------
+-- 56. trip_generation_rules
+-- Rules for automatically generating daily trips from routes.
+-- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS trip_generation_rules (
     id INT AUTO_INCREMENT PRIMARY KEY,
     name VARCHAR(255) NOT NULL,
@@ -901,7 +1603,10 @@ CREATE TABLE IF NOT EXISTS trip_generation_rules (
 -- 10. FLEXIBLE VEHICLE-ROUTE ASSIGNMENTS (Morning/Evening)
 -- =============================================================================
 
--- Vehicle‑Route Assignments: different vehicle/staff per period for the same route
+-- -----------------------------------------------------------------------------
+-- 57. vehicle_route_assignments
+-- Flexible assignment of vehicle/staff to a route for morning/evening periods.
+-- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS vehicle_route_assignments (
     id INT AUTO_INCREMENT PRIMARY KEY,
     vehicle_plate VARCHAR(20) NOT NULL COMMENT 'FK to vehicles.plate_number',
@@ -929,7 +1634,11 @@ CREATE TABLE IF NOT EXISTS vehicle_route_assignments (
     CONSTRAINT fk_vra_created_by FOREIGN KEY (created_by_user_id) REFERENCES users(id) ON DELETE SET NULL
 ) COMMENT='Flexible assignment of vehicle/staff to a route for morning/evening periods';
 
--- Assignment History: audit trail for changes
+-- -----------------------------------------------------------------------------
+-- 58. vehicle_route_assignment_history
+-- Audit log for vehicle-route assignment changes.
+-- (changed_by_user_id is NOT NULL, so FK uses ON DELETE RESTRICT.)
+-- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS vehicle_route_assignment_history (
     id INT AUTO_INCREMENT PRIMARY KEY,
     assignment_id INT NOT NULL COMMENT 'FK to vehicle_route_assignments.id',
@@ -954,66 +1663,20 @@ CREATE TABLE IF NOT EXISTS vehicle_route_assignment_history (
     INDEX idx_vrah_vehicle (vehicle_plate),
     INDEX idx_vrah_date (changed_at),
     INDEX idx_vrah_type (change_type),
-    CONSTRAINT fk_vrah_assignment FOREIGN KEY (assignment_id) REFERENCES vehicle_route_assignments(id) ON DELETE CASCADE,
-    CONSTRAINT fk_vrah_changed_by FOREIGN KEY (changed_by_user_id) REFERENCES users(id) ON DELETE RESTRICT
-) COMMENT='Audit log for vehicle‑route assignment changes';
-
--- Triggers to automatically populate history (optional)
-DELIMITER $$
-CREATE TRIGGER after_vra_insert
-AFTER INSERT ON vehicle_route_assignments
-FOR EACH ROW
-BEGIN
-    INSERT INTO vehicle_route_assignment_history (
-        assignment_id, vehicle_plate, route_id, time_period,
-        change_type, new_driver_id, new_assistant_id,
-        new_status, new_effective_from, new_effective_to,
-        changed_by_user_id
-    ) VALUES (
-        NEW.id, NEW.vehicle_plate, NEW.route_id, NEW.time_period,
-        'created', NEW.driver_user_id, NEW.assistant_user_id,
-        NEW.status, NEW.effective_from, NEW.effective_to,
-        NEW.created_by_user_id
-    );
-END$$
-
-CREATE TRIGGER after_vra_update
-AFTER UPDATE ON vehicle_route_assignments
-FOR EACH ROW
-BEGIN
-    IF NEW.driver_user_id <=> OLD.driver_user_id OR
-       NEW.assistant_user_id <=> OLD.assistant_user_id OR
-       NEW.status <=> OLD.status OR
-       NEW.effective_from <=> OLD.effective_from OR
-       NEW.effective_to <=> OLD.effective_to THEN
-        INSERT INTO vehicle_route_assignment_history (
-            assignment_id, vehicle_plate, route_id, time_period,
-            change_type,
-            old_driver_id, new_driver_id,
-            old_assistant_id, new_assistant_id,
-            old_status, new_status,
-            old_effective_from, new_effective_from,
-            old_effective_to, new_effective_to,
-            changed_by_user_id
-        ) VALUES (
-            NEW.id, NEW.vehicle_plate, NEW.route_id, NEW.time_period,
-            'updated',
-            OLD.driver_user_id, NEW.driver_user_id,
-            OLD.assistant_user_id, NEW.assistant_user_id,
-            OLD.status, NEW.status,
-            OLD.effective_from, NEW.effective_from,
-            OLD.effective_to, NEW.effective_to,
-            NEW.created_by_user_id
-        );
-    END IF;
-END$$
-DELIMITER ;
+    CONSTRAINT fk_vrah_assignment FOREIGN KEY (assignment_id)
+        REFERENCES vehicle_route_assignments(id) ON DELETE CASCADE,
+    CONSTRAINT fk_vrah_changed_by FOREIGN KEY (changed_by_user_id)
+        REFERENCES users(id) ON UPDATE CASCADE ON DELETE RESTRICT
+) COMMENT='Audit log for vehicle-route assignment changes';
 
 -- =============================================================================
 -- 11. ADDITIONAL UTILITY TABLES
 -- =============================================================================
 
--- Settings: system‑wide configuration (key‑value)
+-- -----------------------------------------------------------------------------
+-- 59. settings
+-- System settings and configuration.
+-- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS settings (
     id INT AUTO_INCREMENT PRIMARY KEY,
     setting_key VARCHAR(100) NOT NULL UNIQUE,
@@ -1030,7 +1693,10 @@ CREATE TABLE IF NOT EXISTS settings (
     INDEX idx_settings_key (setting_key)
 ) COMMENT='System settings and configuration';
 
--- Safety Audits: safety inspections and audits
+-- -----------------------------------------------------------------------------
+-- 60. safety_audits
+-- Record of safety inspections and audits.
+-- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS safety_audits (
     id INT AUTO_INCREMENT PRIMARY KEY,
     title VARCHAR(200) NOT NULL,
@@ -1052,7 +1718,10 @@ CREATE TABLE IF NOT EXISTS safety_audits (
     INDEX idx_safety_audits_auditor (auditor_id)
 ) COMMENT='Record of safety inspections and audits';
 
--- Violations: reported violations and infractions
+-- -----------------------------------------------------------------------------
+-- 61. violations
+-- Track violations and disciplinary actions.
+-- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS violations (
     id INT AUTO_INCREMENT PRIMARY KEY,
     type VARCHAR(100) NOT NULL COMMENT 'Type of violation (e.g., Speeding, No License)',
@@ -1075,7 +1744,10 @@ CREATE TABLE IF NOT EXISTS violations (
     INDEX idx_violations_reported_date (reported_date)
 ) COMMENT='Track violations and disciplinary actions';
 
--- Announcements: public communications
+-- -----------------------------------------------------------------------------
+-- 62. announcements
+-- System announcements.
+-- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS announcements (
     id INT AUTO_INCREMENT PRIMARY KEY,
     title VARCHAR(200) NOT NULL,
@@ -1091,7 +1763,10 @@ CREATE TABLE IF NOT EXISTS announcements (
     INDEX idx_announcements_target (target_audience)
 ) COMMENT='System announcements';
 
--- Internal Messages: direct user‑to‑user messaging
+-- -----------------------------------------------------------------------------
+-- 63. messages
+-- Internal messaging between system users.
+-- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS messages (
     id INT AUTO_INCREMENT PRIMARY KEY,
     sender_id INT NOT NULL,
@@ -1108,25 +1783,20 @@ CREATE TABLE IF NOT EXISTS messages (
     INDEX idx_messages_status (status)
 ) COMMENT='Internal messaging between system users';
 
--- Students: for completeness, linking to routes and trips
-CREATE TABLE IF NOT EXISTS students (
+-- -----------------------------------------------------------------------------
+-- 64. applied_migrations
+-- Applied migration filenames.
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS applied_migrations (
     id INT AUTO_INCREMENT PRIMARY KEY,
-    admissionNumber VARCHAR(50) NOT NULL UNIQUE,
-    firstName VARCHAR(255) NOT NULL,
-    lastName VARCHAR(255) NOT NULL,
-    grade VARCHAR(100) NOT NULL,
-    stream VARCHAR(50) NOT NULL,
-    parentContact VARCHAR(20) NOT NULL,
-    parentIdType VARCHAR(10) NULL,
-    parentIdNumber VARCHAR(50) NULL,
-    admissionDate DATE NOT NULL,
-    status ENUM('active', 'withdrawn') NOT NULL DEFAULT 'active',
-    withdrawalDate DATE NULL,
-    withdrawalReason VARCHAR(255) NULL,
-    createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updatedAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-) COMMENT='Student records (core info)';
+    filename VARCHAR(255) NOT NULL,
+    applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_applied_migrations_filename (filename)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+COMMENT='Applied migration filenames';
 
 -- =============================================================================
--- END OF CONSOLIDATED SCHEMA
+-- END OF CONSOLIDATED SCHEMA (64 TABLES)
 -- =============================================================================
+
+SET FOREIGN_KEY_CHECKS = 1;
