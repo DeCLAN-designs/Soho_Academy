@@ -37,7 +37,7 @@ const getOperationalReports = async (req, res) => {
     // Get route performance
     const [routePerformance] = await pool.query(`
       SELECT 
-        r.route_name,
+        r.routeName AS route_name,
         COUNT(DISTINCT t.id) as trip_count,
         AVG(
           CASE 
@@ -47,9 +47,9 @@ const getOperationalReports = async (req, res) => {
           END
         ) as avg_trip_duration_minutes
       FROM trip_monitoring t
-      JOIN routes r ON t.route_id = r.route_id
+      JOIN routes r ON t.route_id = r.id
       WHERE 1=1 ${dateFilter}
-      GROUP BY r.route_id, r.route_name
+      GROUP BY r.routeCode, r.routeName
       ORDER BY trip_count DESC
       LIMIT 10
     `, params);

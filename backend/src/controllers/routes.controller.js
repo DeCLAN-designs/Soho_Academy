@@ -23,6 +23,10 @@ const handleRouteError = (res, error, fallbackMessage) => {
     return res.status(409).json({ message: "Route ID already exists." });
   }
 
+  if (error && ["INVALID_ROUTE_ASSIGNMENT", "VEHICLE_NOT_REGISTERED"].includes(error.code)) {
+    return res.status(400).json({ message: error.message });
+  }
+
   console.error(fallbackMessage, error);
   return res.status(500).json({ message: fallbackMessage });
 };
@@ -42,7 +46,12 @@ const getRoutes = async (_req, res) => {
 
 const postRoute = async (req, res) => {
   try {
-    const route = await createRoute({ payload: req.body || {} });
+    const route = await createRoute({
+      payload: {
+        ...(req.body || {}),
+        createdByUserId: Number(req.user.sub),
+      },
+    });
     return res.status(201).json({
       success: true,
       message: "Route created successfully.",
@@ -57,7 +66,10 @@ const putRoute = async (req, res) => {
   try {
     const route = await updateRoute({
       id: Number(req.params.id),
-      payload: req.body || {},
+      payload: {
+        ...(req.body || {}),
+        createdByUserId: Number(req.user.sub),
+      },
     });
     return res.status(200).json({
       success: true,

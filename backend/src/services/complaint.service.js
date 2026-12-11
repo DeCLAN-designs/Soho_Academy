@@ -19,6 +19,7 @@ const SCHEMA_PATH = path.join(__dirname, "../migration/schema.sql");
 const rawSchemaSql = fs.readFileSync(SCHEMA_PATH, "utf8");
 
 let ensureComplaintTablesPromise;
+let complaintColumnNamesPromise;
 
 const extractCreateTableSql = (tableName) => {
   const createTableRegex = new RegExp(
@@ -116,6 +117,57 @@ const ensureComplaintTables = () => {
   }
 
   return ensureComplaintTablesPromise;
+};
+
+const quoteIdentifier = (identifier) => `\`${identifier.replace(/`/g, "``")}\``;
+
+const getComplaintReportSelect = async () => {
+  await ensureComplaintTables();
+
+  if (!complaintColumnNamesPromise) {
+    complaintColumnNamesPromise = pool
+      .query("SHOW COLUMNS FROM complaint_reports")
+      .then(([rows]) => new Set(rows.map((row) => row.Field)));
+  }
+
+  const columns = await complaintColumnNamesPromise;
+  const selectColumn = (alias, ...candidates) => {
+    const column = candidates.find((candidate) => columns.has(candidate));
+    return column
+      ? `${quoteIdentifier(column)} AS ${quoteIdentifier(alias)}`
+      : `NULL AS ${quoteIdentifier(alias)}`;
+  };
+  const createdByColumn = ["createdByUserId", "created_by_user_id"].find((column) =>
+    columns.has(column)
+  );
+  const createdAtColumn = ["createdAt", "created_at"].find((column) =>
+    columns.has(column)
+  );
+
+  if (!createdByColumn || !createdAtColumn) {
+    throw new Error("Complaint report table is missing required creator or timestamp columns.");
+  }
+
+  return {
+    createdByColumn: quoteIdentifier(createdByColumn),
+    createdAtColumn: quoteIdentifier(createdAtColumn),
+    select: [
+      selectColumn("id", "id"),
+      selectColumn("requestedBy", "requestedBy", "reportedBy", "reported_by"),
+      selectColumn("contactPhoneNumber", "contactPhoneNumber", "contact_phone_number"),
+      selectColumn("numberPlate", "numberPlate", "plate_number"),
+      selectColumn("timing", "timing"),
+      selectColumn("tripNumber", "tripNumber", "trip_number"),
+      selectColumn("complaintType", "complaintType", "complaint_type"),
+      selectColumn("learnerName", "learnerName", "learner_name"),
+      selectColumn("details", "details"),
+      selectColumn("confirmedBy", "confirmedBy", "confirmed_by"),
+      selectColumn("status", "status"),
+      selectColumn("createdByUserId", "createdByUserId", "created_by_user_id"),
+      selectColumn("createdAt", "createdAt", "created_at"),
+      selectColumn("updatedAt", "updatedAt", "updated_at"),
+    ].join(",\n        "),
+  };
 };
 
 const normalizeComplaintPayload = (payload) => ({
@@ -436,28 +488,15 @@ const createComplaintReport = async ({
 };
 
 const listComplaintReportsByUser = async ({ createdByUserId }) => {
-  await ensureComplaintTables();
+  const reportSelect = await getComplaintReportSelect();
 
   const [rows] = await pool.query(
     `
       SELECT
-        id,
-        requestedBy,
-        contactPhoneNumber,
-        numberPlate,
-        timing,
-        tripNumber,
-        complaintType,
-        learnerName,
-        details,
-        confirmedBy,
-        status,
-        createdByUserId,
-        createdAt,
-        updatedAt
+        ${reportSelect.select}
       FROM complaint_reports
-      WHERE createdByUserId = ?
-      ORDER BY createdAt DESC, id DESC
+      WHERE ${reportSelect.createdByColumn} = ?
+      ORDER BY ${reportSelect.createdAtColumn} DESC, id DESC
       LIMIT 200
     `,
     [createdByUserId]
@@ -537,29 +576,16 @@ const updateComplaintStatus = async ({
 };
 
 const listAllComplaintReports = async ({ pageSize = 50, pageNumber = 1 } = {}) => {
-  await ensureComplaintTables();
+  const reportSelect = await getComplaintReportSelect();
 
   const offset = (pageNumber - 1) * pageSize;
 
   const [rows] = await pool.query(
     `
       SELECT
-        id,
-        requestedBy,
-        contactPhoneNumber,
-        numberPlate,
-        timing,
-        tripNumber,
-        complaintType,
-        learnerName,
-        details,
-        confirmedBy,
-        status,
-        createdByUserId,
-        createdAt,
-        updatedAt
+        ${reportSelect.select}
       FROM complaint_reports
-      ORDER BY createdAt DESC, id DESC
+      ORDER BY ${reportSelect.createdAtColumn} DESC, id DESC
       LIMIT ? OFFSET ?
     `,
     [pageSize, offset]

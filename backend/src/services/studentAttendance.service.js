@@ -37,7 +37,7 @@ const listTripsForDate = async ({ date, tripType } = {}) => {
         tm.id,
         tm.trip_id,
         tm.route_id,
-        r.route_name,
+        r.routeName AS route_name,
         tm.vehicle_plate,
         tm.driver_name,
         tm.assistant_name,
@@ -362,7 +362,7 @@ const getStudentAttendanceReport = async (studentId) => {
         sa.dropped_off_at,
         sa.notes,
         tm.trip_id AS trip_code,
-        r.route_name,
+        r.routeName AS route_name,
         st.stop_name
       FROM student_attendance sa
       INNER JOIN trip_monitoring tm ON tm.id = sa.trip_id
@@ -401,14 +401,14 @@ const getAttendanceAnalytics = async ({ date } = {}) => {
       SELECT
         tm.id,
         tm.trip_id,
-        r.route_name,
+        r.routeName AS route_name,
         tm.status,
         COUNT(sa.id) AS records
       FROM trip_monitoring tm
       INNER JOIN routes r ON r.id = tm.route_id
       LEFT JOIN student_attendance sa ON sa.trip_id = tm.id AND sa.attendance_date = ?
       WHERE DATE(tm.departure_time) = ?
-      GROUP BY tm.id, tm.trip_id, r.route_name, tm.status
+      GROUP BY tm.id, tm.trip_id, r.routeName, tm.status
       ORDER BY tm.departure_time ASC
     `,
     [targetDate, targetDate]

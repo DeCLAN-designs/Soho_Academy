@@ -8,6 +8,8 @@ type DashboardHeaderProps = {
     quickActions: string[]
     userName: string
     profilePhotoUrl: string | null
+    isMobileMenuOpen: boolean
+    onToggleMobileMenu: () => void
 }
 
 const getInitials = (userName: string) => {
@@ -30,18 +32,39 @@ const DashboardHeader = ({
     quickActions,
     userName,
     profilePhotoUrl,
+    isMobileMenuOpen,
+    onToggleMobileMenu,
 }: DashboardHeaderProps) => {
     return (
-        <header className="dashboardHeader">
-            <div className="dashboardHeader__intro">
-                <p className="dashboardHeader__welcome">{welcomeMessage}</p>
-                <p className="dashboardHeader__title">{title}</p>
-                <p className="dashboardHeader__subtitle">{subtitle}</p>
-            </div>
+        <div className="dashboardHeader">
+            <div className="dashboardHeader__main">
+                <button
+                    type="button"
+                    className="dashboardHeader__menuButton"
+                    onClick={onToggleMobileMenu}
+                    aria-label={isMobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+                    aria-expanded={isMobileMenuOpen}
+                    aria-controls="mobile-sidebar"
+                >
+                    <span className={`hamburger ${isMobileMenuOpen ? 'open' : ''}`} aria-hidden="true">
+                        <span></span>
+                        <span></span>
+                        <span></span>
+                    </span>
+                </button>
 
-            <div className="dashboardHeader__actions">
+                <div className="dashboardHeader__intro">
+                    <p className="dashboardHeader__welcome">{welcomeMessage}</p>
+                    <h1 className="dashboardHeader__title">{title}</h1>
+                    {subtitle ? <p className="dashboardHeader__subtitle">{subtitle}</p> : null}
+                </div>
+
                 <div className="dashboardHeader__profileCard">
-                    <div className="dashboardHeader__avatar" aria-hidden="true">
+                    <div
+                        className="dashboardHeader__avatar"
+                        role="img"
+                        aria-label={`${userName || 'Soho User'}, ${role || 'Unknown role'}`}
+                    >
                         {profilePhotoUrl ? (
                             <img src={profilePhotoUrl} alt="" />
                         ) : (
@@ -50,23 +73,22 @@ const DashboardHeader = ({
                     </div>
 
                     <div className="dashboardHeader__profileCopy">
-                        <p className="dashboardHeader__label">Signed in as</p>
                         <p className="dashboardHeader__name">{userName || 'Soho User'}</p>
                         <p className="dashboardHeader__role">{role || 'Unknown role'}</p>
                     </div>
                 </div>
-
-                {quickActions.length > 0 ? (
-                    <ul className="dashboardHeader__chips">
-                        {quickActions.map((action) => (
-                            <li key={action} className="dashboardHeader__chip">
-                                {action}
-                            </li>
-                        ))}
-                    </ul>
-                ) : null}
             </div>
-        </header>
+
+            {quickActions.length > 0 ? (
+                <ul className="dashboardHeader__chips" aria-label="Quick actions">
+                    {quickActions.map((action) => (
+                        <li key={action} className="dashboardHeader__chip">
+                            {action}
+                        </li>
+                    ))}
+                </ul>
+            ) : null}
+        </div>
     )
 }
 

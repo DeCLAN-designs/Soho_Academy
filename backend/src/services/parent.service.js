@@ -561,8 +561,8 @@ const listChildrenTransportForParent = async ({ parentUserId }) => {
         sra.student_id,
         sra.trip_type,
         r.id AS routeId,
-        r.route_id AS routeCode,
-        r.route_name AS routeName,
+        r.routeCode AS routeCode,
+        r.routeName AS routeName,
         r.vehicle_plate AS vehiclePlate,
         r.assigned_driver AS assignedDriver,
         r.assigned_assistant AS assignedAssistant,
@@ -597,8 +597,8 @@ const listChildrenTransportForParent = async ({ parentUserId }) => {
         sa.notes,
         st.stop_name,
         st.address AS stop_address,
-        r.route_name,
-        r.route_id AS route_code,
+        r.routeName AS route_name,
+        r.routeCode AS route_code,
         tm.departure_time
       FROM student_attendance sa
       INNER JOIN stops st ON st.id = sa.stop_id

@@ -258,7 +258,6 @@ const Vehicles: React.FC = () => {
   const [activeMenu, setActiveMenu] = useState<string | null>(null);
   const [formData, setFormData] = useState<VehicleFormData>(EMPTY_FORM);
   const [formErrors, setFormErrors] = useState<FormErrors>({});
-  const [activeDashboardCard, setActiveDashboardCard] = useState<string>('list');
 
   // ─── Fetch Data from API ────────────────────────────────────────────────────
 
@@ -713,9 +712,9 @@ const Vehicles: React.FC = () => {
     );
   };
 
-  // ─── Render Dashboard Cards ───────────────────────────────────────────────
+  // ─── Render Vehicles ──────────────────────────────────────────────────────
 
-  const renderDashboardContent = () => {
+  const renderVehiclesContent = () => {
     if (loading) {
       return (
         <div className="vp-placeholder">
@@ -737,9 +736,7 @@ const Vehicles: React.FC = () => {
       );
     }
 
-    switch(activeDashboardCard) {
-      case 'list':
-        return (
+    return (
           <>
             {/* Stats */}
             <div className="vp-stats-grid">
@@ -890,34 +887,6 @@ const Vehicles: React.FC = () => {
             </div>
           </>
         );
-      
-      case 'details':
-        return (
-          <div className="vp-placeholder">
-            <h3>Vehicle Details</h3>
-            <p>Select a vehicle from the list to view detailed information.</p>
-          </div>
-        );
-      
-      case 'maintenance':
-        return (
-          <div className="vp-placeholder">
-            <h3>Vehicle Maintenance</h3>
-            <p>Maintenance schedules and records will be displayed here.</p>
-          </div>
-        );
-      
-      case 'documents':
-        return (
-          <div className="vp-placeholder">
-            <h3>Vehicle Documents</h3>
-            <p>Vehicle documents and insurance information will be displayed here.</p>
-          </div>
-        );
-      
-      default:
-        return null;
-    }
   };
 
   // ─── Render ───────────────────────────────────────────────────────────────
@@ -932,43 +901,13 @@ const Vehicles: React.FC = () => {
             Manage your fleet of vehicles, including details, maintenance schedules, and more.
           </p>
         </div>
-        {activeDashboardCard === 'list' && (
-          <button className="vp-btn vp-btn--primary" onClick={() => openModal('register')}>
-            + Register Vehicle
-          </button>
-        )}
+        <button className="vp-btn vp-btn--primary" onClick={() => openModal('register')}>
+          + Register Vehicle
+        </button>
       </div>
 
-      {/* Dashboard Cards Navigation */}
-      <div className="dashboardCards">
-        <article 
-          className={`dashboardCard ${activeDashboardCard === 'list' ? 'active' : ''}`}
-          onClick={() => setActiveDashboardCard('list')}
-        >
-          <p>Vehicle List</p>
-        </article>
-        <article 
-          className={`dashboardCard ${activeDashboardCard === 'details' ? 'active' : ''}`}
-          onClick={() => setActiveDashboardCard('details')}
-        >
-          <p>Vehicle Details</p>
-        </article>
-        <article 
-          className={`dashboardCard ${activeDashboardCard === 'maintenance' ? 'active' : ''}`}
-          onClick={() => setActiveDashboardCard('maintenance')}
-        >
-          <p>Vehicle Maintenance</p>
-        </article>
-        <article 
-          className={`dashboardCard ${activeDashboardCard === 'documents' ? 'active' : ''}`}
-          onClick={() => setActiveDashboardCard('documents')}
-        >
-          <p>Vehicle Documents</p>
-        </article>
-      </div>
-
-      {/* Dynamic Content */}
-      {renderDashboardContent()}
+      {/* Vehicle List */}
+      {renderVehiclesContent()}
 
       {/* Modals */}
       {modalType

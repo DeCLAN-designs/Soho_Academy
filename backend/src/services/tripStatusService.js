@@ -39,7 +39,7 @@ const getLiveTripProgress = async ({ date, tripType, routeId } = {}) => {
       tm.id,
       tm.trip_id,
       tm.route_id,
-      r.route_name,
+      r.routeName AS route_name,
       tm.vehicle_plate,
       tm.driver_name,
       tm.assistant_name,
@@ -177,8 +177,8 @@ const getTripAttendanceDetails = async (tripId) => {
   const [trip] = await pool.query(
     `SELECT 
       tm.*,
-      r.route_name,
-      r.route_id AS route_code
+      r.routeName AS route_name,
+      r.routeCode AS route_code
     FROM trip_monitoring tm
     INNER JOIN routes r ON r.id = tm.route_id
     WHERE tm.id = ?`,

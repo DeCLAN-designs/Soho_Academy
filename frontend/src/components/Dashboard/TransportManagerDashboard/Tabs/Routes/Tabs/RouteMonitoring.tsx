@@ -70,11 +70,28 @@ interface RouteOption {
   route_name: string;
 }
 
+type TripPeriod = 'Morning' | 'Evening';
+
+interface TripGenerationStats {
+  date: string;
+  transportEnabled: boolean;
+  assignmentsProcessed?: number;
+  tripsCreated: number;
+  tripsSkipped: number;
+  attendanceCreated: number;
+}
+
+interface TripGenerationResponse {
+  success: boolean;
+  message: string;
+  data: TripGenerationStats;
+}
+
 interface RouteMonitoringProps {
   section: RoleSection;
 }
 
-type ApiError = { response?: { status?: number; data?: { message?: string } } };
+type ApiError = { response?: { status?: number; data?: { message?: string; error?: string } } };
 const isApiError = (err: unknown): err is ApiError =>
   typeof err === 'object' && err !== null;
 
@@ -115,6 +132,13 @@ const apiService = {
   getTripDetails: async (tripId: number): Promise<TodayTrip> => {
     const res = await axiosInstance.get(`/trips/${tripId}`);
     return res.data?.data?.trip || res.data;
+  },
+  generateTrips: async (date: string, period: TripPeriod): Promise<TripGenerationResponse> => {
+    const res = await axiosInstance.post<TripGenerationResponse>('/trip-generation/generate', {
+      date,
+      period,
+    });
+    return res.data;
   },
   getRoutes: async (): Promise<RouteOption[]> => {
     const res = await axiosInstance.get('/routes');
@@ -170,6 +194,10 @@ const RouteMonitoring: React.FC<RouteMonitoringProps> = ({ section }) => {
   const [selectedDate, setSelectedDate] = useState<string>(
     new Date().toISOString().split('T')[0]
   );
+  const [generationPeriod, setGenerationPeriod] = useState<TripPeriod>('Morning');
+  const [generatingTrips, setGeneratingTrips] = useState(false);
+  const [generationMessage, setGenerationMessage] = useState<string | null>(null);
+  const [generationMessageKind, setGenerationMessageKind] = useState<'success' | 'info'>('success');
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<TripStatus | 'All'>('All');
 
@@ -209,6 +237,38 @@ const RouteMonitoring: React.FC<RouteMonitoringProps> = ({ section }) => {
       if (isMounted.current) setLoading(false);
     }
   }, [selectedDate]);
+
+  const generateTrips = async () => {
+    setApiError(null);
+    setGenerationMessage(null);
+    setGeneratingTrips(true);
+    try {
+      const result = await apiService.generateTrips(selectedDate, generationPeriod);
+      if (!isMounted.current) return;
+
+      const { tripsCreated, tripsSkipped, attendanceCreated } = result.data;
+      setGenerationMessage(
+        `${result.message} Created ${tripsCreated} trips, skipped ${tripsSkipped} existing trips, and created ${attendanceCreated} attendance records.`
+      );
+      setGenerationMessageKind(tripsCreated > 0 ? 'success' : 'info');
+      await fetchData();
+    } catch (err) {
+      if (!isMounted.current) return;
+      if (isApiError(err)) {
+        const detail = err.response?.data?.error;
+        setApiError(
+          detail
+            ? `Trip generation failed: ${detail}`
+            : err.response?.data?.message || 'Failed to generate trips.'
+        );
+      } else {
+        setApiError('Failed to generate trips. Please try again.');
+      }
+      console.error('Trip generation error:', err);
+    } finally {
+      if (isMounted.current) setGeneratingTrips(false);
+    }
+  };
 
   useEffect(() => {
     isMounted.current = true;
@@ -548,7 +608,10 @@ const RouteMonitoring: React.FC<RouteMonitoringProps> = ({ section }) => {
             type="date"
             className="rm-date-input"
             value={selectedDate}
-            onChange={e => setSelectedDate(e.target.value)}
+            onChange={e => {
+              setSelectedDate(e.target.value);
+              setGenerationMessage(null);
+            }}
           />
         </div>
         <div className="rm-search-wrap">
@@ -582,6 +645,47 @@ const RouteMonitoring: React.FC<RouteMonitoringProps> = ({ section }) => {
           <option value="Overdue">Overdue</option>
         </select>
       </div>
+
+      <section className="rm-generation-panel" aria-labelledby="rm-generation-title">
+        <div className="rm-generation-copy">
+          <h2 id="rm-generation-title">Manual Trip Generation</h2>
+          <p>
+            Generate trips for {formatDate(selectedDate)}. Existing trips are skipped and not replaced.
+          </p>
+        </div>
+        <div className="rm-generation-controls">
+          <label className="rm-generation-period">
+            <span>Trip period</span>
+            <select
+              value={generationPeriod}
+              onChange={e => {
+                setGenerationPeriod(e.target.value as TripPeriod);
+                setGenerationMessage(null);
+              }}
+              disabled={generatingTrips}
+            >
+              <option value="Morning">Morning</option>
+              <option value="Evening">Evening</option>
+            </select>
+          </label>
+          <button
+            className="rm-generation-button"
+            type="button"
+            onClick={generateTrips}
+            disabled={generatingTrips || loading || !selectedDate}
+          >
+            {generatingTrips ? 'Generating…' : `Generate ${generationPeriod} Trips`}
+          </button>
+        </div>
+      </section>
+      {generationMessage && (
+        <div
+          className={`rm-generation-feedback rm-generation-feedback--${generationMessageKind}`}
+          role="status"
+        >
+          {generationMessage}
+        </div>
+      )}
 
       {/* Table */}
       <div className="rm-table-wrap">

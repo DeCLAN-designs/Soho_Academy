@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import React, { useCallback, useState, useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import axios from 'axios'
 import { API_BASE_URL } from '../../../../../../lib/api'
@@ -28,10 +28,26 @@ interface Vehicle {
   status: string
 }
 
+interface VehicleOptionResponse {
+  plate_number?: string
+  plateNumber?: string
+  model?: string | null
+  status?: string
+}
+
 interface Route {
   id: number
   route_name: string
   route_id: string
+  status: string
+}
+
+interface RouteOptionResponse {
+  id: number
+  route_name?: string
+  routeName?: string
+  route_id?: string
+  routeCode?: string
   status: string
 }
 
@@ -45,6 +61,13 @@ interface Assistant {
   id: number
   firstName: string
   lastName: string
+}
+
+interface StaffMember {
+  id: number
+  firstName: string
+  lastName: string
+  role: string
 }
 
 interface AcademicYear {
@@ -73,6 +96,28 @@ axiosInstance.interceptors.request.use((config) => {
   return config
 })
 
+const getRequestErrorMessage = (error: unknown, fallback: string) =>
+  axios.isAxiosError<{ message?: string }>(error)
+    ? error.response?.data?.message || fallback
+    : fallback
+
+const toDateInputValue = (value: string | Date | null | undefined) => {
+  if (!value) return ''
+
+  if (typeof value === 'string') {
+    const dateOnly = /^(\d{4}-\d{2}-\d{2})$/.exec(value)
+    if (dateOnly) return dateOnly[1]
+  }
+
+  const date = value instanceof Date ? value : new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
 const VehicleAssignments: React.FC<Props> = ({ section }) => {
   const [assignments, setAssignments] = useState<VehicleRouteAssignment[]>([])
   const [vehicles, setVehicles] = useState<Vehicle[]>([])
@@ -82,7 +127,7 @@ const VehicleAssignments: React.FC<Props> = ({ section }) => {
   const [academicYears, setAcademicYears] = useState<AcademicYear[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [selectedDate, setSelectedDate] = useState(new Date().toISOString().slice(0, 10))
+  const [selectedDate, setSelectedDate] = useState(toDateInputValue(new Date()))
   const [selectedPreset, setSelectedPreset] = useState<'manual' | 'term'>('manual')
   
   // Modal states
@@ -98,42 +143,68 @@ const VehicleAssignments: React.FC<Props> = ({ section }) => {
     timePeriod: 'Both' as 'Morning' | 'Evening' | 'Both',
     driverUserId: '',
     assistantUserId: '',
-    effectiveFrom: new Date().toISOString().slice(0, 10),
+    effectiveFrom: toDateInputValue(new Date()),
     effectiveTo: '',
     notes: ''
   })
 
-  useEffect(() => {
-    fetchData()
-  }, [selectedDate])
-
-  const fetchData = async () => {
+  const fetchData = useCallback(async () => {
     try {
       setLoading(true)
       setError(null)
       
-      const [assignmentsRes, vehiclesRes, routesRes, driversRes, assistantsRes, academicYearsRes] = await Promise.all([
+      const [assignmentsRes, vehiclesRes, routesRes, staffRes, academicYearsRes] = await Promise.all([
         axiosInstance.get('/transport-manager/vehicle-assignments', { params: { date: selectedDate } }),
-        axiosInstance.get('/transport-manager/fleet'),
+        axiosInstance.get('/number-plates/active'),
         axiosInstance.get('/transport-manager/routes'),
-        axiosInstance.get('/transport-manager/users?role=Driver'),
-        axiosInstance.get('/transport-manager/users?role=Bus Assistant'),
-        axiosInstance.get('/transport-calendar/academic-years')
+        axiosInstance.get('/transport-manager/staff'),
+        axiosInstance.get('/transport-manager/academic-years')
       ])
       
-      setAssignments(assignmentsRes.data?.data || [])
-      setVehicles(vehiclesRes.data?.data?.vehicles || vehiclesRes.data?.vehicles || [])
-      setRoutes(routesRes.data?.data?.routes || routesRes.data?.routes || [])
-      setDrivers(driversRes.data?.data?.users || driversRes.data?.users || [])
-      setAssistants(assistantsRes.data?.data?.users || assistantsRes.data?.users || [])
-      setAcademicYears(academicYearsRes.data?.data || academicYearsRes.data || [])
+      const assignmentData: VehicleRouteAssignment[] = assignmentsRes.data?.data || []
+      setAssignments(assignmentData.map(assignment => ({
+        ...assignment,
+        effectiveFrom: toDateInputValue(assignment.effectiveFrom),
+        effectiveTo: toDateInputValue(assignment.effectiveTo) || null,
+      })))
+      const vehicleOptions: VehicleOptionResponse[] = Array.isArray(vehiclesRes.data)
+        ? vehiclesRes.data
+        : vehiclesRes.data?.vehicles || []
+      setVehicles(vehicleOptions.map(vehicle => ({
+        plate_number: vehicle.plate_number || vehicle.plateNumber || '',
+        model: vehicle.model || '',
+        status: vehicle.status || '',
+      })).filter(vehicle => vehicle.plate_number))
+
+      const routeOptions: RouteOptionResponse[] =
+        routesRes.data?.routes || routesRes.data?.data?.routes || []
+      setRoutes(routeOptions.map(route => ({
+        id: Number(route.id),
+        route_name: route.route_name || route.routeName || '',
+        route_id: route.route_id || route.routeCode || '',
+        status: route.status,
+      })).filter(route => route.id && route.route_id))
+
+      const staff: StaffMember[] = staffRes.data?.staff || staffRes.data?.data?.staff || []
+      setDrivers(staff.filter(member => member.role === 'Driver'))
+      setAssistants(staff.filter(member => member.role === 'Bus Assistant'))
+      const academicYearData: AcademicYear[] = academicYearsRes.data?.data || academicYearsRes.data || []
+      setAcademicYears(academicYearData.map(year => ({
+        ...year,
+        start_date: toDateInputValue(year.start_date),
+        end_date: toDateInputValue(year.end_date),
+      })))
     } catch (err) {
       console.error('Error fetching data:', err)
       setError('Failed to load data. Please try again later.')
     } finally {
       setLoading(false)
     }
-  }
+  }, [selectedDate])
+
+  useEffect(() => {
+    void fetchData()
+  }, [fetchData])
 
   const handleOpenAddModal = () => {
     setModalMode('add')
@@ -144,7 +215,7 @@ const VehicleAssignments: React.FC<Props> = ({ section }) => {
       timePeriod: 'Both',
       driverUserId: '',
       assistantUserId: '',
-      effectiveFrom: new Date().toISOString().slice(0, 10),
+      effectiveFrom: toDateInputValue(new Date()),
       effectiveTo: '',
       notes: ''
     })
@@ -228,9 +299,9 @@ const VehicleAssignments: React.FC<Props> = ({ section }) => {
       
       await fetchData()
       handleCloseModal()
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error(`Error ${modalMode} assignment:`, err)
-      setError(err.response?.data?.message || `Failed to ${modalMode} assignment.`)
+      setError(getRequestErrorMessage(err, `Failed to ${modalMode} assignment.`))
     } finally {
       setIsSubmitting(false)
     }
@@ -242,9 +313,9 @@ const VehicleAssignments: React.FC<Props> = ({ section }) => {
     try {
       await axiosInstance.delete(`/transport-manager/vehicle-assignments/${assignment.id}`)
       await fetchData()
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Error deleting assignment:', err)
-      setError(err.response?.data?.message || 'Failed to delete assignment.')
+      setError(getRequestErrorMessage(err, 'Failed to delete assignment.'))
     }
   }
 
@@ -387,12 +458,14 @@ const VehicleAssignments: React.FC<Props> = ({ section }) => {
                 <div className="va-form-group">
                   <label>Academic Year</label>
                   <select
-                    value={formData.effectiveFrom}
+                    value={academicYears.find(year =>
+                      year.start_date === formData.effectiveFrom && year.end_date === formData.effectiveTo
+                    )?.id.toString() || ''}
                     onChange={(e) => handleAcademicYearChange(e.target.value)}
                     className="va-form-input"
                   >
                     {academicYears.map(year => (
-                      <option key={year.id} value={year.start_date}>
+                      <option key={year.id} value={year.id}>
                         {year.name} ({year.start_date} to {year.end_date})
                       </option>
                     ))}
@@ -412,7 +485,7 @@ const VehicleAssignments: React.FC<Props> = ({ section }) => {
                   <option value="">Select vehicle</option>
                   {vehicles.map(v => (
                     <option key={v.plate_number} value={v.plate_number}>
-                      {v.plate_number} - {v.model}
+                      {v.plate_number}{v.model ? ` - ${v.model}` : ''}
                     </option>
                   ))}
                 </select>
