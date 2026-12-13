@@ -38,5 +38,6 @@ describe("tripGenerationService", () => {
 
     expect(connection.query).toHaveBeenCalledTimes(2);
     expect(connection.query.mock.calls[1][0]).toContain("INSERT INTO trip_monitoring");
+    expect(connection.query.mock.calls[1][1][0]).toMatch(/^TR-20261210-[0-9A-F]{18}$/);
   });
 });

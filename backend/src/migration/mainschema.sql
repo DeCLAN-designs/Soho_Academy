@@ -626,7 +626,7 @@ CREATE TABLE IF NOT EXISTS trip_events (
 -- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS trip_monitoring (
     id INT AUTO_INCREMENT PRIMARY KEY,
-    trip_id VARCHAR(30) NOT NULL UNIQUE,
+    trip_id VARCHAR(30) NOT NULL UNIQUE COMMENT 'Application-generated trip code in TR-YYYYMMDD-<unique suffix> format',
     trip_uuid CHAR(36) NULL UNIQUE,
     route_id INT NOT NULL,
     session ENUM('Morning', 'Evening') NOT NULL DEFAULT 'Morning',
