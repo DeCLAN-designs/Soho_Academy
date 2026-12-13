@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import axios from 'axios'
 import { API_BASE_URL } from '../../../../../../lib/api'
 import type { RoleSection } from '../../../../dashboard.types'
+import BulkStaffRegistrationModal from './BulkStaffRegistrationModal'
 import './BusAssistants.css'
 
 interface BusAssistant {
@@ -49,6 +50,7 @@ const BusAssistants: React.FC<BusAssistantsProps> = ({ section }) => {
   const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
+  const [isBulkModalOpen, setIsBulkModalOpen] = useState(false)
 
   // Form states
   const [formData, setFormData] = useState({
@@ -211,13 +213,18 @@ const BusAssistants: React.FC<BusAssistantsProps> = ({ section }) => {
           <h1>{section?.heading || 'Bus Assistants'}</h1>
           <p>{section?.description || 'Manage bus assistant information and assignments'}</p>
         </div>
-        <button className="bus-assistant-btn bus-assistant-btn-primary" onClick={handleOpenAddModal}>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <line x1="12" y1="5" x2="12" y2="19"></line>
-            <line x1="5" y1="12" x2="19" y2="12"></line>
-          </svg>
-          Add Bus Assistant
-        </button>
+        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+          <button className="bus-assistant-btn bus-assistant-btn-secondary" onClick={() => setIsBulkModalOpen(true)}>
+            Add Multiple Assistants
+          </button>
+          <button className="bus-assistant-btn bus-assistant-btn-primary" onClick={handleOpenAddModal}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <line x1="12" y1="5" x2="12" y2="19"></line>
+              <line x1="5" y1="12" x2="19" y2="12"></line>
+            </svg>
+            Add Bus Assistant
+          </button>
+        </div>
       </div>
 
       <div className="bus-assistants-controls">
@@ -431,6 +438,16 @@ const BusAssistants: React.FC<BusAssistantsProps> = ({ section }) => {
             </div>
           </div>
         </div>, document.body)
+      )}
+      {isBulkModalOpen && (
+        <BulkStaffRegistrationModal
+          role="Bus Assistant"
+          numberPlates={numberPlates}
+          numberPlatesLoading={numberPlatesLoading}
+          numberPlateError={numberPlateError}
+          onClose={() => setIsBulkModalOpen(false)}
+          onCreated={fetchBusAssistants}
+        />
       )}
     </div>
   )
