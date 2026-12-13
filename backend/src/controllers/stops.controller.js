@@ -8,39 +8,60 @@ const {
 
 const handleStopError = (res, error, fallbackMessage) => {
   if (error && error.code === "STOP_NAME_REQUIRED") {
-    return res.status(400).json({ message: "stopName is required." });
+    return res.status(400).json({ success: false, code: error.code, message: "Stop name is required." });
   }
 
   if (error && error.code === "ADDRESS_REQUIRED") {
-    return res.status(400).json({ message: "address is required." });
+    return res.status(400).json({ success: false, code: error.code, message: "Address is required." });
   }
 
   if (error && error.code === "INVALID_STOP_TYPE") {
-    return res.status(400).json({ message: "Stop type must be Pickup, Dropoff, or Both." });
+    return res.status(400).json({ success: false, code: error.code, message: "Stop type must be Pickup, Dropoff, or Both." });
   }
 
   if (error && error.code === "INVALID_STOP_STATUS") {
-    return res.status(400).json({ message: "Status must be Active or Inactive." });
+    return res.status(400).json({ success: false, code: error.code, message: "Status must be Active or Inactive." });
   }
 
   if (error && error.code === "INVALID_SEQUENCE_ORDER") {
-    return res.status(400).json({ message: "Sequence order must be a positive integer." });
+    return res.status(400).json({ success: false, code: error.code, message: "Sequence order must be a positive integer." });
   }
 
   if (error && error.code === "ROUTE_ID_REQUIRED") {
-    return res.status(400).json({ message: "routeId is required." });
+    return res.status(400).json({ success: false, code: error.code, message: "Route is required." });
   }
 
   if (error && error.code === "ROUTE_NOT_FOUND") {
-    return res.status(404).json({ message: "Route not found." });
+    return res.status(404).json({
+      success: false,
+      code: error.code,
+      message: error.message,
+      routeIdentifier: error.routeIdentifier,
+    });
+  }
+
+  if (error && error.code === "ROUTE_IDENTIFIER_AMBIGUOUS") {
+    return res.status(400).json({ success: false, code: error.code, message: error.message });
   }
 
   if (error && error.code === "STOP_NOT_FOUND") {
-    return res.status(404).json({ message: "Stop not found." });
+    return res.status(404).json({ success: false, code: error.code, message: "Stop not found." });
+  }
+
+  if (error && error.code === "ER_DUP_ENTRY") {
+    return res.status(409).json({
+      success: false,
+      code: error.code,
+      message: "That stop ID or sequence order is already in use. Refresh the stops list and try again.",
+    });
   }
 
   console.error(fallbackMessage, error);
-  return res.status(500).json({ message: fallbackMessage });
+  return res.status(500).json({
+    success: false,
+    code: error?.code || "INTERNAL_SERVER_ERROR",
+    message: fallbackMessage,
+  });
 };
 
 const getStops = async (_req, res) => {

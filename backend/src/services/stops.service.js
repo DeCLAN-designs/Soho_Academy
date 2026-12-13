@@ -177,29 +177,47 @@ const resolveRouteId = async (routeIdValue) => {
   }
 
   const columns = await getRouteColumns();
-  const routeCodeColumn = findColumn(columns, "routeCode", "route_id");
-  if (!routeCodeColumn) {
+  const routeCodeColumns = ["routeCode", "route_id"].filter((column) => columns.has(column));
+  const routeNameColumns = ["routeName", "route_name"].filter((column) => columns.has(column));
+  if (!routeCodeColumns.length && !columns.has("id")) {
     const error = new Error("The routes table is missing its route code column.");
     error.code = "ROUTES_SCHEMA_INVALID";
     throw error;
   }
-  const [rows] = await pool.query(
-    `
-      SELECT id, ${quoteIdentifier(routeCodeColumn)} AS route_id
-      FROM routes
-      WHERE ${quoteIdentifier(routeCodeColumn)} = ?
-      LIMIT 1
-    `,
-    [routeCode]
-  );
 
-  if (!rows.length) {
-    const error = new Error("Route not found.");
-    error.code = "ROUTE_NOT_FOUND";
-    throw error;
+  for (const column of routeCodeColumns) {
+    const [rows] = await pool.query(
+      `SELECT id FROM routes WHERE ${quoteIdentifier(column)} = ? LIMIT 1`,
+      [routeCode]
+    );
+    if (rows.length) return rows[0];
   }
 
-  return rows[0];
+  if (/^\d+$/.test(routeCode) && columns.has("id")) {
+    const [rows] = await pool.query(
+      "SELECT id FROM routes WHERE id = ? LIMIT 1",
+      [Number(routeCode)]
+    );
+    if (rows.length) return rows[0];
+  }
+
+  for (const column of routeNameColumns) {
+    const [rows] = await pool.query(
+      `SELECT id FROM routes WHERE ${quoteIdentifier(column)} = ? LIMIT 2`,
+      [routeCode]
+    );
+    if (rows.length > 1) {
+      const error = new Error(`More than one route matches "${routeCode}". Select the route by its route ID.`);
+      error.code = "ROUTE_IDENTIFIER_AMBIGUOUS";
+      throw error;
+    }
+    if (rows.length) return rows[0];
+  }
+
+  const error = new Error(`Route "${routeCode}" was not found. Select an existing route and try again.`);
+  error.code = "ROUTE_NOT_FOUND";
+  error.routeIdentifier = routeCode;
+  throw error;
 };
 
 const listStops = async () => {

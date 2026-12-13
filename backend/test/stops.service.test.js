@@ -143,6 +143,57 @@ describe("stops.service listStops", () => {
     ]);
   });
 
+  test("resolves a route by its name when the submitted route identifier is a name", async () => {
+    const stopColumns = [
+      ["id", "int"],
+      ["routeId", "int"],
+      ["stopOrder", "int"],
+      ["stopType", "enum('pickup','dropoff','both')"],
+      ["locationName", "varchar(255)"],
+      ["address", "text"],
+    ].map(([Field, Type]) => ({ Field, Type }));
+
+    pool.query
+      .mockResolvedValueOnce([[], []])
+      .mockResolvedValueOnce([stopColumns, []])
+      .mockResolvedValueOnce([
+        ["id", "routeCode", "routeName"].map((Field) => ({ Field })),
+        [],
+      ])
+      .mockResolvedValueOnce([[], []])
+      .mockResolvedValueOnce([[{ id: 9 }], []])
+      .mockResolvedValueOnce([{ insertId: 12 }, []])
+      .mockResolvedValueOnce([
+        [
+          {
+            id: 12,
+            stop_id: "ST-012",
+            stop_name: "Langata Gate",
+            stop_type: "pickup",
+            address: "Main Road",
+            route_ref: "RT-009",
+          },
+        ],
+        [],
+      ]);
+
+    await expect(
+      createStop({
+        payload: {
+          stopName: "Langata Gate",
+          stopType: "Pickup",
+          address: "Main Road",
+          routeId: "Langata Primary",
+          sequenceOrder: 1,
+        },
+      })
+    ).resolves.toMatchObject({ stopName: "Langata Gate" });
+
+    expect(pool.query.mock.calls[4][0]).toContain("`routeName` = ?");
+    expect(pool.query.mock.calls[4][1]).toEqual(["Langata Primary"]);
+    expect(pool.query.mock.calls[5][1]).toContain(9);
+  });
+
   test("rejects Both stops until the legacy enum migration is applied", async () => {
     const stopColumns = [
       ["id", "int"],

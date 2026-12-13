@@ -78,9 +78,19 @@ type RawRouteOption = {
   routeName?: string;
 };
 
-type ApiError = { response?: { status?: number; data?: { message?: string } } };
-const isApiError = (err: unknown): err is ApiError =>
-  typeof err === 'object' && err !== null;
+type ApiErrorResponse = { message?: string };
+const getApiErrorMessage = (err: unknown, fallback: string): string => {
+  if (axios.isAxiosError<ApiErrorResponse>(err)) {
+    const status = err.response?.status;
+    if (status === 401) return 'Your session has expired. Please log in again.';
+    if (status === 403) return 'You do not have permission to manage stops.';
+    if (err.response?.data?.message) return err.response.data.message;
+    if (!err.response) return 'Unable to reach the server. Check your connection and try again.';
+    return `${fallback} (HTTP ${status}).`;
+  }
+
+  return err instanceof Error && err.message ? err.message : fallback;
+};
 
 const normalizeStop = (stop: RawStop): Stop => ({
   id: Number(stop.id),
@@ -205,15 +215,7 @@ const StopsManagement: React.FC<StopsManagementProps> = ({ section }) => {
       if (Array.isArray(routesData)) setRoutes(routesData);
     } catch (err) {
       if (!isMounted.current) return;
-      if (isApiError(err)) {
-        if (err.response?.status === 401) {
-          setApiError('Session expired. Please log in again.');
-        } else {
-          setApiError(err.response?.data?.message || 'Failed to load data. Please refresh the page.');
-        }
-      } else {
-        setApiError('Network error. Please check your connection.');
-      }
+      setApiError(getApiErrorMessage(err, 'Failed to load data. Please refresh the page.'));
       console.error('Fetch error:', err);
     } finally {
       if (isMounted.current) setLoading(false);
@@ -355,11 +357,7 @@ const StopsManagement: React.FC<StopsManagementProps> = ({ section }) => {
       setStops(prev => [...prev, stopWithRouteName]);
       closeModal();
     } catch (err) {
-      if (isApiError(err)) {
-        setApiError(err.response?.data?.message || 'Failed to create stop');
-      } else {
-        setApiError('Failed to create stop. Please try again.');
-      }
+      setApiError(getApiErrorMessage(err, 'Failed to create stop. Please try again.'));
       console.error('Create error:', err);
     } finally {
       setSubmitting(false);
@@ -412,10 +410,9 @@ const StopsManagement: React.FC<StopsManagementProps> = ({ section }) => {
         const route = routes.find(item => item.route_id === created.route_id);
         createdStops.push({ ...created, route_name: route?.route_name });
       } catch (err) {
-        const message = isApiError(err) ? err.response?.data?.message : null;
         failedEntries.push({
           stopForm,
-          message: message || 'The stop could not be saved.',
+          message: getApiErrorMessage(err, 'The stop could not be saved.'),
         });
       }
     }
@@ -458,11 +455,7 @@ const StopsManagement: React.FC<StopsManagementProps> = ({ section }) => {
       setStops(prev => prev.map(s => s.id === selectedStop.id ? stopWithRouteName : s));
       closeModal();
     } catch (err) {
-      if (isApiError(err)) {
-        setApiError(err.response?.data?.message || 'Failed to update stop');
-      } else {
-        setApiError('Failed to update stop. Please try again.');
-      }
+      setApiError(getApiErrorMessage(err, 'Failed to update stop. Please try again.'));
       console.error('Update error:', err);
     } finally {
       setSubmitting(false);
@@ -478,11 +471,7 @@ const StopsManagement: React.FC<StopsManagementProps> = ({ section }) => {
       setStops(prev => prev.filter(s => s.id !== selectedStop.id));
       closeModal();
     } catch (err) {
-      if (isApiError(err)) {
-        setApiError(err.response?.data?.message || 'Failed to delete stop');
-      } else {
-        setApiError('Failed to delete stop. Please try again.');
-      }
+      setApiError(getApiErrorMessage(err, 'Failed to delete stop. Please try again.'));
       console.error('Delete error:', err);
     } finally {
       setSubmitting(false);
@@ -519,9 +508,7 @@ const StopsManagement: React.FC<StopsManagementProps> = ({ section }) => {
         })
       );
     } catch (err) {
-      if (isApiError(err)) {
-        setApiError(err.response?.data?.message || 'Failed to update sequence');
-      }
+      setApiError(getApiErrorMessage(err, 'Failed to update sequence. Please try again.'));
       console.error('Sequence error:', err);
     }
     setActiveMenu(null);
