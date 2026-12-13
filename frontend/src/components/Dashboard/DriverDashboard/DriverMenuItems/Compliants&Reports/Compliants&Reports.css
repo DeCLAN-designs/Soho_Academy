@@ -320,6 +320,21 @@
     line-height: 1.5;
 }
 
+.driverMenuCompliantsReports__historySearch {
+    width: 100%;
+    max-width: 460px;
+    padding: 0.65rem 0.8rem;
+    border: 1px solid var(--complaints-border, #c7ccd2);
+    border-radius: 12px;
+    color: var(--complaints-ink, #3f4650);
+    font: inherit;
+}
+
+.driverMenuCompliantsReports__historySearch:focus-visible {
+    outline: 2px solid #670122;
+    outline-offset: 2px;
+}
+
 .driverMenuCompliantsReports__historyList {
     list-style: none;
     margin: 0;

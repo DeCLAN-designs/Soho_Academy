@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import axios from 'axios'
 import { API_BASE_URL } from '../../../../../../lib/api'
 import type { RoleSection } from '../../../../dashboard.types'
+import ListPagination, { LIST_PAGE_SIZE } from '../../../../shared/ListPagination'
 import './Scheduling.css'
 
 interface Route {
@@ -55,6 +56,8 @@ const Scheduling: React.FC<SchedulingProps> = ({ section }) => {
   const [assistants, setAssistants] = useState<User[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [searchTerm, setSearchTerm] = useState('')
+  const [currentPage, setCurrentPage] = useState(1)
 
   // Modal states
   const [isModalOpen, setIsModalOpen] = useState(false)
@@ -156,6 +159,28 @@ const Scheduling: React.FC<SchedulingProps> = ({ section }) => {
     return date.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
   }
 
+  const filteredTrips = trips.filter(trip => {
+    const query = searchTerm.trim().toLowerCase()
+    const route = getRouteById(trip.routeId)
+    const driver = getDriverById(trip.driverUserId)
+    const assistant = getAssistantById(trip.assistantUserId)
+    return !query || [
+      route?.routeName,
+      route?.routeCode,
+      driver?.firstName,
+      driver?.lastName,
+      assistant?.firstName,
+      assistant?.lastName,
+      trip.status,
+    ].some(value => value?.toLowerCase().includes(query))
+  })
+  const pageCount = Math.max(1, Math.ceil(filteredTrips.length / LIST_PAGE_SIZE))
+  const visiblePage = Math.min(currentPage, pageCount)
+  const visibleTrips = filteredTrips.slice(
+    (visiblePage - 1) * LIST_PAGE_SIZE,
+    visiblePage * LIST_PAGE_SIZE
+  )
+
   return (
     <div className="scheduling-container">
       <div className="scheduling-header">
@@ -178,20 +203,34 @@ const Scheduling: React.FC<SchedulingProps> = ({ section }) => {
           <input
             type="date"
             value={selectedDate}
-            onChange={(e) => setSelectedDate(e.target.value)}
+            onChange={(e) => {
+              setSelectedDate(e.target.value)
+              setCurrentPage(1)
+            }}
           />
         </div>
+        <input
+          type="search"
+          className="scheduling-search"
+          placeholder="Search route, staff, or status..."
+          aria-label="Search scheduled trips"
+          value={searchTerm}
+          onChange={(event) => {
+            setSearchTerm(event.target.value)
+            setCurrentPage(1)
+          }}
+        />
       </div>
 
       {loading ? (
         <div className="scheduling-loading">Loading schedule...</div>
       ) : error && !isModalOpen ? (
         <div className="scheduling-error">{error}</div>
-      ) : trips.length === 0 ? (
+      ) : filteredTrips.length === 0 ? (
         <div className="scheduling-empty">No trips scheduled for {formatDate(selectedDate)}.</div>
       ) : (
         <div className="scheduling-grid">
-          {trips.map(trip => {
+          {visibleTrips.map(trip => {
             const route = getRouteById(trip.routeId)
             const driver = getDriverById(trip.driverUserId)
             const assistant = getAssistantById(trip.assistantUserId)
@@ -243,6 +282,14 @@ const Scheduling: React.FC<SchedulingProps> = ({ section }) => {
             )
           })}
         </div>
+      )}
+      {!loading && !error && filteredTrips.length > 0 && (
+        <ListPagination
+          page={visiblePage}
+          totalItems={filteredTrips.length}
+          onPageChange={setCurrentPage}
+          itemLabel="scheduled trips"
+        />
       )}
 
       {/* Create Trip Modal */}

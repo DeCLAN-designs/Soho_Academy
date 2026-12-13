@@ -72,6 +72,21 @@
     padding: 1.15rem;
 }
 
+.parentListSearch {
+    width: 100%;
+    max-width: 460px;
+    padding: 0.65rem 0.75rem;
+    border: 1px solid var(--parent-border, #c7ccd2);
+    border-radius: 0.5rem;
+    color: var(--parent-ink, #3f4650);
+    font: inherit;
+}
+
+.parentListSearch:focus-visible {
+    outline: 2px solid var(--parent-primary, #670122);
+    outline-offset: 2px;
+}
+
 .parentRecords h3 {
     margin: 0;
     color: var(--parent-primary);

@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import axios from 'axios';
+import ListPagination, { LIST_PAGE_SIZE } from '../../../../shared/ListPagination';
 import './SafetyAudits.css';
 
 interface SafetyAudit {
@@ -32,6 +33,8 @@ const SafetyAudits = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [filter, setFilter] = useState<'All' | 'Scheduled' | 'In Progress' | 'Completed' | 'Cancelled'>('All');
+  const [searchTerm, setSearchTerm] = useState('');
+  const [currentPage, setCurrentPage] = useState(1);
   const [showModal, setShowModal] = useState(false);
   const [editingAudit, setEditingAudit] = useState<SafetyAudit | null>(null);
   const [formData, setFormData] = useState({
@@ -172,6 +175,29 @@ const SafetyAudits = () => {
     }
   };
 
+  const filteredAudits = audits.filter(audit => {
+    const query = searchTerm.trim().toLowerCase();
+    const matchesQuery =
+      !query ||
+      [
+        audit.title,
+        audit.description,
+        audit.findings,
+        audit.recommendations,
+        audit.auditor_first_name,
+        audit.auditor_last_name,
+        audit.status,
+        audit.priority,
+      ].some(value => value?.toLowerCase().includes(query));
+    return matchesQuery;
+  });
+  const pageCount = Math.max(1, Math.ceil(filteredAudits.length / LIST_PAGE_SIZE));
+  const visiblePage = Math.min(currentPage, pageCount);
+  const visibleAudits = filteredAudits.slice(
+    (visiblePage - 1) * LIST_PAGE_SIZE,
+    visiblePage * LIST_PAGE_SIZE
+  );
+
   if (loading) return <div className="loading">Loading safety audits...</div>;
   if (error) return <div className="error">{error}</div>;
 
@@ -182,7 +208,10 @@ const SafetyAudits = () => {
         <div className="actions">
           <select 
             value={filter} 
-            onChange={(e) => setFilter(e.target.value as any)}
+            onChange={(e) => {
+              setFilter(e.target.value as typeof filter);
+              setCurrentPage(1);
+            }}
             className="filter-select"
           >
             <option value="All">All Status</option>
@@ -191,6 +220,16 @@ const SafetyAudits = () => {
             <option value="Completed">Completed</option>
             <option value="Cancelled">Cancelled</option>
           </select>
+          <input
+            type="search"
+            className="filter-select"
+            placeholder="Search audits..."
+            value={searchTerm}
+            onChange={event => {
+              setSearchTerm(event.target.value);
+              setCurrentPage(1);
+            }}
+          />
           <button className="btn-add" onClick={handleCreate}>
             Add Audit
           </button>
@@ -201,7 +240,7 @@ const SafetyAudits = () => {
         {audits.length === 0 ? (
           <div className="no-data">No safety audits found</div>
         ) : (
-          audits.map((audit) => (
+          visibleAudits.map((audit) => (
             <div key={audit.id} className="audit-card">
               <div className="audit-header">
                 <span className="audit-title">{audit.title}</span>
@@ -219,6 +258,12 @@ const SafetyAudits = () => {
                     {audit.priority}
                   </span>
                 </div>
+                <ListPagination
+                  page={visiblePage}
+                  totalItems={filteredAudits.length}
+                  onPageChange={setCurrentPage}
+                  itemLabel="audits"
+                />
               </div>
               <div className="audit-body">
                 {audit.description && <p className="description">{audit.description}</p>}

@@ -9,6 +9,7 @@ import {
 } from '../../../../../lib/api'
 import { useAuth } from '../../../../../contexts/AuthContext'
 import Loader from '../../../../Loader/Loader'
+import ListPagination, { LIST_PAGE_SIZE } from '../../../shared/ListPagination'
 import './Fuel&Maintence.css'
 
 type FuelMaintenanceFormState = {
@@ -103,6 +104,8 @@ const DriverFuelMaintenanceMenuItem = () => {
     const [activeView, setActiveView] = useState<FuelMaintenanceView>('request')
     const [form, setForm] = useState<FuelMaintenanceFormState>(createInitialFormState())
     const [historyRequests, setHistoryRequests] = useState<FuelMaintenanceRequestRecord[]>([])
+    const [historySearch, setHistorySearch] = useState('')
+    const [historyPage, setHistoryPage] = useState(1)
     const [isLoadingHistory, setIsLoadingHistory] = useState(false)
     const [isSubmitting, setIsSubmitting] = useState(false)
     const [errorMessage, setErrorMessage] = useState('')
@@ -114,6 +117,24 @@ const DriverFuelMaintenanceMenuItem = () => {
         .join(' ')
         .trim()
     const needsAmount = form.requestType === 'Fuel'
+    const filteredHistoryRequests = historyRequests.filter((request) => {
+        const query = historySearch.trim().toLowerCase()
+        return !query || [
+            request.requestedBy,
+            request.numberPlate,
+            request.requestType,
+            request.category,
+            request.status,
+            request.description,
+            String(request.id),
+        ].some((value) => value?.toLowerCase().includes(query))
+    })
+    const historyPageCount = Math.max(1, Math.ceil(filteredHistoryRequests.length / LIST_PAGE_SIZE))
+    const visibleHistoryPage = Math.min(historyPage, historyPageCount)
+    const visibleHistoryRequests = filteredHistoryRequests.slice(
+        (visibleHistoryPage - 1) * LIST_PAGE_SIZE,
+        visibleHistoryPage * LIST_PAGE_SIZE
+    )
 
     const loadHistory = async (withLoader = true) => {
         if (withLoader) {
@@ -255,13 +276,27 @@ const DriverFuelMaintenanceMenuItem = () => {
                         <Loader variant="section" label="Loading request history" />
                     ) : null}
 
-                    {!isLoadingHistory && historyRequests.length === 0 ? (
+                    {!isLoadingHistory && historyRequests.length > 0 ? (
+                        <input
+                            type="search"
+                            aria-label="Search fuel and maintenance requests"
+                            placeholder="Search vehicle, requester, type, or status..."
+                            value={historySearch}
+                            onChange={(event) => {
+                                setHistorySearch(event.target.value)
+                                setHistoryPage(1)
+                            }}
+                            className="driverMenuFuelMaintenance__historySearch"
+                        />
+                    ) : null}
+
+                    {!isLoadingHistory && filteredHistoryRequests.length === 0 ? (
                         <p className="driverMenuFuelMaintenance__description">No fuel and maintenance requests found.</p>
                     ) : null}
 
-                    {!isLoadingHistory && historyRequests.length > 0 ? (
+                    {!isLoadingHistory && filteredHistoryRequests.length > 0 ? (
                         <ul className="driverMenuFuelMaintenance__historyList">
-                            {historyRequests.map((requestRecord) => (
+                            {visibleHistoryRequests.map((requestRecord) => (
                                 <li key={requestRecord.id} className="driverMenuFuelMaintenance__historyItem">
                                     <div className="driverMenuFuelMaintenance__historyTop">
                                         <div>
@@ -328,6 +363,14 @@ const DriverFuelMaintenanceMenuItem = () => {
                                 </li>
                             ))}
                         </ul>
+                    ) : null}
+                    {!isLoadingHistory && filteredHistoryRequests.length > 0 ? (
+                        <ListPagination
+                            page={visibleHistoryPage}
+                            totalItems={filteredHistoryRequests.length}
+                            onPageChange={setHistoryPage}
+                            itemLabel="requests"
+                        />
                     ) : null}
                 </div>
             ) : (

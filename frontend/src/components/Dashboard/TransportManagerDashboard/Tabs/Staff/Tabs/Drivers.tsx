@@ -4,6 +4,7 @@ import axios from 'axios'
 import { API_BASE_URL } from '../../../../../../lib/api'
 import type { RoleSection } from '../../../../dashboard.types'
 import BulkStaffRegistrationModal from './BulkStaffRegistrationModal'
+import ListPagination, { LIST_PAGE_SIZE } from '../../../../shared/ListPagination'
 import './Drivers.css'
 
 interface Driver {
@@ -42,6 +43,7 @@ const Drivers: React.FC<DriversProps> = ({ section }) => {
   const [numberPlates, setNumberPlates] = useState<string[]>([])
   const [numberPlatesLoading, setNumberPlatesLoading] = useState(true)
   const [searchTerm, setSearchTerm] = useState('')
+  const [currentPage, setCurrentPage] = useState(1)
 
   // Modal states
   const [isModalOpen, setIsModalOpen] = useState(false)
@@ -203,6 +205,12 @@ const Drivers: React.FC<DriversProps> = ({ section }) => {
       (d.numberPlate && d.numberPlate.toLowerCase().includes(q))
     )
   }, [drivers, searchTerm])
+  const pageCount = Math.max(1, Math.ceil(filteredDrivers.length / LIST_PAGE_SIZE))
+  const visiblePage = Math.min(currentPage, pageCount)
+  const visibleDrivers = filteredDrivers.slice(
+    (visiblePage - 1) * LIST_PAGE_SIZE,
+    visiblePage * LIST_PAGE_SIZE
+  )
 
   const selectableNumberPlates = formData.numberPlate && !numberPlates.includes(formData.numberPlate)
     ? [formData.numberPlate, ...numberPlates]
@@ -240,7 +248,10 @@ const Drivers: React.FC<DriversProps> = ({ section }) => {
             className="drivers-search-input"
             placeholder="Search drivers by name, phone, or vehicle..."
             value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
+            onChange={(e) => {
+              setSearchTerm(e.target.value)
+              setCurrentPage(1)
+            }}
           />
         </div>
       </div>
@@ -253,7 +264,7 @@ const Drivers: React.FC<DriversProps> = ({ section }) => {
         <div className="drivers-empty">No drivers found matching your search.</div>
       ) : (
         <div className="drivers-grid">
-          {filteredDrivers.map(driver => (
+          {visibleDrivers.map(driver => (
             <div key={driver.id} className="driver-card">
               <div className="driver-card-header">
                 <div className="driver-avatar">
@@ -311,6 +322,14 @@ const Drivers: React.FC<DriversProps> = ({ section }) => {
             </div>
           ))}
         </div>
+      )}
+      {!loading && !error && filteredDrivers.length > 0 && (
+        <ListPagination
+          page={visiblePage}
+          totalItems={filteredDrivers.length}
+          onPageChange={setCurrentPage}
+          itemLabel="drivers"
+        />
       )}
 
       {/* Add/Edit Modal */}

@@ -12,6 +12,7 @@ import {
     type ParentTransportStopRecord,
 } from '../../../lib/api'
 import Loader from '../../Loader/Loader'
+import ListPagination, { LIST_PAGE_SIZE } from '../shared/ListPagination'
 import './ParentDashboard.css'
 
 type ParentDashboardProps = {
@@ -152,6 +153,10 @@ const ParentDashboard = ({ activeSection }: ParentDashboardProps) => {
     const [isSubmitting, setIsSubmitting] = useState(false)
     const [errorMessage, setErrorMessage] = useState('')
     const [successMessage, setSuccessMessage] = useState('')
+    const [requestSearch, setRequestSearch] = useState('')
+    const [requestPage, setRequestPage] = useState(1)
+    const [timelineSearch, setTimelineSearch] = useState('')
+    const [timelinePage, setTimelinePage] = useState(1)
 
     const [requestForm, setRequestForm] = useState({
         studentId: '',
@@ -267,6 +272,22 @@ const ParentDashboard = ({ activeSection }: ParentDashboardProps) => {
     const reviewedRequests = useMemo(
         () => requests.filter((request) => request.status !== 'PENDING').slice(0, 5),
         [requests]
+    )
+    const filteredRequestHistory = useMemo(() => {
+        const query = requestSearch.trim().toLowerCase()
+        return requests.filter((request) => !query || [
+            request.requestTitle,
+            request.studentName,
+            request.parentName,
+            request.requestType,
+            request.status,
+        ].some((value) => value?.toLowerCase().includes(query)))
+    }, [requests, requestSearch])
+    const requestPageCount = Math.max(1, Math.ceil(filteredRequestHistory.length / LIST_PAGE_SIZE))
+    const visibleRequestPage = Math.min(requestPage, requestPageCount)
+    const visibleRequestHistory = filteredRequestHistory.slice(
+        (visibleRequestPage - 1) * LIST_PAGE_SIZE,
+        visibleRequestPage * LIST_PAGE_SIZE
     )
 
     const selectedRequestSummary =
@@ -627,6 +648,22 @@ const ParentDashboard = ({ activeSection }: ParentDashboardProps) => {
                 admissionNumber: profile.admissionNumber,
             }))
         )
+        const query = timelineSearch.trim().toLowerCase()
+        const filteredTimeline = timeline.filter((record) => !query || [
+            record.studentName,
+            record.admissionNumber,
+            record.routeCode,
+            record.routeName,
+            record.stopName,
+            record.boardingStatus,
+            record.dropoffStatus,
+        ].some((value) => value?.toLowerCase().includes(query)))
+        const timelinePageCount = Math.max(1, Math.ceil(filteredTimeline.length / LIST_PAGE_SIZE))
+        const visibleTimelinePage = Math.min(timelinePage, timelinePageCount)
+        const visibleTimeline = filteredTimeline.slice(
+            (visibleTimelinePage - 1) * LIST_PAGE_SIZE,
+            visibleTimelinePage * LIST_PAGE_SIZE
+        )
 
         return (
             <div className="parentPanel">
@@ -654,8 +691,23 @@ const ParentDashboard = ({ activeSection }: ParentDashboardProps) => {
                     ) : timeline.length === 0 ? (
                         <p className="parentHint">No attendance records are available yet.</p>
                     ) : (
+                        <>
+                        <input
+                            type="search"
+                            aria-label="Search trip timeline"
+                            placeholder="Search child, route, stop, or status..."
+                            value={timelineSearch}
+                            onChange={(event) => {
+                                setTimelineSearch(event.target.value)
+                                setTimelinePage(1)
+                            }}
+                            className="parentListSearch"
+                        />
+                        {filteredTimeline.length === 0 ? (
+                            <p className="parentHint">No trip records match your search.</p>
+                        ) : (
                         <ul className="parentTripTimeline">
-                            {timeline.map((record) => (
+                            {visibleTimeline.map((record) => (
                                 <li key={`${record.id}-${record.studentName}`} className="parentTripTimeline__item">
                                     <div className="parentTripTimeline__header">
                                         <strong>
@@ -689,6 +741,14 @@ const ParentDashboard = ({ activeSection }: ParentDashboardProps) => {
                                 </li>
                             ))}
                         </ul>
+                        )}
+                        <ListPagination
+                            page={visibleTimelinePage}
+                            totalItems={filteredTimeline.length}
+                            onPageChange={setTimelinePage}
+                            itemLabel="trip records"
+                        />
+                        </>
                     )}
                 </section>
             </div>
@@ -849,10 +909,21 @@ const ParentDashboard = ({ activeSection }: ParentDashboardProps) => {
 
                     <div className="parentRequestLayout">
                         <div className="parentRequestList">
-                            {requests.length === 0 ? (
+                            <input
+                                type="search"
+                                aria-label="Search transport requests"
+                                placeholder="Search title, child, parent, or status..."
+                                value={requestSearch}
+                                onChange={(event) => {
+                                    setRequestSearch(event.target.value)
+                                    setRequestPage(1)
+                                }}
+                                className="parentListSearch"
+                            />
+                            {filteredRequestHistory.length === 0 ? (
                                 <p className="parentHint">No transport requests submitted yet.</p>
                             ) : (
-                                requests.map((request) => (
+                                visibleRequestHistory.map((request) => (
                                     <button
                                         key={request.id}
                                         type="button"
@@ -870,6 +941,12 @@ const ParentDashboard = ({ activeSection }: ParentDashboardProps) => {
                                     </button>
                                 ))
                             )}
+                            <ListPagination
+                                page={visibleRequestPage}
+                                totalItems={filteredRequestHistory.length}
+                                onPageChange={setRequestPage}
+                                itemLabel="requests"
+                            />
                         </div>
 
                         <div className="parentRequestDetail">

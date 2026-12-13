@@ -224,6 +224,21 @@
     box-shadow: none;
 }
 
+.driverMenuFuelMaintenance__historySearch {
+    width: 100%;
+    max-width: 460px;
+    padding: 0.65rem 0.8rem;
+    border: 1px solid var(--fuel-border);
+    border-radius: 12px;
+    color: var(--fuel-ink);
+    font: inherit;
+}
+
+.driverMenuFuelMaintenance__historySearch:focus-visible {
+    outline: 2px solid var(--fuel-primary);
+    outline-offset: 2px;
+}
+
 .driverMenuFuelMaintenance__historyList {
     list-style: none;
     margin: 0;

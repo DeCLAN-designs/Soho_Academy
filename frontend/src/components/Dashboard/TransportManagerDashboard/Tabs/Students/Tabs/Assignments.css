@@ -212,6 +212,31 @@
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
 }
 
+.assignments-filter-bar {
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) repeat(2, minmax(160px, 220px));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.assignments-filter-input,
+.assignments-filter-select {
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid #c7ccd2;
+  border-radius: 10px;
+  background: #fff;
+  color: #3f4650;
+  font: inherit;
+}
+
+.assignments-filter-input:focus,
+.assignments-filter-select:focus {
+  outline: none;
+  border-color: #670122;
+  box-shadow: 0 0 0 3px rgba(103, 1, 34, 0.1);
+}
+
 .assignments-table {
   width: 100%;
   border-collapse: collapse;
@@ -375,6 +400,46 @@
   margin-top: 8px !important;
 }
 
+.assignments-table-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border-top: 1px solid #e2e6ea;
+  color: #5d636b;
+  font-size: 13px;
+}
+
+.assignments-pagination {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #3f4650;
+  white-space: nowrap;
+}
+
+.assignments-page-btn {
+  padding: 7px 12px;
+  border: 1px solid #c7ccd2;
+  border-radius: 8px;
+  background: #fff;
+  color: #670122;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.assignments-page-btn:hover:not(:disabled) {
+  border-color: #670122;
+  background: #f4f4f6;
+}
+
+.assignments-page-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 /* ─── Responsive ────────────────────────────────────────────────────────────── */
 @media (max-width: 1024px) {
   .assignments-container {
@@ -418,6 +483,20 @@
   .assignments-table {
     font-size: 13px;
   }
+
+  .assignments-filter-bar {
+    grid-template-columns: 1fr;
+  }
+
+  .assignments-table-footer {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .assignments-pagination {
+    width: 100%;
+    justify-content: space-between;
+  }
 }
 
 @media (max-width: 640px) {
@@ -454,6 +533,8 @@
   .assignments-cancel-btn,
   .assignments-edit-btn,
   .assignments-delete-btn,
+  .assignments-filter-bar,
+  .assignments-pagination,
   .assignments-message {
     display: none;
   }

@@ -6,6 +6,7 @@ import {
 } from '../../../../../lib/api'
 import { useAuth } from '../../../../../contexts/AuthContext'
 import Loader from '../../../../Loader/Loader'
+import ListPagination, { LIST_PAGE_SIZE } from '../../../shared/ListPagination'
 import './ComplianceDocumentsUploads.css'
 
 const DOCUMENT_RELATED_TO = 'Driver'
@@ -124,6 +125,8 @@ const isAllowedDocumentFile = (file: File) => {
 const DriverComplianceDocumentsUploadsMenuItem = () => {
     const { user } = useAuth()
     const [documents, setDocuments] = useState<DriverComplianceDocumentRecord[]>([])
+    const [searchTerm, setSearchTerm] = useState('')
+    const [currentPage, setCurrentPage] = useState(1)
     const [formData, setFormData] = useState<ComplianceDocumentFormState>({
         documentType: '',
         validFromDate: '',
@@ -139,6 +142,21 @@ const DriverComplianceDocumentsUploadsMenuItem = () => {
 
     const uploadedByName = buildUploadedByName(user?.firstName, user?.lastName)
     const renewalInfo = getRenewalInfo(formData.validToDate)
+    const filteredDocuments = documents.filter((document) => {
+        const query = searchTerm.trim().toLowerCase()
+        return !query || [
+            document.documentType,
+            document.relatedTo,
+            document.validFromDate,
+            document.validToDate,
+        ].some((value) => value?.toLowerCase().includes(query))
+    })
+    const pageCount = Math.max(1, Math.ceil(filteredDocuments.length / LIST_PAGE_SIZE))
+    const visiblePage = Math.min(currentPage, pageCount)
+    const visibleDocuments = filteredDocuments.slice(
+        (visiblePage - 1) * LIST_PAGE_SIZE,
+        visiblePage * LIST_PAGE_SIZE
+    )
 
     const loadDocuments = async (withLoader = true) => {
         if (withLoader) {
@@ -451,16 +469,32 @@ const DriverComplianceDocumentsUploadsMenuItem = () => {
                 <section className="driverComplianceDocuments__panel">
                     <div className="driverComplianceDocuments__panelHeader">
                         <h4>Uploaded Documents</h4>
-                        <span>{documents.length} record{documents.length === 1 ? '' : 's'}</span>
+                        <span>{filteredDocuments.length} record{filteredDocuments.length === 1 ? '' : 's'}</span>
                     </div>
 
-                    {documents.length === 0 ? (
+                    {documents.length > 0 ? (
+                        <input
+                            type="search"
+                            aria-label="Search compliance documents"
+                            placeholder="Search document type or related record..."
+                            value={searchTerm}
+                            onChange={(event) => {
+                                setSearchTerm(event.target.value)
+                                setCurrentPage(1)
+                            }}
+                            className="driverComplianceDocuments__search"
+                        />
+                    ) : null}
+
+                    {filteredDocuments.length === 0 ? (
                         <p className="driverComplianceDocuments__emptyText">
-                            No compliance documents have been uploaded yet.
+                            {documents.length === 0
+                                ? 'No compliance documents have been uploaded yet.'
+                                : 'No documents match your search.'}
                         </p>
                     ) : (
                         <ul className="driverComplianceDocuments__documentList">
-                            {documents.map((document) => {
+                            {visibleDocuments.map((document) => {
                                 const documentRenewalInfo = getRenewalInfo(document.validToDate)
 
                                 return (
@@ -539,6 +573,12 @@ const DriverComplianceDocumentsUploadsMenuItem = () => {
                             })}
                         </ul>
                     )}
+                    <ListPagination
+                        page={visiblePage}
+                        totalItems={filteredDocuments.length}
+                        onPageChange={setCurrentPage}
+                        itemLabel="documents"
+                    />
                 </section>
             </div>
         </section>

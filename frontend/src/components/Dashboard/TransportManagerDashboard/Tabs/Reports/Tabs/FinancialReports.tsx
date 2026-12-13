@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
+import ListPagination, { LIST_PAGE_SIZE } from '../../../../shared/ListPagination';
 import './FinancialReports.css';
 
 interface FuelCosts {
@@ -29,6 +30,8 @@ const FinancialReports = () => {
   const [fuelCosts, setFuelCosts] = useState<FuelCosts | null>(null);
   const [maintenanceCosts, setMaintenanceCosts] = useState<MaintenanceCosts | null>(null);
   const [costsByVehicle, setCostsByVehicle] = useState<VehicleCost[]>([]);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [currentPage, setCurrentPage] = useState(1);
 
   useEffect(() => {
     fetchReports();
@@ -90,6 +93,16 @@ const FinancialReports = () => {
       currency: 'KES',
     }).format(amount || 0);
   };
+
+  const filteredVehicleCosts = costsByVehicle.filter(vehicle =>
+    vehicle.plate_number.toLowerCase().includes(searchTerm.trim().toLowerCase())
+  );
+  const pageCount = Math.max(1, Math.ceil(filteredVehicleCosts.length / LIST_PAGE_SIZE));
+  const visiblePage = Math.min(currentPage, pageCount);
+  const visibleVehicleCosts = filteredVehicleCosts.slice(
+    (visiblePage - 1) * LIST_PAGE_SIZE,
+    visiblePage * LIST_PAGE_SIZE
+  );
 
   if (loading) return <div className="loading">Loading financial reports...</div>;
   if (error) return <div className="error">{error}</div>;
@@ -165,7 +178,18 @@ const FinancialReports = () => {
 
       <div className="vehicle-costs">
         <h3>Costs by Vehicle</h3>
-        {costsByVehicle.length === 0 ? (
+        <input
+          type="search"
+          className="list-report-search"
+          placeholder="Search vehicle plate..."
+          aria-label="Search vehicle costs"
+          value={searchTerm}
+          onChange={event => {
+            setSearchTerm(event.target.value);
+            setCurrentPage(1);
+          }}
+        />
+        {filteredVehicleCosts.length === 0 ? (
           <div className="no-data">No vehicle cost data available</div>
         ) : (
           <table>
@@ -178,7 +202,7 @@ const FinancialReports = () => {
               </tr>
             </thead>
             <tbody>
-              {costsByVehicle.map((vehicle, idx) => (
+              {visibleVehicleCosts.map((vehicle, idx) => (
                 <tr key={idx}>
                   <td>{vehicle.plate_number}</td>
                   <td>{formatCurrency(vehicle.fuel_cost)}</td>
@@ -189,6 +213,12 @@ const FinancialReports = () => {
             </tbody>
           </table>
         )}
+        <ListPagination
+          page={visiblePage}
+          totalItems={filteredVehicleCosts.length}
+          onPageChange={setCurrentPage}
+          itemLabel="vehicles"
+        />
       </div>
     </div>
   );

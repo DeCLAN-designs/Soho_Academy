@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import axios from 'axios';
 import { API_BASE_URL } from '../../../../../lib/api';
 import type { RoleSection } from '../../../dashboard.types';
+import ListPagination, { LIST_PAGE_SIZE } from '../../../shared/ListPagination';
 import './FuelManagementTab.css';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -335,6 +336,8 @@ const FuelManagement: React.FC<FuelManagementProps> = ({ section }) => {
   const [reqSearch, setReqSearch] = useState('');
   const [logSearch, setLogSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<FuelRequestStatus | 'All'>('All');
+  const [requestPage, setRequestPage] = useState(1);
+  const [logPage, setLogPage] = useState(1);
   
   // Tab state - Dashboard is the first tab now
   const tabs = ['Dashboard', 'Fuel Requests', 'Fuel Approvals', 'Fuel Logs', 'Analytics', 'Mileage Anomalies'];
@@ -342,6 +345,18 @@ const FuelManagement: React.FC<FuelManagementProps> = ({ section }) => {
   const [activeTab, setActiveTab] = useState<string>(tabs[0]);
   
   const [anomalies, setAnomalies] = useState<MileageAnomaly[]>([]);
+  const requestPageCount = Math.max(1, Math.ceil(filteredRequests.length / LIST_PAGE_SIZE));
+  const visibleRequestPage = Math.min(requestPage, requestPageCount);
+  const visibleRequests = filteredRequests.slice(
+    (visibleRequestPage - 1) * LIST_PAGE_SIZE,
+    visibleRequestPage * LIST_PAGE_SIZE
+  );
+  const logPageCount = Math.max(1, Math.ceil(filteredLogs.length / LIST_PAGE_SIZE));
+  const visibleLogPage = Math.min(logPage, logPageCount);
+  const visibleLogs = filteredLogs.slice(
+    (visibleLogPage - 1) * LIST_PAGE_SIZE,
+    visibleLogPage * LIST_PAGE_SIZE
+  );
   
   const initialFetchDone = useRef(false);
   const isMounted = useRef(true);
@@ -967,13 +982,19 @@ const FuelManagement: React.FC<FuelManagementProps> = ({ section }) => {
             className="fuel-search-input"
             placeholder="Search plate, requested by, ID…" 
             value={reqSearch} 
-            onChange={e => setReqSearch(e.target.value)} 
+            onChange={e => {
+              setReqSearch(e.target.value);
+              setRequestPage(1);
+            }}
           />
         </div>
         <select 
           className="fuel-filter-select"
           value={statusFilter} 
-          onChange={e => setStatusFilter(e.target.value as FuelRequestStatus | 'All')}
+          onChange={e => {
+            setStatusFilter(e.target.value as FuelRequestStatus | 'All');
+            setRequestPage(1);
+          }}
         >
           <option value="All">All Status</option>
           <option value="Pending">Pending</option>
@@ -1014,7 +1035,7 @@ const FuelManagement: React.FC<FuelManagementProps> = ({ section }) => {
                 <td colSpan={9} className="fuel-empty-state">No records found.</td>
               </tr>
             ) : (
-              filteredRequests.map(r => (
+              visibleRequests.map(r => (
                 <tr key={r.id}>
                   <td>#{r.id}</td>
                   <td>
@@ -1045,6 +1066,12 @@ const FuelManagement: React.FC<FuelManagementProps> = ({ section }) => {
           </tbody>
         </table>
       </div>
+      <ListPagination
+        page={visibleRequestPage}
+        totalItems={filteredRequests.length}
+        onPageChange={setRequestPage}
+        itemLabel="fuel requests"
+      />
     </div>
   );
 
@@ -1128,7 +1155,10 @@ const FuelManagement: React.FC<FuelManagementProps> = ({ section }) => {
             className="fuel-search-input"
             placeholder="Search plate, requested by…" 
             value={logSearch} 
-            onChange={e => setLogSearch(e.target.value)} 
+            onChange={e => {
+              setLogSearch(e.target.value);
+              setLogPage(1);
+            }}
           />
         </div>
         <button 
@@ -1164,7 +1194,7 @@ const FuelManagement: React.FC<FuelManagementProps> = ({ section }) => {
                 <td colSpan={9} className="fuel-empty-state">No records found.</td>
               </tr>
             ) : (
-              filteredLogs.map(l => {
+              visibleLogs.map(l => {
                 const distance = l.odometerAfter - l.odometerBefore;
                 const consumption = distance > 0 ? ((l.litresFilled / distance) * 100).toFixed(1) : null;
                 return (
@@ -1192,6 +1222,12 @@ const FuelManagement: React.FC<FuelManagementProps> = ({ section }) => {
           </tbody>
         </table>
       </div>
+      <ListPagination
+        page={visibleLogPage}
+        totalItems={filteredLogs.length}
+        onPageChange={setLogPage}
+        itemLabel="fuel logs"
+      />
     </div>
   );
 

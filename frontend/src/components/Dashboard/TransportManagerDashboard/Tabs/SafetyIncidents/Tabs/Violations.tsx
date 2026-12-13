@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import axios from 'axios';
+import ListPagination, { LIST_PAGE_SIZE } from '../../../../shared/ListPagination';
 import './Violations.css';
 
 interface Violation {
@@ -37,6 +38,8 @@ const Violations = () => {
   const [error, setError] = useState('');
   const [filterStatus, setFilterStatus] = useState<'All' | 'Pending' | 'Under Review' | 'Resolved' | 'Dismissed'>('All');
   const [filterSeverity, setFilterSeverity] = useState<'All' | 'Low' | 'Medium' | 'High' | 'Critical'>('All');
+  const [searchTerm, setSearchTerm] = useState('');
+  const [currentPage, setCurrentPage] = useState(1);
   const [showModal, setShowModal] = useState(false);
   const [showActionModal, setShowActionModal] = useState(false);
   const [editingViolation, setEditingViolation] = useState<Violation | null>(null);
@@ -205,6 +208,29 @@ const Violations = () => {
     }
   };
 
+  const filteredViolations = violations.filter(violation => {
+    const query = searchTerm.trim().toLowerCase();
+    const matchesQuery =
+      !query ||
+      [
+        violation.type,
+        violation.description,
+        violation.reporter_first_name,
+        violation.reporter_last_name,
+        violation.assigned_first_name,
+        violation.assigned_last_name,
+        violation.status,
+        violation.severity,
+      ].some(value => value?.toLowerCase().includes(query));
+    return matchesQuery;
+  });
+  const pageCount = Math.max(1, Math.ceil(filteredViolations.length / LIST_PAGE_SIZE));
+  const visiblePage = Math.min(currentPage, pageCount);
+  const visibleViolations = filteredViolations.slice(
+    (visiblePage - 1) * LIST_PAGE_SIZE,
+    visiblePage * LIST_PAGE_SIZE
+  );
+
   if (loading) return <div className="loading">Loading violations...</div>;
   if (error) return <div className="error">{error}</div>;
 
@@ -215,7 +241,10 @@ const Violations = () => {
         <div className="actions">
           <select 
             value={filterStatus} 
-            onChange={(e) => setFilterStatus(e.target.value as any)}
+            onChange={(e) => {
+              setFilterStatus(e.target.value as typeof filterStatus);
+              setCurrentPage(1);
+            }}
             className="filter-select"
           >
             <option value="All">All Status</option>
@@ -226,7 +255,10 @@ const Violations = () => {
           </select>
           <select 
             value={filterSeverity} 
-            onChange={(e) => setFilterSeverity(e.target.value as any)}
+            onChange={(e) => {
+              setFilterSeverity(e.target.value as typeof filterSeverity);
+              setCurrentPage(1);
+            }}
             className="filter-select"
           >
             <option value="All">All Severity</option>
@@ -238,6 +270,16 @@ const Violations = () => {
           <button className="btn-add" onClick={handleCreate}>
             Add Violation
           </button>
+          <input
+            type="search"
+            className="filter-select"
+            placeholder="Search violations..."
+            value={searchTerm}
+            onChange={event => {
+              setSearchTerm(event.target.value);
+              setCurrentPage(1);
+            }}
+          />
         </div>
       </div>
 
@@ -245,7 +287,7 @@ const Violations = () => {
         {violations.length === 0 ? (
           <div className="no-data">No violations found</div>
         ) : (
-          violations.map((violation) => (
+          visibleViolations.map((violation) => (
             <div key={violation.id} className="violation-card">
               <div className="violation-header">
                 <span className="violation-type">{violation.type}</span>
@@ -263,6 +305,12 @@ const Violations = () => {
                     {violation.severity}
                   </span>
                 </div>
+                <ListPagination
+                  page={visiblePage}
+                  totalItems={filteredViolations.length}
+                  onPageChange={setCurrentPage}
+                  itemLabel="violations"
+                />
               </div>
               <div className="violation-body">
                 <p className="description">{violation.description}</p>

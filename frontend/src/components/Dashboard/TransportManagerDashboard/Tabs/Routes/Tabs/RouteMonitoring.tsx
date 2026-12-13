@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom';
 import axios from 'axios';
 import { API_BASE_URL } from '../../../../../../lib/api';
 import type { RoleSection } from '../../../../dashboard.types';
+import ListPagination, { LIST_PAGE_SIZE } from '../../../../shared/ListPagination';
 import './RouteMonitoring.css';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -200,6 +201,7 @@ const RouteMonitoring: React.FC<RouteMonitoringProps> = ({ section }) => {
   const [generationMessageKind, setGenerationMessageKind] = useState<'success' | 'info'>('success');
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<TripStatus | 'All'>('All');
+  const [currentPage, setCurrentPage] = useState(1);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [selectedTrip, setSelectedTrip] = useState<TodayTrip | null>(null);
@@ -298,6 +300,12 @@ const RouteMonitoring: React.FC<RouteMonitoringProps> = ({ section }) => {
       return matchQ && matchStatus;
     });
   }, [trips, searchTerm, statusFilter]);
+  const pageCount = Math.max(1, Math.ceil(filteredTrips.length / LIST_PAGE_SIZE));
+  const visiblePage = Math.min(currentPage, pageCount);
+  const visibleTrips = filteredTrips.slice(
+    (visiblePage - 1) * LIST_PAGE_SIZE,
+    visiblePage * LIST_PAGE_SIZE
+  );
 
   // ─── Modal Handlers ────────────────────────────────────────────────────────
 
@@ -610,6 +618,7 @@ const RouteMonitoring: React.FC<RouteMonitoringProps> = ({ section }) => {
             value={selectedDate}
             onChange={e => {
               setSelectedDate(e.target.value);
+              setCurrentPage(1);
               setGenerationMessage(null);
             }}
           />
@@ -620,12 +629,18 @@ const RouteMonitoring: React.FC<RouteMonitoringProps> = ({ section }) => {
             className="rm-search"
             placeholder="Search by route, vehicle or driver…"
             value={searchTerm}
-            onChange={e => setSearchTerm(e.target.value)}
+            onChange={e => {
+              setSearchTerm(e.target.value);
+              setCurrentPage(1);
+            }}
           />
           {searchTerm && (
             <button
               className="rm-search-clear"
-              onClick={() => setSearchTerm('')}
+              onClick={() => {
+                setSearchTerm('');
+                setCurrentPage(1);
+              }}
               aria-label="Clear search"
             >
               <CloseIcon />
@@ -635,7 +650,10 @@ const RouteMonitoring: React.FC<RouteMonitoringProps> = ({ section }) => {
         <select
           className="rm-filter-select"
           value={statusFilter}
-          onChange={e => setStatusFilter(e.target.value as TripStatus | 'All')}
+          onChange={e => {
+            setStatusFilter(e.target.value as TripStatus | 'All');
+            setCurrentPage(1);
+          }}
         >
           <option value="All">All Status</option>
           <option value="On Time">On Time</option>
@@ -708,7 +726,7 @@ const RouteMonitoring: React.FC<RouteMonitoringProps> = ({ section }) => {
               </tr>
             </thead>
             <tbody>
-              {filteredTrips.map(trip => (
+              {visibleTrips.map(trip => (
                 <tr key={trip.id}>
                   <td className="rm-td-route">
                     <div className="rm-route-cell">
@@ -748,8 +766,16 @@ const RouteMonitoring: React.FC<RouteMonitoringProps> = ({ section }) => {
 
       {/* Footer */}
       <div className="rm-table-footer">
-        Showing <strong>{filteredTrips.length}</strong> of{' '}
-        <strong>{trips.length}</strong> trips for {formatDate(selectedDate)}
+        Showing <strong>{filteredTrips.length === 0 ? 0 : (visiblePage - 1) * LIST_PAGE_SIZE + 1}–{Math.min(visiblePage * LIST_PAGE_SIZE, filteredTrips.length)}</strong> of{' '}
+        <strong>{filteredTrips.length}</strong> matching trips for {formatDate(selectedDate)}
+        {filteredTrips.length > 0 && (
+          <ListPagination
+            page={visiblePage}
+            totalItems={filteredTrips.length}
+            onPageChange={setCurrentPage}
+            itemLabel="trips"
+          />
+        )}
       </div>
 
       {/* Portaled Modal */}

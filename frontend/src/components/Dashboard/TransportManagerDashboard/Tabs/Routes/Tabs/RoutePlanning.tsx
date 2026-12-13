@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom';
 import axios from 'axios';
 import { API_BASE_URL } from '../../../../../../lib/api';
 import type { RoleSection } from '../../../../dashboard.types';
+import ListPagination, { LIST_PAGE_SIZE } from '../../../../shared/ListPagination';
 import './RoutePlanning.css';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -218,6 +219,7 @@ const RoutePlanning: React.FC<RoutePlanningProps> = ({ section }) => {
 
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<RouteStatus | 'All'>('All');
+  const [currentPage, setCurrentPage] = useState(1);
 
   const [modalType, setModalType] = useState<ModalType>(null);
   const [selectedRoute, setSelectedRoute] = useState<Route | null>(null);
@@ -310,6 +312,12 @@ const RoutePlanning: React.FC<RoutePlanningProps> = ({ section }) => {
       return matchQ && matchStatus;
     });
   }, [routes, searchTerm, statusFilter]);
+  const pageCount = Math.max(1, Math.ceil(filtered.length / LIST_PAGE_SIZE));
+  const visiblePage = Math.min(currentPage, pageCount);
+  const visibleRoutes = filtered.slice(
+    (visiblePage - 1) * LIST_PAGE_SIZE,
+    visiblePage * LIST_PAGE_SIZE
+  );
 
   const getAvailableVehicles = (
     platesSelectedElsewhere: ReadonlySet<string> = new Set()
@@ -1049,12 +1057,18 @@ const RoutePlanning: React.FC<RoutePlanningProps> = ({ section }) => {
             className="rp-search"
             placeholder="Search by route name, vehicle or driver…"
             value={searchTerm}
-            onChange={e => setSearchTerm(e.target.value)}
+            onChange={e => {
+              setSearchTerm(e.target.value);
+              setCurrentPage(1);
+            }}
           />
           {searchTerm && (
             <button
               className="rp-search-clear"
-              onClick={() => setSearchTerm('')}
+              onClick={() => {
+                setSearchTerm('');
+                setCurrentPage(1);
+              }}
               aria-label="Clear search"
             >
               <CloseIcon />
@@ -1064,7 +1078,10 @@ const RoutePlanning: React.FC<RoutePlanningProps> = ({ section }) => {
         <select
           className="rp-filter-select"
           value={statusFilter}
-          onChange={e => setStatusFilter(e.target.value as RouteStatus | 'All')}
+          onChange={e => {
+            setStatusFilter(e.target.value as RouteStatus | 'All');
+            setCurrentPage(1);
+          }}
         >
           <option value="All">All Status</option>
           <option value="Active">Active</option>
@@ -1094,7 +1111,7 @@ const RoutePlanning: React.FC<RoutePlanningProps> = ({ section }) => {
               </tr>
             </thead>
             <tbody>
-              {filtered.map(route => (
+              {visibleRoutes.map(route => (
                 <tr key={route.id}>
                   <td>
                     <span className="rp-id-badge">{route.routeId}</span>
@@ -1187,8 +1204,14 @@ const RoutePlanning: React.FC<RoutePlanningProps> = ({ section }) => {
 
       {/* Table Footer */}
       <div className="rp-table-footer">
-        Showing <strong>{filtered.length}</strong> of{' '}
-        <strong>{routes.length}</strong> routes
+        Showing <strong>{filtered.length === 0 ? 0 : (visiblePage - 1) * LIST_PAGE_SIZE + 1}–{Math.min(visiblePage * LIST_PAGE_SIZE, filtered.length)}</strong> of{' '}
+        <strong>{filtered.length}</strong> matching routes
+        <ListPagination
+          page={visiblePage}
+          totalItems={filtered.length}
+          onPageChange={setCurrentPage}
+          itemLabel="routes"
+        />
       </div>
 
       {/* Portaled Modals */}

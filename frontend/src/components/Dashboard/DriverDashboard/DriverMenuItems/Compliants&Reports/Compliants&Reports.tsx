@@ -7,6 +7,7 @@ import type {
     DriverComplaintReportRecord,
 } from '../../../../../lib/api'
 import Loader from '../../../../Loader/Loader'
+import ListPagination, { LIST_PAGE_SIZE } from '../../../shared/ListPagination'
 import './Compliants&Reports.css'
 
 type ComplaintView = 'report' | 'history'
@@ -61,6 +62,8 @@ const DriverCompliantsReportsMenuItem = () => {
     const [meta, setMeta] = useState<DriverComplaintFormMeta | null>(null)
     const [form, setForm] = useState<ComplaintFormState>(createInitialFormState(null))
     const [reports, setReports] = useState<DriverComplaintReportRecord[]>([])
+    const [searchTerm, setSearchTerm] = useState('')
+    const [currentPage, setCurrentPage] = useState(1)
     const [attachmentFile, setAttachmentFile] = useState<File | null>(null)
     const [attachmentPreviewUrl, setAttachmentPreviewUrl] = useState('')
     const [isLoadingMeta, setIsLoadingMeta] = useState(true)
@@ -69,6 +72,25 @@ const DriverCompliantsReportsMenuItem = () => {
     const [errorMessage, setErrorMessage] = useState('')
     const [successMessage, setSuccessMessage] = useState('')
     const fileInputRef = useRef<HTMLInputElement | null>(null)
+    const filteredReports = reports.filter((report) => {
+        const query = searchTerm.trim().toLowerCase()
+        return !query || [
+            report.requestedBy,
+            report.contactPhoneNumber,
+            report.numberPlate,
+            report.timing,
+            String(report.tripNumber),
+            report.complaintType,
+            report.learnerName,
+            report.details,
+        ].some((value) => value?.toLowerCase().includes(query))
+    })
+    const pageCount = Math.max(1, Math.ceil(filteredReports.length / LIST_PAGE_SIZE))
+    const visiblePage = Math.min(currentPage, pageCount)
+    const visibleReports = filteredReports.slice(
+        (visiblePage - 1) * LIST_PAGE_SIZE,
+        visiblePage * LIST_PAGE_SIZE
+    )
 
     const selectedAttachmentLabel = useMemo(() => {
         if (!attachmentFile) {
@@ -485,15 +507,29 @@ const DriverCompliantsReportsMenuItem = () => {
                         <Loader variant="section" label="Loading complaints" />
                     ) : null}
 
-                    {!isLoadingReports && reports.length === 0 ? (
+                    {!isLoadingReports && reports.length > 0 ? (
+                        <input
+                            type="search"
+                            aria-label="Search complaint reports"
+                            placeholder="Search vehicle, requester, or complaint..."
+                            value={searchTerm}
+                            onChange={(event) => {
+                                setSearchTerm(event.target.value)
+                                setCurrentPage(1)
+                            }}
+                            className="driverMenuCompliantsReports__historySearch"
+                        />
+                    ) : null}
+
+                    {!isLoadingReports && filteredReports.length === 0 ? (
                         <p className="driverMenuCompliantsReports__emptyText">
-                            No complaint reports have been submitted yet.
+                            No complaint reports match your search.
                         </p>
                     ) : null}
 
-                    {!isLoadingReports && reports.length > 0 ? (
+                    {!isLoadingReports && filteredReports.length > 0 ? (
                         <ul className="driverMenuCompliantsReports__historyList">
-                            {reports.map((report) => (
+                            {visibleReports.map((report) => (
                                 <li key={report.id} className="driverMenuCompliantsReports__historyItem">
                                     <div className="driverMenuCompliantsReports__historyTop">
                                         <div>
@@ -588,6 +624,14 @@ const DriverCompliantsReportsMenuItem = () => {
                                 </li>
                             ))}
                         </ul>
+                    ) : null}
+                    {!isLoadingReports && filteredReports.length > 0 ? (
+                        <ListPagination
+                            page={visiblePage}
+                            totalItems={filteredReports.length}
+                            onPageChange={setCurrentPage}
+                            itemLabel="complaints"
+                        />
                     ) : null}
                 </div>
             )}

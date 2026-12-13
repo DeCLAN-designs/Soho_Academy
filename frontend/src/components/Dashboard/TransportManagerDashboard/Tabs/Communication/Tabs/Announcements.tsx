@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import axios from 'axios';
+import ListPagination, { LIST_PAGE_SIZE } from '../../../../shared/ListPagination';
 import './Announcements.css';
 
 interface Announcement {
@@ -21,6 +22,8 @@ const Announcements = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [filter, setFilter] = useState<'All' | 'Draft' | 'Published' | 'Archived'>('All');
+  const [searchTerm, setSearchTerm] = useState('');
+  const [currentPage, setCurrentPage] = useState(1);
   const [showModal, setShowModal] = useState(false);
   const [editingAnnouncement, setEditingAnnouncement] = useState<Announcement | null>(null);
   const [formData, setFormData] = useState({
@@ -117,6 +120,24 @@ const Announcements = () => {
     }
   };
 
+  const filteredAnnouncements = announcements.filter(announcement => {
+    const query = searchTerm.trim().toLowerCase();
+    return !query || [
+      announcement.title,
+      announcement.content,
+      announcement.target_audience,
+      announcement.creator_first_name,
+      announcement.creator_last_name,
+      announcement.status,
+    ].some(value => value?.toLowerCase().includes(query));
+  });
+  const pageCount = Math.max(1, Math.ceil(filteredAnnouncements.length / LIST_PAGE_SIZE));
+  const visiblePage = Math.min(currentPage, pageCount);
+  const visibleAnnouncements = filteredAnnouncements.slice(
+    (visiblePage - 1) * LIST_PAGE_SIZE,
+    visiblePage * LIST_PAGE_SIZE
+  );
+
   if (loading) return <div className="loading">Loading announcements...</div>;
   if (error) return <div className="error">{error}</div>;
 
@@ -127,7 +148,10 @@ const Announcements = () => {
         <div className="actions">
           <select 
             value={filter} 
-            onChange={(e) => setFilter(e.target.value as any)}
+            onChange={(e) => {
+              setFilter(e.target.value as typeof filter);
+              setCurrentPage(1);
+            }}
             className="filter-select"
           >
             <option value="All">All Status</option>
@@ -138,14 +162,25 @@ const Announcements = () => {
           <button className="btn-add" onClick={handleCreate}>
             Create Announcement
           </button>
+          <input
+            type="search"
+            className="filter-select"
+            placeholder="Search announcements..."
+            aria-label="Search announcements"
+            value={searchTerm}
+            onChange={event => {
+              setSearchTerm(event.target.value);
+              setCurrentPage(1);
+            }}
+          />
         </div>
       </div>
 
       <div className="announcements-list">
-        {announcements.length === 0 ? (
+        {filteredAnnouncements.length === 0 ? (
           <div className="no-data">No announcements found</div>
         ) : (
-          announcements.map((announcement) => (
+          visibleAnnouncements.map((announcement) => (
             <div key={announcement.id} className="announcement-card">
               <div className="announcement-header">
                 <h3>{announcement.title}</h3>
@@ -166,6 +201,12 @@ const Announcements = () => {
                     <span><strong>Published:</strong> {new Date(announcement.published_at).toLocaleDateString()}</span>
                   )}
                 </div>
+                <ListPagination
+                  page={visiblePage}
+                  totalItems={filteredAnnouncements.length}
+                  onPageChange={setCurrentPage}
+                  itemLabel="announcements"
+                />
               </div>
               <div className="announcement-actions">
                 <button className="btn-edit" onClick={() => handleEdit(announcement)}>Edit</button>

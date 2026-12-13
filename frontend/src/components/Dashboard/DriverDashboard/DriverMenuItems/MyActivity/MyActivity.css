@@ -129,6 +129,22 @@
     gap: 0.9rem;
 }
 
+.driverMyActivity__search {
+    width: 100%;
+    max-width: 460px;
+    border: 1px solid var(--activity-border);
+    border-radius: 12px;
+    background: var(--activity-surface);
+    color: var(--activity-ink);
+    font: inherit;
+    padding: 0.65rem 0.8rem;
+}
+
+.driverMyActivity__search:focus-visible {
+    outline: 2px solid var(--activity-primary);
+    outline-offset: 2px;
+}
+
 .driverMyActivity__timelineItem {
     border: 1px solid var(--activity-border);
     border-radius: 18px;

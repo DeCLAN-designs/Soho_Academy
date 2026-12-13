@@ -3,6 +3,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import ReactDOM from 'react-dom';
 import axios from 'axios';
 import { API_BASE_URL } from '../../../../../../lib/api';
+import ListPagination, { LIST_PAGE_SIZE } from '../../../../shared/ListPagination';
 import './StudentAttendance.css';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -439,9 +440,25 @@ const StudentAttendance: React.FC<Props> = ({ section }) => {
   const [filterGrade, setFilterGrade] = useState<string>('All');
 
   const [groupByStop, setGroupByStop] = useState(true);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [logPage, setLogPage] = useState(1);
   const isMounted = useRef(true);
   const [editingRecord, setEditingRecord] = useState<AttendanceRecord | null>(null);
   const [activeTab, setActiveTab] = useState<'attendance' | 'log'>('attendance');
+
+  useEffect(() => {
+    setCurrentPage(1);
+    setLogPage(1);
+  }, [
+    selectedTrip,
+    selectedDate,
+    selectedTripType,
+    filterRoute,
+    filterBoarding,
+    filterStop,
+    filterGrade,
+    searchQuery,
+  ]);
 
   // LCP Optimization: Defer data fetching until after first paint
   useEffect(() => {
@@ -561,21 +578,41 @@ const StudentAttendance: React.FC<Props> = ({ section }) => {
   // ── Filtered records — now includes grade filter ─────────────────────────
   const filtered = attendance.filter(r => {
     const q = searchQuery.toLowerCase();
-    const matchSearch = !q || r.student_name.toLowerCase().includes(q) || r.admission_number.toLowerCase().includes(q);
+    const matchSearch = !q ||
+      r.student_name.toLowerCase().includes(q) ||
+      r.admission_number.toLowerCase().includes(q) ||
+      r.grade.toLowerCase().includes(q) ||
+      r.stream.toLowerCase().includes(q) ||
+      r.stop_name.toLowerCase().includes(q);
     const matchBoarding = filterBoarding === 'All' || r.boarding_status === filterBoarding;
     const matchStop = filterStop === 'All' || r.stop_name === filterStop;
     const matchGrade = filterGrade === 'All' || r.grade === filterGrade;
     return matchSearch && matchBoarding && matchStop && matchGrade;
   });
+  const pageCount = Math.max(1, Math.ceil(filtered.length / LIST_PAGE_SIZE));
+  const visiblePage = Math.min(currentPage, pageCount);
+  const visibleFiltered = filtered.slice(
+    (visiblePage - 1) * LIST_PAGE_SIZE,
+    visiblePage * LIST_PAGE_SIZE
+  );
 
   // ── Group by stop ────────────────────────────────────────────────────────
   const grouped: Record<string, AttendanceRecord[]> = {};
   if (groupByStop) {
-    filtered.forEach(r => {
+    visibleFiltered.forEach(r => {
       if (!grouped[r.stop_name]) grouped[r.stop_name] = [];
       grouped[r.stop_name].push(r);
     });
   }
+  const missedRecords = filtered.filter(
+    r => r.boarding_status === 'Absent' || r.boarding_status === 'Missed Pickup'
+  );
+  const missedPageCount = Math.max(1, Math.ceil(missedRecords.length / LIST_PAGE_SIZE));
+  const visibleLogPage = Math.min(logPage, missedPageCount);
+  const visibleMissedRecords = missedRecords.slice(
+    (visibleLogPage - 1) * LIST_PAGE_SIZE,
+    visibleLogPage * LIST_PAGE_SIZE
+  );
 
   const summary = computeSummary(attendance);
   const boardingPct = summary.total ? Math.round((summary.boarded / summary.total) * 100) : 0;
@@ -917,14 +954,28 @@ const StudentAttendance: React.FC<Props> = ({ section }) => {
                       </div>
                     ))
                   ) : (
-                    <AttendanceTable records={filtered} onEdit={setEditingRecord} />
+                    <AttendanceTable records={visibleFiltered} onEdit={setEditingRecord} />
+                  )}
+                  {!loading && filtered.length > 0 && (
+                    <ListPagination
+                      page={visiblePage}
+                      totalItems={filtered.length}
+                      onPageChange={setCurrentPage}
+                      itemLabel="students"
+                    />
                   )}
                 </div>
               )}
 
               {activeTab === 'log' && (
                 <div className="sa-section">
-                  <MissedLog records={attendance.filter(r => r.boarding_status === 'Absent' || r.boarding_status === 'Missed Pickup')} />
+                  <MissedLog records={visibleMissedRecords} />
+                  <ListPagination
+                    page={visibleLogPage}
+                    totalItems={missedRecords.length}
+                    onPageChange={setLogPage}
+                    itemLabel="missed pickup records"
+                  />
                 </div>
               )}
             </>

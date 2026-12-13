@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import axios from 'axios';
 import { apiUrl } from '../../../../../../lib/api';
+import ListPagination, { LIST_PAGE_SIZE } from '../../../../shared/ListPagination';
 import './InternalMessaging.css';
 
 interface Message {
@@ -33,6 +34,8 @@ const InternalMessaging = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [filter, setFilter] = useState<'All' | 'Sent' | 'Read' | 'Archived'>('All');
+  const [searchTerm, setSearchTerm] = useState('');
+  const [currentPage, setCurrentPage] = useState(1);
   const [showComposeModal, setShowComposeModal] = useState(false);
   const [showMessageModal, setShowMessageModal] = useState(false);
   const [selectedMessage, setSelectedMessage] = useState<Message | null>(null);
@@ -137,6 +140,25 @@ const InternalMessaging = () => {
     }
   };
 
+  const filteredMessages = messages.filter(message => {
+    const query = searchTerm.trim().toLowerCase();
+    return !query || [
+      message.subject,
+      message.content,
+      message.sender_first_name,
+      message.sender_last_name,
+      message.receiver_first_name,
+      message.receiver_last_name,
+      message.status,
+    ].some(value => value?.toLowerCase().includes(query));
+  });
+  const pageCount = Math.max(1, Math.ceil(filteredMessages.length / LIST_PAGE_SIZE));
+  const visiblePage = Math.min(currentPage, pageCount);
+  const visibleMessages = filteredMessages.slice(
+    (visiblePage - 1) * LIST_PAGE_SIZE,
+    visiblePage * LIST_PAGE_SIZE
+  );
+
   if (loading) return <div className="loading">Loading messages...</div>;
   if (error) return <div className="error">{error}</div>;
 
@@ -147,7 +169,10 @@ const InternalMessaging = () => {
         <div className="actions">
           <select 
             value={filter} 
-            onChange={(e) => setFilter(e.target.value as any)}
+            onChange={(e) => {
+              setFilter(e.target.value as typeof filter);
+              setCurrentPage(1);
+            }}
             className="filter-select"
           >
             <option value="All">All Messages</option>
@@ -158,14 +183,25 @@ const InternalMessaging = () => {
           <button className="btn-compose" onClick={() => setShowComposeModal(true)}>
             Compose Message
           </button>
+          <input
+            type="search"
+            className="filter-select"
+            placeholder="Search messages..."
+            aria-label="Search messages"
+            value={searchTerm}
+            onChange={event => {
+              setSearchTerm(event.target.value);
+              setCurrentPage(1);
+            }}
+          />
         </div>
       </div>
 
       <div className="messages-list">
-        {messages.length === 0 ? (
+        {filteredMessages.length === 0 ? (
           <div className="no-data">No messages found</div>
         ) : (
-          messages.map((message) => (
+          visibleMessages.map((message) => (
             <div 
               key={message.id} 
               className={`message-card ${message.status === 'Sent' ? 'unread' : ''}`}
@@ -186,6 +222,12 @@ const InternalMessaging = () => {
                       </span>
                     )}
                   </div>
+                  <ListPagination
+                    page={visiblePage}
+                    totalItems={filteredMessages.length}
+                    onPageChange={setCurrentPage}
+                    itemLabel="messages"
+                  />
                 </div>
                 <span 
                   className="status-badge"

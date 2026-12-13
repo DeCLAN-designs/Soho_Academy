@@ -7,6 +7,7 @@ import {
     type ParentTransportRequestType,
 } from '../../../../../../lib/api'
 import Loader from '../../../../../Loader/Loader'
+import ListPagination, { LIST_PAGE_SIZE } from '../../../../shared/ListPagination'
 import './ChangeRequests.css'
 
 const REQUEST_TYPE_LABELS: Record<ParentTransportRequestType, string> = {
@@ -42,6 +43,8 @@ const ChangeRequests = () => {
     const [selectedDetail, setSelectedDetail] =
         useState<ParentTransportRequestDetailRecord | null>(null)
     const [statusFilter, setStatusFilter] = useState<'ALL' | ParentTransportRequestStatus>('ALL')
+    const [searchTerm, setSearchTerm] = useState('')
+    const [currentPage, setCurrentPage] = useState(1)
     const [reviewNotes, setReviewNotes] = useState('')
     const [reviewStatus, setReviewStatus] =
         useState<Extract<ParentTransportRequestStatus, 'APPROVED' | 'REJECTED'>>('APPROVED')
@@ -61,12 +64,27 @@ const ChangeRequests = () => {
     )
 
     const filteredRequests = useMemo(() => {
-        if (statusFilter === 'ALL') {
-            return requests
-        }
-
-        return requests.filter((request) => request.status === statusFilter)
-    }, [requests, statusFilter])
+        const query = searchTerm.trim().toLowerCase()
+        return requests.filter((request) => {
+            const matchesStatus = statusFilter === 'ALL' || request.status === statusFilter
+            const matchesQuery =
+                !query ||
+                [
+                    request.requestTitle,
+                    request.studentName,
+                    request.parentName,
+                    request.requestType,
+                    request.status,
+                ].some((value) => value?.toLowerCase().includes(query))
+            return matchesStatus && matchesQuery
+        })
+    }, [requests, searchTerm, statusFilter])
+    const pageCount = Math.max(1, Math.ceil(filteredRequests.length / LIST_PAGE_SIZE))
+    const visiblePage = Math.min(currentPage, pageCount)
+    const visibleRequests = filteredRequests.slice(
+        (visiblePage - 1) * LIST_PAGE_SIZE,
+        visiblePage * LIST_PAGE_SIZE
+    )
 
     const loadRequests = async (withLoader = true) => {
         if (withLoader) {
@@ -228,7 +246,10 @@ const ChangeRequests = () => {
                     <select
                         value={statusFilter}
                         onChange={(event) =>
-                            setStatusFilter(event.target.value as typeof statusFilter)
+                            {
+                                setStatusFilter(event.target.value as typeof statusFilter)
+                                setCurrentPage(1)
+                            }
                         }
                     >
                         <option value="ALL">All requests</option>
@@ -237,6 +258,18 @@ const ChangeRequests = () => {
                         <option value="REJECTED">Rejected</option>
                     </select>
                 </label>
+                <label className="change-requests__filter change-requests__filter--search">
+                    <span>Search</span>
+                    <input
+                        type="search"
+                        value={searchTerm}
+                        onChange={(event) => {
+                            setSearchTerm(event.target.value)
+                            setCurrentPage(1)
+                        }}
+                        placeholder="Title, student, parent..."
+                    />
+                </label>
             </div>
 
             <div className="change-requests__layout">
@@ -244,7 +277,7 @@ const ChangeRequests = () => {
                     {filteredRequests.length === 0 ? (
                         <p className="change-requests__empty">No change requests found.</p>
                     ) : (
-                        filteredRequests.map((request) => (
+                        visibleRequests.map((request) => (
                             <button
                                 key={request.id}
                                 type="button"
@@ -274,6 +307,12 @@ const ChangeRequests = () => {
                             </button>
                         ))
                     )}
+                    <ListPagination
+                        page={visiblePage}
+                        totalItems={filteredRequests.length}
+                        onPageChange={setCurrentPage}
+                        itemLabel="requests"
+                    />
                 </section>
 
                 <section className="change-requests__detail" aria-label="Change request detail">

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useFuelManagement, type FuelRequest } from '../FuelManagement/FuelManagementContext';
+import ListPagination, { LIST_PAGE_SIZE } from '../../../shared/ListPagination';
 import './FuelApprovalsTab.css';
 
 const FuelApprovalsTab = () => {
@@ -8,8 +9,27 @@ const FuelApprovalsTab = () => {
   const [selectedRequest, setSelectedRequest] = useState<FuelRequest | null>(null);
   const [rejectReason, setRejectReason] = useState('');
   const [showRejectModal, setShowRejectModal] = useState(false);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [currentPage, setCurrentPage] = useState(1);
 
-  const pendingRequests = requests.filter(r => r.status === 'Pending');
+  const allPendingRequests = requests.filter(r => r.status === 'Pending');
+  const pendingRequests = allPendingRequests.filter(r => {
+    const query = searchTerm.trim().toLowerCase();
+    return !query || [
+      r.numberPlate,
+      r.requestedBy,
+      r.id.toString(),
+      r.requestType,
+      r.category,
+      r.description,
+    ].some(value => value?.toLowerCase().includes(query));
+  });
+  const pageCount = Math.max(1, Math.ceil(pendingRequests.length / LIST_PAGE_SIZE));
+  const visiblePage = Math.min(currentPage, pageCount);
+  const visibleRequests = pendingRequests.slice(
+    (visiblePage - 1) * LIST_PAGE_SIZE,
+    visiblePage * LIST_PAGE_SIZE
+  );
 
   const fmt = (n: number): string => {
     if (!n && n !== 0) return '0';
@@ -69,22 +89,41 @@ const FuelApprovalsTab = () => {
           <h3>Pending Fuel Requests</h3>
           <p>Review and approve or reject outstanding fuel requests</p>
         </div>
+        <div className="fuel-search-bar">
+          <div className="fuel-search-input-wrapper">
+            <input
+              className="fuel-search-input"
+              type="search"
+              placeholder="Search plate, requester, type, or category..."
+              value={searchTerm}
+              onChange={event => {
+                setSearchTerm(event.target.value);
+                setCurrentPage(1);
+              }}
+            />
+          </div>
+        </div>
         <span className="fuel-pending-badge">
-          {pendingRequests.length} Pending
+          {allPendingRequests.length} Pending
         </span>
       </div>
 
       {loading ? (
         <div className="fuel-loading">Loading pending requests...</div>
-      ) : pendingRequests.length === 0 ? (
+      ) : allPendingRequests.length === 0 ? (
         <div className="fuel-empty-state">
           <p className="fuel-empty-icon">✓</p>
           <p className="fuel-empty-title">All caught up</p>
           <p className="fuel-empty-description">No pending fuel requests at the moment.</p>
         </div>
+      ) : pendingRequests.length === 0 ? (
+        <div className="fuel-empty-state">
+          <p className="fuel-empty-title">No matching requests</p>
+          <p className="fuel-empty-description">Try a different search term.</p>
+        </div>
       ) : (
         <div className="fuel-approvals-list">
-          {pendingRequests.map(r => {
+          {visibleRequests.map(r => {
             const vehicleModel = vehicleDetails.find(v => v.plate_number === r.numberPlate)?.model || 'Unknown';
             return (
               <div key={r.id} className="fuel-approval-card">
@@ -131,6 +170,12 @@ const FuelApprovalsTab = () => {
           })}
         </div>
       )}
+      <ListPagination
+        page={visiblePage}
+        totalItems={pendingRequests.length}
+        onPageChange={setCurrentPage}
+        itemLabel="pending requests"
+      />
 
       {showRejectModal && selectedRequest && (
         createPortal(<div className="fuel-modal-overlay" onClick={closeRejectModal}>

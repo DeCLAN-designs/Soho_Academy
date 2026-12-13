@@ -8,6 +8,7 @@ import {
     type FuelMaintenanceRequestRecord,
 } from '../../../../../lib/api'
 import Loader from '../../../../Loader/Loader'
+import ListPagination, { LIST_PAGE_SIZE } from '../../../shared/ListPagination'
 import './MyActivity.css'
 
 type ActivityEntry = {
@@ -125,6 +126,8 @@ const mapComplaintReport = (report: DriverComplaintReportRecord): ActivityEntry 
 
 const DriverMyActivityMenuItem = () => {
     const [activities, setActivities] = useState<ActivityEntry[]>([])
+    const [searchTerm, setSearchTerm] = useState('')
+    const [currentPage, setCurrentPage] = useState(1)
     const [totals, setTotals] = useState({
         fuel: 0,
         incidents: 0,
@@ -170,7 +173,6 @@ const DriverMyActivityMenuItem = () => {
             ...complaintReports.map(mapComplaintReport),
         ]
             .sort((left, right) => right.sortValue - left.sortValue)
-            .slice(0, 24)
 
         setTotals({
             fuel: fuelRequests.length,
@@ -190,6 +192,24 @@ const DriverMyActivityMenuItem = () => {
         // eslint-disable-next-line react-hooks/set-state-in-effect
         void loadActivity(true)
     }, [])
+
+    const filteredActivities = activities.filter((activity) => {
+        const query = searchTerm.trim().toLowerCase()
+        return !query || [
+            activity.title,
+            activity.subtitle,
+            activity.description,
+            activity.kind,
+            activity.numberPlate,
+            ...activity.meta,
+        ].some((value) => value?.toLowerCase().includes(query))
+    })
+    const pageCount = Math.max(1, Math.ceil(filteredActivities.length / LIST_PAGE_SIZE))
+    const visiblePage = Math.min(currentPage, pageCount)
+    const visibleActivities = filteredActivities.slice(
+        (visiblePage - 1) * LIST_PAGE_SIZE,
+        visiblePage * LIST_PAGE_SIZE
+    )
 
     return (
         <section className="driverMyActivity">
@@ -242,15 +262,33 @@ const DriverMyActivityMenuItem = () => {
 
             {isLoading ? <Loader variant="section" label="Loading activity" /> : null}
 
+            {!isLoading && activities.length > 0 ? (
+                <input
+                    type="search"
+                    aria-label="Search driver activity"
+                    placeholder="Search activity, vehicle, or description..."
+                    value={searchTerm}
+                    onChange={(event) => {
+                        setSearchTerm(event.target.value)
+                        setCurrentPage(1)
+                    }}
+                    className="driverMyActivity__search"
+                />
+            ) : null}
+
             {!isLoading && activities.length === 0 ? (
                 <p className="driverMyActivity__emptyText">
                     No driver activity has been recorded yet.
                 </p>
             ) : null}
 
-            {!isLoading && activities.length > 0 ? (
+            {!isLoading && filteredActivities.length === 0 && activities.length > 0 ? (
+                <p className="driverMyActivity__emptyText">No activity matches your search.</p>
+            ) : null}
+
+            {!isLoading && filteredActivities.length > 0 ? (
                 <ul className="driverMyActivity__timeline">
-                    {activities.map((activity) => (
+                    {visibleActivities.map((activity) => (
                         <li key={activity.id} className="driverMyActivity__timelineItem">
                             <div className="driverMyActivity__timelineTop">
                                 <div>
@@ -281,6 +319,14 @@ const DriverMyActivityMenuItem = () => {
                         </li>
                     ))}
                 </ul>
+            ) : null}
+            {!isLoading && filteredActivities.length > 0 ? (
+                <ListPagination
+                    page={visiblePage}
+                    totalItems={filteredActivities.length}
+                    onPageChange={setCurrentPage}
+                    itemLabel="activities"
+                />
             ) : null}
         </section>
     )

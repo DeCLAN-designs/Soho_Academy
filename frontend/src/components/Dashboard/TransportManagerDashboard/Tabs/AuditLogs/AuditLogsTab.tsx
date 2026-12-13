@@ -45,7 +45,7 @@ const AuditLogsTab = () => {
     try {
       setLoading(true);
       const token = localStorage.getItem('soho_auth_token');
-      const params: any = { page, pageSize: 50 };
+      const params: any = { page, pageSize: 10 };
       
       if (filters.userId) params.userId = filters.userId;
       if (filters.domain) params.domain = filters.domain;

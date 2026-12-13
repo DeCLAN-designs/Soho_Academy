@@ -201,6 +201,8 @@ const DEFAULT_HISTORY: HistoryEntry[] = [
   { id: 'h2', date: '2024-06-10', type: 'Document', description: 'Insurance policy renewed', performedBy: 'Admin Office' },
 ];
 
+const VEHICLES_PAGE_SIZE = 10;
+
 // ─── Sub-components ───────────────────────────────────────────────────────────
 
 const StatusBadge: React.FC<{ status: VehicleStatus }> = ({ status }) => (
@@ -276,6 +278,7 @@ const Vehicles: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [typeFilter, setTypeFilter] = useState<VehicleType | 'All'>('All');
   const [statusFilter, setStatusFilter] = useState<VehicleStatus | 'All'>('All');
+  const [currentPage, setCurrentPage] = useState(1);
   const [modalType, setModalType] = useState<ModalType>(null);
   const [isBulkModalOpen, setIsBulkModalOpen] = useState(false);
   const [selectedVehicle, setSelectedVehicle] = useState<Vehicle | null>(null);
@@ -361,6 +364,14 @@ const Vehicles: React.FC = () => {
       return matchSearch && matchType && matchStatus;
     });
   }, [vehicles, searchTerm, typeFilter, statusFilter]);
+  const pageCount = Math.max(1, Math.ceil(filteredVehicles.length / VEHICLES_PAGE_SIZE));
+  const visiblePage = Math.min(currentPage, pageCount);
+  const pageStartIndex = (visiblePage - 1) * VEHICLES_PAGE_SIZE;
+  const paginatedVehicles = filteredVehicles.slice(
+    pageStartIndex,
+    pageStartIndex + VEHICLES_PAGE_SIZE
+  );
+  const pageEndIndex = Math.min(pageStartIndex + VEHICLES_PAGE_SIZE, filteredVehicles.length);
 
   // ─── Modal Helpers ────────────────────────────────────────────────────────
 
@@ -801,10 +812,20 @@ const Vehicles: React.FC = () => {
                   className="vp-search-input"
                   placeholder="Search by plate or model..."
                   value={searchTerm}
-                  onChange={e => setSearchTerm(e.target.value)}
+                  onChange={e => {
+                    setSearchTerm(e.target.value);
+                    setCurrentPage(1);
+                  }}
                 />
                 {searchTerm && (
-                  <button className="vp-search-clear" onClick={() => setSearchTerm('')} aria-label="Clear search">
+                  <button
+                    className="vp-search-clear"
+                    onClick={() => {
+                      setSearchTerm('');
+                      setCurrentPage(1);
+                    }}
+                    aria-label="Clear search"
+                  >
                     <CloseIcon />
                   </button>
                 )}
@@ -813,7 +834,10 @@ const Vehicles: React.FC = () => {
                 <select
                   className="vp-filter-select"
                   value={typeFilter}
-                  onChange={e => setTypeFilter(e.target.value as VehicleType | 'All')}
+                  onChange={e => {
+                    setTypeFilter(e.target.value as VehicleType | 'All');
+                    setCurrentPage(1);
+                  }}
                 >
                   <option value="All">All Types</option>
                   <option value="School Bus">School Bus</option>
@@ -823,7 +847,10 @@ const Vehicles: React.FC = () => {
                 <select
                   className="vp-filter-select"
                   value={statusFilter}
-                  onChange={e => setStatusFilter(e.target.value as VehicleStatus | 'All')}
+                  onChange={e => {
+                    setStatusFilter(e.target.value as VehicleStatus | 'All');
+                    setCurrentPage(1);
+                  }}
                 >
                   <option value="All">All Status</option>
                   <option value="Active">Active</option>
@@ -853,9 +880,9 @@ const Vehicles: React.FC = () => {
                     </tr>
                   </thead>
                   <tbody>
-                    {filteredVehicles.map((vehicle, index) => (
+                    {paginatedVehicles.map((vehicle, index) => (
                       <tr key={vehicle.id}>
-                        <td className="vp-td-index">{index + 1}</td>
+                        <td className="vp-td-index">{pageStartIndex + index + 1}</td>
                         <td>
                           <div className="vp-vehicle-cell">
                             <span className="vp-plate">{vehicle.plateNumber}</span>
@@ -917,7 +944,32 @@ const Vehicles: React.FC = () => {
 
             {/* Table Footer */}
             <div className="vp-table-footer">
-              Showing <strong>{filteredVehicles.length}</strong> of <strong>{vehicles.length}</strong> vehicles
+              <span>
+                Showing <strong>{filteredVehicles.length === 0 ? 0 : pageStartIndex + 1}–{pageEndIndex}</strong> of{' '}
+                <strong>{filteredVehicles.length}</strong> vehicles
+                {filteredVehicles.length !== vehicles.length && ` (filtered from ${vehicles.length})`}
+              </span>
+              {pageCount > 1 && (
+                <div className="vp-pagination">
+                  <button
+                    type="button"
+                    className="vp-pagination-btn"
+                    onClick={() => setCurrentPage(visiblePage - 1)}
+                    disabled={visiblePage === 1}
+                  >
+                    Previous
+                  </button>
+                  <span>Page {visiblePage} of {pageCount}</span>
+                  <button
+                    type="button"
+                    className="vp-pagination-btn"
+                    onClick={() => setCurrentPage(visiblePage + 1)}
+                    disabled={visiblePage === pageCount}
+                  >
+                    Next
+                  </button>
+                </div>
+              )}
             </div>
           </>
         );

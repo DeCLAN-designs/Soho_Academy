@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom';
 import axios from 'axios';
 import { API_BASE_URL } from '../../../../../../lib/api';
 import type { RoleSection } from '../../../../dashboard.types';
+import ListPagination, { LIST_PAGE_SIZE } from '../../../../shared/ListPagination';
 import './StopsManagement.css';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -186,6 +187,7 @@ const StopsManagement: React.FC<StopsManagementProps> = ({ section }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [routeFilter, setRouteFilter] = useState('All');
   const [typeFilter, setTypeFilter] = useState<StopType | 'All'>('All');
+  const [currentPage, setCurrentPage] = useState(1);
 
   const [modalType, setModalType] = useState<ModalType>(null);
   const [selectedStop, setSelectedStop] = useState<Stop | null>(null);
@@ -267,6 +269,17 @@ const StopsManagement: React.FC<StopsManagementProps> = ({ section }) => {
       return matchQ && matchRoute && matchType;
     });
   }, [stops, searchTerm, routeFilter, typeFilter, routes]);
+  const pageCount = Math.max(1, Math.ceil(filtered.length / LIST_PAGE_SIZE));
+  const visiblePage = Math.min(currentPage, pageCount);
+  const visibleStops = filtered
+    .slice()
+    .sort((a, b) => {
+      if (a.route_id !== b.route_id)
+        return (routes.find(route => route.route_id === a.route_id)?.route_name || a.route_id)
+          .localeCompare(routes.find(route => route.route_id === b.route_id)?.route_name || b.route_id);
+      return a.sequence_order - b.sequence_order;
+    })
+    .slice((visiblePage - 1) * LIST_PAGE_SIZE, visiblePage * LIST_PAGE_SIZE);
 
   // ─── Modal Helpers ────────────────────────────────────────────────────────
 
@@ -861,12 +874,18 @@ const StopsManagement: React.FC<StopsManagementProps> = ({ section }) => {
                 className="sm-search"
                 placeholder="Search by stop name, address or landmark…"
                 value={searchTerm}
-                onChange={e => setSearchTerm(e.target.value)}
+                onChange={e => {
+                  setSearchTerm(e.target.value);
+                  setCurrentPage(1);
+                }}
               />
               {searchTerm && (
                 <button
                   className="sm-search-clear"
-                  onClick={() => setSearchTerm('')}
+                  onClick={() => {
+                    setSearchTerm('');
+                    setCurrentPage(1);
+                  }}
                   aria-label="Clear search"
                 >
                   <CloseIcon />
@@ -876,7 +895,10 @@ const StopsManagement: React.FC<StopsManagementProps> = ({ section }) => {
             <select
               className="sm-filter-select"
               value={routeFilter}
-              onChange={e => setRouteFilter(e.target.value)}
+              onChange={e => {
+                setRouteFilter(e.target.value);
+                setCurrentPage(1);
+              }}
             >
               <option value="All">All Routes</option>
               {routes.map(r => (
@@ -888,7 +910,10 @@ const StopsManagement: React.FC<StopsManagementProps> = ({ section }) => {
             <select
               className="sm-filter-select"
               value={typeFilter}
-              onChange={e => setTypeFilter(e.target.value as StopType | 'All')}
+              onChange={e => {
+                setTypeFilter(e.target.value as StopType | 'All');
+                setCurrentPage(1);
+              }}
             >
               <option value="All">All Types</option>
               <option value="Pickup">Pickup</option>
@@ -917,14 +942,7 @@ const StopsManagement: React.FC<StopsManagementProps> = ({ section }) => {
                   </tr>
                 </thead>
                 <tbody>
-                  {filtered
-                    .slice()
-                    .sort((a, b) => {
-                      if (a.route_id !== b.route_id)
-                        return getRouteName(a.route_id).localeCompare(getRouteName(b.route_id));
-                      return a.sequence_order - b.sequence_order;
-                    })
-                    .map(stop => {
+                  {visibleStops.map(stop => {
                       const routeStops = stops
                         .filter(s => s.route_id === stop.route_id)
                         .sort((a, b) => a.sequence_order - b.sequence_order);
@@ -1012,8 +1030,12 @@ const StopsManagement: React.FC<StopsManagementProps> = ({ section }) => {
 
           {/* Footer */}
           <div className="sm-table-footer">
-            Showing <strong>{filtered.length}</strong> of{' '}
-            <strong>{stops.length}</strong> stops
+            <ListPagination
+              page={visiblePage}
+              totalItems={filtered.length}
+              onPageChange={setCurrentPage}
+              itemLabel="stops"
+            />
           </div>
         </>
       )}

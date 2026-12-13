@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
 import { API_BASE_URL } from '../../../../../../lib/api';
 import "./Assignments.css";
@@ -154,6 +154,8 @@ const createEmptyForm = () => ({
   effectiveTo: '',
 });
 
+const ASSIGNMENTS_PAGE_SIZE = 10;
+
 // ─── Main Component ───────────────────────────────────────────────────────────
 
 const Assignments = () => {
@@ -169,10 +171,47 @@ const Assignments = () => {
   const [editingAssignmentId, setEditingAssignmentId] = useState<number | null>(null);
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [form, setForm] = useState(createEmptyForm);
+  const [assignmentSearch, setAssignmentSearch] = useState('');
+  const [assignmentStatusFilter, setAssignmentStatusFilter] =
+    useState<AssignmentRecord['status'] | 'All'>('All');
+  const [assignmentRouteFilter, setAssignmentRouteFilter] = useState('All');
+  const [assignmentPage, setAssignmentPage] = useState(1);
   const editingAssignment = assignments.find((assignment) => assignment.id === editingAssignmentId);
   const availableStudents = students.filter((student) =>
     !assignments.some((assignment) => assignment.studentId === student.id)
     || editingAssignment?.studentId === student.id
+  );
+  const filteredAssignments = useMemo(() => {
+    const query = assignmentSearch.trim().toLowerCase();
+    return assignments.filter((assignment) => {
+      const matchesSearch = !query || [
+        assignment.studentName,
+        assignment.admissionNumber,
+        assignment.grade,
+        assignment.stream,
+        assignment.routeName,
+        assignment.stopName,
+      ].some((value) => value.toLowerCase().includes(query));
+      const matchesStatus =
+        assignmentStatusFilter === 'All' || assignment.status === assignmentStatusFilter;
+      const matchesRoute =
+        assignmentRouteFilter === 'All' || String(assignment.routeId) === assignmentRouteFilter;
+      return matchesSearch && matchesStatus && matchesRoute;
+    });
+  }, [assignments, assignmentSearch, assignmentStatusFilter, assignmentRouteFilter]);
+  const assignmentPageCount = Math.max(
+    1,
+    Math.ceil(filteredAssignments.length / ASSIGNMENTS_PAGE_SIZE)
+  );
+  const visibleAssignmentPage = Math.min(assignmentPage, assignmentPageCount);
+  const assignmentStartIndex = (visibleAssignmentPage - 1) * ASSIGNMENTS_PAGE_SIZE;
+  const paginatedAssignments = filteredAssignments.slice(
+    assignmentStartIndex,
+    assignmentStartIndex + ASSIGNMENTS_PAGE_SIZE
+  );
+  const assignmentEndIndex = Math.min(
+    assignmentStartIndex + ASSIGNMENTS_PAGE_SIZE,
+    filteredAssignments.length
   );
 
   // ─── Data Loading ───────────────────────────────────────────────────────────
@@ -572,6 +611,52 @@ const Assignments = () => {
       </form>
       )}
 
+      <div className="assignments-filter-bar">
+        <input
+          type="search"
+          className="assignments-filter-input"
+          placeholder="Search student, route, or stop..."
+          value={assignmentSearch}
+          onChange={(event) => {
+            setAssignmentSearch(event.target.value);
+            setAssignmentPage(1);
+          }}
+          aria-label="Search student assignments"
+        />
+        <select
+          className="assignments-filter-select"
+          value={assignmentStatusFilter}
+          onChange={(event) => {
+            setAssignmentStatusFilter(
+              event.target.value as AssignmentRecord['status'] | 'All'
+            );
+            setAssignmentPage(1);
+          }}
+          aria-label="Filter assignments by status"
+        >
+          <option value="All">All statuses</option>
+          <option value="Active">Active</option>
+          <option value="Inactive">Inactive</option>
+          <option value="Temporary">Temporary</option>
+        </select>
+        <select
+          className="assignments-filter-select"
+          value={assignmentRouteFilter}
+          onChange={(event) => {
+            setAssignmentRouteFilter(event.target.value);
+            setAssignmentPage(1);
+          }}
+          aria-label="Filter assignments by route"
+        >
+          <option value="All">All routes</option>
+          {routes.map((route) => (
+            <option key={route.id} value={route.id}>
+              {route.routeId} · {route.routeName}
+            </option>
+          ))}
+        </select>
+      </div>
+
       {/* Assignments Table */}
       <div className="assignments-table-container">
         {loading && assignments.length === 0 ? (
@@ -589,7 +674,7 @@ const Assignments = () => {
               </tr>
             </thead>
             <tbody>
-              {assignments.map((assignment) => (
+              {paginatedAssignments.map((assignment) => (
                 <tr key={assignment.id}>
                   <td className="assignments-table-cell">
                     <div className="assignments-student-info">
@@ -646,7 +731,7 @@ const Assignments = () => {
             </tbody>
           </table>
         )}
-        {!loading && assignments.length === 0 && (
+        {!loading && filteredAssignments.length === 0 && (
           <div className="assignments-empty">
             <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1">
               <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
@@ -654,8 +739,40 @@ const Assignments = () => {
               <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
               <path d="M16 3.13a4 4 0 0 1 0 7.75" />
             </svg>
-            <p>No assignments yet</p>
-            <p className="assignments-empty-sub">Select New Assignment to create your first assignment.</p>
+            <p>{assignments.length === 0 ? 'No assignments yet' : 'No matching assignments'}</p>
+            <p className="assignments-empty-sub">
+              {assignments.length === 0
+                ? 'Select New Assignment to create your first assignment.'
+                : 'Try adjusting your search or filters.'}
+            </p>
+          </div>
+        )}
+        {filteredAssignments.length > 0 && (
+          <div className="assignments-table-footer">
+            <span>
+              Showing {assignmentStartIndex + 1}–{assignmentEndIndex} of {filteredAssignments.length} assignments
+            </span>
+            {assignmentPageCount > 1 && (
+              <div className="assignments-pagination">
+                <button
+                  type="button"
+                  className="assignments-page-btn"
+                  onClick={() => setAssignmentPage(visibleAssignmentPage - 1)}
+                  disabled={visibleAssignmentPage === 1}
+                >
+                  Previous
+                </button>
+                <span>Page {visibleAssignmentPage} of {assignmentPageCount}</span>
+                <button
+                  type="button"
+                  className="assignments-page-btn"
+                  onClick={() => setAssignmentPage(visibleAssignmentPage + 1)}
+                  disabled={visibleAssignmentPage === assignmentPageCount}
+                >
+                  Next
+                </button>
+              </div>
+            )}
           </div>
         )}
       </div>

@@ -91,6 +91,9 @@
 }
 
 .change-requests__toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
     margin-bottom: 1rem;
 }
 
@@ -103,7 +106,8 @@
     color: #3f4650;
 }
 
-.change-requests__filter select {
+.change-requests__filter select,
+.change-requests__filter input {
     border: 1px solid #c7ccd2;
     border-radius: 12px;
     background: #fff;

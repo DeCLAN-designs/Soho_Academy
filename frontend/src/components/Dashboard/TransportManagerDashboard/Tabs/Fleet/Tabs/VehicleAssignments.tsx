@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import axios from 'axios'
 import { API_BASE_URL } from '../../../../../../lib/api'
 import type { RoleSection } from '../../../../dashboard.types'
+import ListPagination, { LIST_PAGE_SIZE } from '../../../../shared/ListPagination'
 import './VehicleAssignments.css'
 
 interface VehicleRouteAssignment {
@@ -135,6 +136,8 @@ const VehicleAssignments: React.FC<Props> = ({ section }) => {
   const [error, setError] = useState<string | null>(null)
   const [selectedDate, setSelectedDate] = useState(toDateInputValue(new Date()))
   const [selectedPreset, setSelectedPreset] = useState<'manual' | 'term'>('manual')
+  const [searchTerm, setSearchTerm] = useState('')
+  const [currentPage, setCurrentPage] = useState(1)
   
   // Modal states
   const [isModalOpen, setIsModalOpen] = useState(false)
@@ -377,6 +380,27 @@ const VehicleAssignments: React.FC<Props> = ({ section }) => {
     })
   }
 
+  const filteredAssignments = assignments.filter(assignment => {
+    const query = searchTerm.trim().toLowerCase()
+    if (!query) return true
+    return [
+      assignment.vehiclePlate,
+      assignment.routeName,
+      assignment.routeCode,
+      assignment.timePeriod,
+      assignment.driverName,
+      assignment.assistantName,
+      assignment.status,
+      assignment.notes,
+    ].some(value => value?.toLowerCase().includes(query))
+  })
+  const pageCount = Math.max(1, Math.ceil(filteredAssignments.length / LIST_PAGE_SIZE))
+  const visiblePage = Math.min(currentPage, pageCount)
+  const visibleAssignments = filteredAssignments.slice(
+    (visiblePage - 1) * LIST_PAGE_SIZE,
+    visiblePage * LIST_PAGE_SIZE
+  )
+
   if (loading) {
     return <div className="va-loading">Loading vehicle assignments...</div>
   }
@@ -398,12 +422,28 @@ const VehicleAssignments: React.FC<Props> = ({ section }) => {
       </div>
 
       <div className="va-controls">
+        <div className="va-search">
+          <label htmlFor="va-assignment-search">Search assignments:</label>
+          <input
+            id="va-assignment-search"
+            type="search"
+            value={searchTerm}
+            onChange={(event) => {
+              setSearchTerm(event.target.value)
+              setCurrentPage(1)
+            }}
+            placeholder="Vehicle, route, driver, assistant..."
+          />
+        </div>
         <div className="va-date-picker">
           <label>Date:</label>
           <input
             type="date"
             value={selectedDate}
-            onChange={(e) => setSelectedDate(e.target.value)}
+            onChange={(e) => {
+              setSelectedDate(e.target.value)
+              setCurrentPage(1)
+            }}
             className="va-date-input"
           />
         </div>
@@ -411,7 +451,7 @@ const VehicleAssignments: React.FC<Props> = ({ section }) => {
 
       {error && <div className="va-error">{error}</div>}
 
-      {assignments.length === 0 ? (
+      {filteredAssignments.length === 0 ? (
         <div className="va-empty">
           <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.2">
             <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
@@ -419,12 +459,12 @@ const VehicleAssignments: React.FC<Props> = ({ section }) => {
             <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
             <path d="M16 3.13a4 4 0 0 1 0 7.75" />
           </svg>
-          <h3>No assignments found</h3>
-          <p>Create an assignment to get started</p>
+          <h3>{assignments.length === 0 ? 'No assignments found' : 'No matching assignments'}</h3>
+          <p>{assignments.length === 0 ? 'Create an assignment to get started' : 'Try a different search term'}</p>
         </div>
       ) : (
         <div className="va-grid">
-          {assignments.map(assignment => (
+          {visibleAssignments.map(assignment => (
             <div key={assignment.id} className="va-card">
               <div className="va-card-header">
                 <div className="va-vehicle-info">
@@ -468,6 +508,12 @@ const VehicleAssignments: React.FC<Props> = ({ section }) => {
           ))}
         </div>
       )}
+      <ListPagination
+        page={visiblePage}
+        totalItems={filteredAssignments.length}
+        onPageChange={setCurrentPage}
+        itemLabel="assignments"
+      />
 
       {isModalOpen && (
         createPortal(<div className="va-modal-overlay" onClick={handleCloseModal}>

@@ -4,6 +4,7 @@ import axios from 'axios'
 import { API_BASE_URL } from '../../../../../../lib/api'
 import type { RoleSection } from '../../../../dashboard.types'
 import BulkStaffRegistrationModal from './BulkStaffRegistrationModal'
+import ListPagination, { LIST_PAGE_SIZE } from '../../../../shared/ListPagination'
 import './BusAssistants.css'
 
 interface BusAssistant {
@@ -42,6 +43,7 @@ const BusAssistants: React.FC<BusAssistantsProps> = ({ section }) => {
   const [numberPlates, setNumberPlates] = useState<string[]>([])
   const [numberPlatesLoading, setNumberPlatesLoading] = useState(true)
   const [searchTerm, setSearchTerm] = useState('')
+  const [currentPage, setCurrentPage] = useState(1)
 
   // Modal states
   const [isModalOpen, setIsModalOpen] = useState(false)
@@ -203,6 +205,12 @@ const BusAssistants: React.FC<BusAssistantsProps> = ({ section }) => {
       (a.numberPlate && a.numberPlate.toLowerCase().includes(q))
     )
   }, [busAssistants, searchTerm])
+  const pageCount = Math.max(1, Math.ceil(filteredAssistants.length / LIST_PAGE_SIZE))
+  const visiblePage = Math.min(currentPage, pageCount)
+  const visibleAssistants = filteredAssistants.slice(
+    (visiblePage - 1) * LIST_PAGE_SIZE,
+    visiblePage * LIST_PAGE_SIZE
+  )
 
   const selectableNumberPlates = formData.numberPlate && !numberPlates.includes(formData.numberPlate)
     ? [formData.numberPlate, ...numberPlates]
@@ -240,7 +248,10 @@ const BusAssistants: React.FC<BusAssistantsProps> = ({ section }) => {
             className="bus-assistants-search-input"
             placeholder="Search bus assistants by name, phone, or route..."
             value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
+            onChange={(e) => {
+              setSearchTerm(e.target.value)
+              setCurrentPage(1)
+            }}
           />
         </div>
       </div>
@@ -253,7 +264,7 @@ const BusAssistants: React.FC<BusAssistantsProps> = ({ section }) => {
         <div className="bus-assistants-empty">No bus assistants found matching your search.</div>
       ) : (
         <div className="bus-assistants-grid">
-          {filteredAssistants.map(assistant => (
+          {visibleAssistants.map(assistant => (
             <div key={assistant.id} className="bus-assistant-card">
               <div className="bus-assistant-card-header">
                 <div className="bus-assistant-avatar">
@@ -308,6 +319,14 @@ const BusAssistants: React.FC<BusAssistantsProps> = ({ section }) => {
             </div>
           ))}
         </div>
+      )}
+      {!loading && !error && filteredAssistants.length > 0 && (
+        <ListPagination
+          page={visiblePage}
+          totalItems={filteredAssistants.length}
+          onPageChange={setCurrentPage}
+          itemLabel="bus assistants"
+        />
       )}
 
       {/* Add/Edit Modal */}

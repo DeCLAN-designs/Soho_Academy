@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import axios from 'axios';
+import ListPagination, { LIST_PAGE_SIZE } from '../../../../shared/ListPagination';
 import './ParentNotifications.css';
 
 interface Notification {
@@ -32,6 +33,8 @@ const ParentNotifications = () => {
   const [error, setError] = useState('');
   const [filter, setFilter] = useState<'All' | 'Sent' | 'Read' | 'Archived'>('All');
   const [filterType, setFilterType] = useState<'All' | 'General' | 'Trip' | 'Emergency' | 'Attendance' | 'Compliance'>('All');
+  const [searchTerm, setSearchTerm] = useState('');
+  const [currentPage, setCurrentPage] = useState(1);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [formData, setFormData] = useState({
     recipientId: '',
@@ -148,6 +151,24 @@ const ParentNotifications = () => {
     }
   };
 
+  const filteredNotifications = notifications.filter(notification => {
+    const query = searchTerm.trim().toLowerCase();
+    return !query || [
+      notification.title,
+      notification.message,
+      notification.type,
+      notification.recipient_first_name,
+      notification.recipient_last_name,
+      notification.status,
+    ].some(value => value?.toLowerCase().includes(query));
+  });
+  const pageCount = Math.max(1, Math.ceil(filteredNotifications.length / LIST_PAGE_SIZE));
+  const visiblePage = Math.min(currentPage, pageCount);
+  const visibleNotifications = filteredNotifications.slice(
+    (visiblePage - 1) * LIST_PAGE_SIZE,
+    visiblePage * LIST_PAGE_SIZE
+  );
+
   if (loading) return <div className="loading">Loading notifications...</div>;
   if (error) return <div className="error">{error}</div>;
 
@@ -158,7 +179,10 @@ const ParentNotifications = () => {
         <div className="actions">
           <select 
             value={filter} 
-            onChange={(e) => setFilter(e.target.value as any)}
+            onChange={(e) => {
+              setFilter(e.target.value as typeof filter);
+              setCurrentPage(1);
+            }}
             className="filter-select"
           >
             <option value="All">All Status</option>
@@ -168,7 +192,10 @@ const ParentNotifications = () => {
           </select>
           <select 
             value={filterType} 
-            onChange={(e) => setFilterType(e.target.value as any)}
+            onChange={(e) => {
+              setFilterType(e.target.value as typeof filterType);
+              setCurrentPage(1);
+            }}
             className="filter-select"
           >
             <option value="All">All Types</option>
@@ -184,14 +211,25 @@ const ParentNotifications = () => {
           <button className="btn-create" onClick={() => setShowCreateModal(true)}>
             Create Notification
           </button>
+          <input
+            type="search"
+            className="filter-select"
+            placeholder="Search notifications..."
+            aria-label="Search notifications"
+            value={searchTerm}
+            onChange={event => {
+              setSearchTerm(event.target.value);
+              setCurrentPage(1);
+            }}
+          />
         </div>
       </div>
 
       <div className="notifications-list">
-        {notifications.length === 0 ? (
+        {filteredNotifications.length === 0 ? (
           <div className="no-data">No notifications found</div>
         ) : (
-          notifications.map((notification) => (
+          visibleNotifications.map((notification) => (
             <div key={notification.id} className={`notification-card ${notification.status === 'Sent' ? 'unread' : ''}`}>
               <div className="notification-header">
                 <div className="notification-info">
@@ -223,6 +261,12 @@ const ParentNotifications = () => {
                     <span>Read: {new Date(notification.read_at).toLocaleString()}</span>
                   )}
                 </div>
+                <ListPagination
+                  page={visiblePage}
+                  totalItems={filteredNotifications.length}
+                  onPageChange={setCurrentPage}
+                  itemLabel="notifications"
+                />
               </div>
               <div className="notification-actions">
                 {notification.status === 'Sent' && (

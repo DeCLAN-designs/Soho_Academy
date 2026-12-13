@@ -1,11 +1,13 @@
 import { useState, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { useFuelManagement } from '../FuelManagement/FuelManagementContext';
+import ListPagination, { LIST_PAGE_SIZE } from '../../../shared/ListPagination';
 import './FuelLogsTab.css';
 
 const FuelLogsTab = () => {
   const { logs, vehicleDetails, loading, createLog, numberPlates } = useFuelManagement();
   const [logSearch, setLogSearch] = useState('');
+  const [currentPage, setCurrentPage] = useState(1);
   const [showLogModal, setShowLogModal] = useState(false);
   const [logForm, setLogForm] = useState({
     numberPlate: '',
@@ -54,6 +56,12 @@ const FuelLogsTab = () => {
     
     return filtered;
   }, [logs, logSearch, vehicleDetails]);
+  const pageCount = Math.max(1, Math.ceil(filteredLogs.length / LIST_PAGE_SIZE));
+  const visiblePage = Math.min(currentPage, pageCount);
+  const visibleLogs = filteredLogs.slice(
+    (visiblePage - 1) * LIST_PAGE_SIZE,
+    visiblePage * LIST_PAGE_SIZE
+  );
 
   const validateLogForm = () => {
     const e: Record<string, string> = {};
@@ -116,7 +124,10 @@ const FuelLogsTab = () => {
             className="fuel-search-input"
             placeholder="Search plate, requested by…" 
             value={logSearch} 
-            onChange={e => setLogSearch(e.target.value)} 
+            onChange={e => {
+              setLogSearch(e.target.value);
+              setCurrentPage(1);
+            }}
           />
         </div>
         <button 
@@ -152,7 +163,7 @@ const FuelLogsTab = () => {
                 <td colSpan={9} className="fuel-empty-state">No records found.</td>
               </tr>
             ) : (
-              filteredLogs.map(l => {
+              visibleLogs.map(l => {
                 const distance = l.odometerAfter - l.odometerBefore;
                 const consumption = distance > 0 ? ((l.litresFilled / distance) * 100).toFixed(1) : null;
                 return (
@@ -180,6 +191,12 @@ const FuelLogsTab = () => {
           </tbody>
         </table>
       </div>
+      <ListPagination
+        page={visiblePage}
+        totalItems={filteredLogs.length}
+        onPageChange={setCurrentPage}
+        itemLabel="fuel logs"
+      />
 
       {showLogModal && (
         createPortal(<div className="fuel-modal-overlay" onClick={() => setShowLogModal(false)}>

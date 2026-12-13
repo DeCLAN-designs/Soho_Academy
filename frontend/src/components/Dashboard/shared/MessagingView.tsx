@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import axios from 'axios';
 import { useSearchParams } from 'react-router-dom';
 import { apiUrl } from '../../../lib/api';
+import ListPagination, { LIST_PAGE_SIZE } from './ListPagination';
 import './MessagingView.css';
 
 interface Message {
@@ -56,6 +57,10 @@ const MessagingView = ({ allowedRecipients = ['Transport Manager', 'School Admin
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [filter, setFilter] = useState<'All' | 'Sent' | 'Read' | 'Archived'>('All');
+  const [messageSearch, setMessageSearch] = useState('');
+  const [announcementSearch, setAnnouncementSearch] = useState('');
+  const [messagePage, setMessagePage] = useState(1);
+  const [announcementPage, setAnnouncementPage] = useState(1);
   const [showComposeModal, setShowComposeModal] = useState(false);
   const [showMessageModal, setShowMessageModal] = useState(false);
   const [selectedMessage, setSelectedMessage] = useState<Message | null>(null);
@@ -173,9 +178,41 @@ const MessagingView = ({ allowedRecipients = ['Transport Manager', 'School Admin
   };
 
   const filteredMessages = messages.filter(msg => {
-    if (filter === 'All') return true;
-    return msg.status === filter;
+    const query = messageSearch.trim().toLowerCase();
+    const matchesStatus = filter === 'All' || msg.status === filter;
+    const matchesSearch = !query || [
+      msg.subject,
+      msg.content,
+      msg.sender_first_name,
+      msg.sender_last_name,
+      msg.receiver_first_name,
+      msg.receiver_last_name,
+      msg.status,
+    ].some(value => value?.toLowerCase().includes(query));
+    return matchesStatus && matchesSearch;
   });
+  const messagePageCount = Math.max(1, Math.ceil(filteredMessages.length / LIST_PAGE_SIZE));
+  const visibleMessagePage = Math.min(messagePage, messagePageCount);
+  const visibleMessages = filteredMessages.slice(
+    (visibleMessagePage - 1) * LIST_PAGE_SIZE,
+    visibleMessagePage * LIST_PAGE_SIZE
+  );
+  const filteredAnnouncements = announcements.filter(announcement => {
+    const query = announcementSearch.trim().toLowerCase();
+    return !query || [
+      announcement.title,
+      announcement.content,
+      announcement.target_audience,
+      announcement.creator_first_name,
+      announcement.creator_last_name,
+    ].some(value => value?.toLowerCase().includes(query));
+  });
+  const announcementPageCount = Math.max(1, Math.ceil(filteredAnnouncements.length / LIST_PAGE_SIZE));
+  const visibleAnnouncementPage = Math.min(announcementPage, announcementPageCount);
+  const visibleAnnouncements = filteredAnnouncements.slice(
+    (visibleAnnouncementPage - 1) * LIST_PAGE_SIZE,
+    visibleAnnouncementPage * LIST_PAGE_SIZE
+  );
 
   const transportTeamUsers = users.filter(user => 
     allowedRecipients.includes(user.role)
@@ -222,35 +259,58 @@ const MessagingView = ({ allowedRecipients = ['Transport Manager', 'School Admin
           <div className="messaging-view-filters">
             <button 
               className={filter === 'All' ? 'active' : ''}
-              onClick={() => setFilter('All')}
+              onClick={() => {
+                setFilter('All');
+                setMessagePage(1);
+              }}
             >
               All
             </button>
             <button 
               className={filter === 'Sent' ? 'active' : ''}
-              onClick={() => setFilter('Sent')}
+              onClick={() => {
+                setFilter('Sent');
+                setMessagePage(1);
+              }}
             >
               Sent
             </button>
             <button 
               className={filter === 'Read' ? 'active' : ''}
-              onClick={() => setFilter('Read')}
+              onClick={() => {
+                setFilter('Read');
+                setMessagePage(1);
+              }}
             >
               Read
             </button>
             <button 
               className={filter === 'Archived' ? 'active' : ''}
-              onClick={() => setFilter('Archived')}
+              onClick={() => {
+                setFilter('Archived');
+                setMessagePage(1);
+              }}
             >
               Archived
             </button>
           </div>
+          <input
+            type="search"
+            className="messaging-view-search"
+            aria-label="Search messages"
+            placeholder="Search messages..."
+            value={messageSearch}
+            onChange={event => {
+              setMessageSearch(event.target.value);
+              setMessagePage(1);
+            }}
+          />
 
           <div className="messaging-view-list">
             {filteredMessages.length === 0 ? (
               <div className="messaging-view-empty">No messages found</div>
             ) : (
-              filteredMessages.map(message => (
+              visibleMessages.map(message => (
                 <div 
                   key={message.id} 
                   className={`messaging-view-item ${message.status === 'Read' ? 'read' : 'unread'}`}
@@ -280,15 +340,33 @@ const MessagingView = ({ allowedRecipients = ['Transport Manager', 'School Admin
               ))
             )}
           </div>
+          <ListPagination
+            page={visibleMessagePage}
+            totalItems={filteredMessages.length}
+            onPageChange={setMessagePage}
+            itemLabel="messages"
+          />
         </>
       )}
 
       {activeTab === 'announcements' && (
+        <>
+        <input
+          type="search"
+          className="messaging-view-search"
+          aria-label="Search announcements"
+          placeholder="Search announcements..."
+          value={announcementSearch}
+          onChange={event => {
+            setAnnouncementSearch(event.target.value);
+            setAnnouncementPage(1);
+          }}
+        />
         <div className="messaging-view-list">
-          {announcements.length === 0 ? (
+          {filteredAnnouncements.length === 0 ? (
             <div className="messaging-view-empty">No announcements found</div>
           ) : (
-            announcements.map(announcement => (
+            visibleAnnouncements.map(announcement => (
               <div 
                 key={announcement.id} 
                 className="messaging-view-item"
@@ -316,6 +394,13 @@ const MessagingView = ({ allowedRecipients = ['Transport Manager', 'School Admin
             ))
           )}
         </div>
+        <ListPagination
+          page={visibleAnnouncementPage}
+          totalItems={filteredAnnouncements.length}
+          onPageChange={setAnnouncementPage}
+          itemLabel="announcements"
+        />
+        </>
       )}
 
       {showComposeModal && (

@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import axios from 'axios';
+import ListPagination, { LIST_PAGE_SIZE } from '../../../../shared/ListPagination';
 import './IncidentReports.css';
 
 interface IncidentReport {
@@ -20,6 +21,8 @@ const IncidentReports = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [filter, setFilter] = useState<'All' | 'Pending' | 'In Progress' | 'Resolved' | 'Closed'>('All');
+  const [searchTerm, setSearchTerm] = useState('');
+  const [currentPage, setCurrentPage] = useState(1);
   const [selectedReport, setSelectedReport] = useState<IncidentReport | null>(null);
   const [showStatusModal, setShowStatusModal] = useState(false);
   const [newStatus, setNewStatus] = useState('');
@@ -62,9 +65,27 @@ const IncidentReports = () => {
     }
   };
 
-  const filteredReports = filter === 'All' 
-    ? reports 
-    : reports.filter(r => r.status === filter);
+  const filteredReports = reports.filter(report => {
+    const query = searchTerm.trim().toLowerCase();
+    const matchesStatus = filter === 'All' || report.status === filter;
+    const matchesQuery =
+      !query ||
+      [
+        report.incidentType,
+        report.description,
+        report.location,
+        report.createdBy,
+        report.vehiclePlate,
+        report.status,
+      ].some(value => value?.toLowerCase().includes(query));
+    return matchesStatus && matchesQuery;
+  });
+  const pageCount = Math.max(1, Math.ceil(filteredReports.length / LIST_PAGE_SIZE));
+  const visiblePage = Math.min(currentPage, pageCount);
+  const visibleReports = filteredReports.slice(
+    (visiblePage - 1) * LIST_PAGE_SIZE,
+    visiblePage * LIST_PAGE_SIZE
+  );
 
   const getStatusColor = (status: string) => {
     switch (status) {
@@ -86,7 +107,10 @@ const IncidentReports = () => {
         <div className="filters">
           <select 
             value={filter} 
-            onChange={(e) => setFilter(e.target.value as any)}
+            onChange={(e) => {
+              setFilter(e.target.value as typeof filter);
+              setCurrentPage(1);
+            }}
             className="filter-select"
           >
             <option value="All">All Status</option>
@@ -95,6 +119,16 @@ const IncidentReports = () => {
             <option value="Resolved">Resolved</option>
             <option value="Closed">Closed</option>
           </select>
+          <input
+            type="search"
+            className="filter-select"
+            placeholder="Search reports..."
+            value={searchTerm}
+            onChange={event => {
+              setSearchTerm(event.target.value);
+              setCurrentPage(1);
+            }}
+          />
         </div>
       </div>
 
@@ -102,7 +136,7 @@ const IncidentReports = () => {
         {filteredReports.length === 0 ? (
           <div className="no-data">No incident reports found</div>
         ) : (
-          filteredReports.map((report) => (
+          visibleReports.map((report) => (
             <div key={report.id} className="report-card">
               <div className="report-header">
                 <span className="incident-type">{report.incidentType}</span>
@@ -113,6 +147,12 @@ const IncidentReports = () => {
                   {report.status}
                 </span>
               </div>
+              <ListPagination
+                page={visiblePage}
+                totalItems={filteredReports.length}
+                onPageChange={setCurrentPage}
+                itemLabel="incident reports"
+              />
               <div className="report-body">
                 <p className="description">{report.description}</p>
                 <div className="report-details">

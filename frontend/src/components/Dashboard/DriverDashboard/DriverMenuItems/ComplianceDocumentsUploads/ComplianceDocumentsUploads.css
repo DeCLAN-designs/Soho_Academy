@@ -264,6 +264,21 @@
     line-height: 1.5;
 }
 
+.driverComplianceDocuments__search {
+    width: 100%;
+    max-width: 460px;
+    padding: 0.65rem 0.8rem;
+    border: 1px solid var(--compliance-border);
+    border-radius: 12px;
+    color: var(--compliance-ink);
+    font: inherit;
+}
+
+.driverComplianceDocuments__search:focus-visible {
+    outline: 2px solid var(--compliance-primary);
+    outline-offset: 2px;
+}
+
 .driverComplianceDocuments__documentList {
     list-style: none;
     margin: 0;

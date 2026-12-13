@@ -4,6 +4,7 @@ import { driverIncidentApi } from '../../../../../lib/api'
 import type { DriverIncidentReportRecord } from '../../../../../lib/api'
 import { useAuth } from '../../../../../contexts/AuthContext'
 import Loader from '../../../../Loader/Loader'
+import ListPagination, { LIST_PAGE_SIZE } from '../../../shared/ListPagination'
 import './AccidentsReports.css'
 
 type IncidentFormState = {
@@ -75,11 +76,30 @@ const BusAssistantAccidentsReportsMenuItem = () => {
     const [selectedFiles, setSelectedFiles] = useState<File[]>([])
     const [imagePreviews, setImagePreviews] = useState<ImagePreview[]>([])
     const [reports, setReports] = useState<DriverIncidentReportRecord[]>([])
+    const [searchTerm, setSearchTerm] = useState('')
+    const [currentPage, setCurrentPage] = useState(1)
     const [isLoadingReports, setIsLoadingReports] = useState(false)
     const [isSubmitting, setIsSubmitting] = useState(false)
     const [errorMessage, setErrorMessage] = useState('')
     const [successMessage, setSuccessMessage] = useState('')
     const fileInputRef = useRef<HTMLInputElement | null>(null)
+    const filteredReports = reports.filter((report) => {
+        const query = searchTerm.trim().toLowerCase()
+        return !query || [
+            report.incidentDate,
+            report.numberPlate,
+            report.pointOfIncident,
+            report.childrenInvolved,
+            report.description,
+            report.actionTaken,
+        ].some((value) => value?.toLowerCase().includes(query))
+    })
+    const pageCount = Math.max(1, Math.ceil(filteredReports.length / LIST_PAGE_SIZE))
+    const visiblePage = Math.min(currentPage, pageCount)
+    const visibleReports = filteredReports.slice(
+        (visiblePage - 1) * LIST_PAGE_SIZE,
+        visiblePage * LIST_PAGE_SIZE
+    )
 
     const assignedNumberPlate = user?.numberPlate?.trim() || ''
 
@@ -430,15 +450,29 @@ const BusAssistantAccidentsReportsMenuItem = () => {
                         <Loader variant="section" label="Loading incident reports" />
                     ) : null}
 
-                    {!isLoadingReports && reports.length === 0 ? (
+                    {!isLoadingReports && reports.length > 0 ? (
+                        <input
+                            type="search"
+                            aria-label="Search incident reports"
+                            placeholder="Search vehicle, location, or description..."
+                            value={searchTerm}
+                            onChange={(event) => {
+                                setSearchTerm(event.target.value)
+                                setCurrentPage(1)
+                            }}
+                            className="driverIncidentReport__historySearch"
+                        />
+                    ) : null}
+
+                    {!isLoadingReports && filteredReports.length === 0 ? (
                         <p className="driverIncidentReport__emptyHint">
-                            No incident reports have been submitted yet.
+                            No incident reports match your search.
                         </p>
                     ) : null}
 
-                    {!isLoadingReports && reports.length > 0 ? (
+                    {!isLoadingReports && filteredReports.length > 0 ? (
                         <ul className="driverIncidentReport__historyList">
-                            {reports.map((report) => (
+                            {visibleReports.map((report) => (
                                 <li key={report.id} className="driverIncidentReport__historyItem">
                                     <div className="driverIncidentReport__historyTop">
                                         <div>
@@ -503,6 +537,14 @@ const BusAssistantAccidentsReportsMenuItem = () => {
                                 </li>
                             ))}
                         </ul>
+                    ) : null}
+                    {!isLoadingReports && filteredReports.length > 0 ? (
+                        <ListPagination
+                            page={visiblePage}
+                            totalItems={filteredReports.length}
+                            onPageChange={setCurrentPage}
+                            itemLabel="incident reports"
+                        />
                     ) : null}
                 </div>
             )}

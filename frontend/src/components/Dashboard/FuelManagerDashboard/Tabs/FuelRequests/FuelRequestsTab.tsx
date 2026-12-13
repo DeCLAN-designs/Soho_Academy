@@ -1,11 +1,13 @@
 import { useState, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { useFuelManagement, type FuelRequest } from '../FuelManagement/FuelManagementContext';
+import ListPagination, { LIST_PAGE_SIZE } from '../../../shared/ListPagination';
 import './FuelRequestsTab.css';
 
 const FuelRequestsTab = () => {
   const { requests, vehicleDetails, loading, approveRequest, rejectRequest } = useFuelManagement();
   const [reqSearch, setReqSearch] = useState('');
+  const [currentPage, setCurrentPage] = useState(1);
   const [statusFilter, setStatusFilter] = useState<'All' | 'Pending' | 'Approved' | 'Rejected' | 'Completed'>('All');
   const [selectedRequest, setSelectedRequest] = useState<FuelRequest | null>(null);
   const [rejectReason, setRejectReason] = useState('');
@@ -44,6 +46,12 @@ const FuelRequestsTab = () => {
     
     return filtered;
   }, [requests, reqSearch, statusFilter, vehicleDetails]);
+  const pageCount = Math.max(1, Math.ceil(filteredRequests.length / LIST_PAGE_SIZE));
+  const visiblePage = Math.min(currentPage, pageCount);
+  const visibleRequests = filteredRequests.slice(
+    (visiblePage - 1) * LIST_PAGE_SIZE,
+    visiblePage * LIST_PAGE_SIZE
+  );
 
   const handleApprove = async (req: FuelRequest) => {
     try {
@@ -85,13 +93,19 @@ const FuelRequestsTab = () => {
             className="fuel-search-input"
             placeholder="Search plate, requested by, ID…" 
             value={reqSearch} 
-            onChange={e => setReqSearch(e.target.value)} 
+            onChange={e => {
+              setReqSearch(e.target.value);
+              setCurrentPage(1);
+            }}
           />
         </div>
         <select 
           className="fuel-filter-select"
           value={statusFilter} 
-          onChange={e => setStatusFilter(e.target.value as any)}
+          onChange={e => {
+            setStatusFilter(e.target.value as typeof statusFilter);
+            setCurrentPage(1);
+          }}
         >
           <option value="All">All Status</option>
           <option value="Pending">Pending</option>
@@ -126,7 +140,7 @@ const FuelRequestsTab = () => {
                 <td colSpan={9} className="fuel-empty-state">No records found.</td>
               </tr>
             ) : (
-              filteredRequests.map(r => (
+              visibleRequests.map(r => (
                 <tr key={r.id}>
                   <td>#{r.id}</td>
                   <td>
@@ -167,6 +181,12 @@ const FuelRequestsTab = () => {
           </tbody>
         </table>
       </div>
+      <ListPagination
+        page={visiblePage}
+        totalItems={filteredRequests.length}
+        onPageChange={setCurrentPage}
+        itemLabel="fuel requests"
+      />
 
       {showRejectModal && selectedRequest && (
         createPortal(<div className="fuel-modal-overlay" onClick={closeRejectModal}>

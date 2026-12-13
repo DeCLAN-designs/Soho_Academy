@@ -7,6 +7,7 @@ import {
     type UpdateStaffAttendancePayload,
 } from '../../../lib/api'
 import Loader from '../../Loader/Loader'
+import ListPagination, { LIST_PAGE_SIZE } from './ListPagination'
 import './StaffAttendancePanel.css'
 
 type StaffAttendancePanelProps = {
@@ -37,6 +38,8 @@ export const StaffAttendancePanel = ({ roleLabel }: StaffAttendancePanelProps) =
     const [trips, setTrips] = useState<StaffTripRecord[]>([])
     const [selectedTripId, setSelectedTripId] = useState<number | null>(null)
     const [attendance, setAttendance] = useState<StaffAttendanceRecord[]>([])
+    const [searchTerm, setSearchTerm] = useState('')
+    const [currentPage, setCurrentPage] = useState(1)
     const [summary, setSummary] = useState<StaffAttendanceSummary | null>(null)
     const [isLoading, setIsLoading] = useState(true)
     const [isRefreshing, setIsRefreshing] = useState(false)
@@ -47,6 +50,26 @@ export const StaffAttendancePanel = ({ roleLabel }: StaffAttendancePanelProps) =
     const selectedTrip = useMemo(
         () => trips.find((trip) => trip.id === selectedTripId) || null,
         [trips, selectedTripId]
+    )
+
+    const filteredAttendance = useMemo(() => {
+        const query = searchTerm.trim().toLowerCase()
+        if (!query) return attendance
+        return attendance.filter((record) =>
+            [
+                record.student_name,
+                record.admission_number,
+                record.stop_name,
+                record.boarding_status,
+                record.dropoff_status,
+            ].some((value) => value?.toLowerCase().includes(query))
+        )
+    }, [attendance, searchTerm])
+    const pageCount = Math.max(1, Math.ceil(filteredAttendance.length / LIST_PAGE_SIZE))
+    const visiblePage = Math.min(currentPage, pageCount)
+    const visibleAttendance = filteredAttendance.slice(
+        (visiblePage - 1) * LIST_PAGE_SIZE,
+        visiblePage * LIST_PAGE_SIZE
     )
 
     const loadTrips = async (withLoader = true) => {
@@ -203,7 +226,11 @@ export const StaffAttendancePanel = ({ roleLabel }: StaffAttendancePanelProps) =
                                         ? 'staffAttendance__tripTab staffAttendance__tripTab--active'
                                         : 'staffAttendance__tripTab'
                                 }
-                                onClick={() => setSelectedTripId(trip.id)}
+                                onClick={() => {
+                                    setSelectedTripId(trip.id)
+                                    setSearchTerm('')
+                                    setCurrentPage(1)
+                                }}
                             >
                                 <strong>{trip.tripType} Trip</strong>
                                 <span>
@@ -259,6 +286,20 @@ export const StaffAttendancePanel = ({ roleLabel }: StaffAttendancePanelProps) =
                         </div>
                     ) : null}
 
+                    <div className="staffAttendance__search">
+                        <label htmlFor="staff-attendance-search">Search students</label>
+                        <input
+                            id="staff-attendance-search"
+                            type="search"
+                            value={searchTerm}
+                            onChange={(event) => {
+                                setSearchTerm(event.target.value)
+                                setCurrentPage(1)
+                            }}
+                            placeholder="Name, admission number, stop, or status..."
+                        />
+                    </div>
+
                     <div className="staffAttendance__tableWrap">
                         <table className="staffAttendance__table">
                             <thead>
@@ -273,14 +314,16 @@ export const StaffAttendancePanel = ({ roleLabel }: StaffAttendancePanelProps) =
                                 </tr>
                             </thead>
                             <tbody>
-                                {attendance.length === 0 ? (
+                                {filteredAttendance.length === 0 ? (
                                     <tr>
                                         <td colSpan={7} className="staffAttendance__emptyCell">
-                                            No students on this trip yet.
+                                            {attendance.length === 0
+                                                ? 'No students on this trip yet.'
+                                                : 'No students match your search.'}
                                         </td>
                                     </tr>
                                 ) : (
-                                    attendance.map((record) => (
+                                    visibleAttendance.map((record) => (
                                         <tr key={record.id}>
                                             <td>
                                                 <strong>{record.student_name}</strong>
@@ -335,6 +378,12 @@ export const StaffAttendancePanel = ({ roleLabel }: StaffAttendancePanelProps) =
                             </tbody>
                         </table>
                     </div>
+                    <ListPagination
+                        page={visiblePage}
+                        totalItems={filteredAttendance.length}
+                        onPageChange={setCurrentPage}
+                        itemLabel="students"
+                    />
                 </>
             )}
         </section>

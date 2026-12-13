@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
+import ListPagination, { LIST_PAGE_SIZE } from '../../../../shared/ListPagination';
 import './ComplianceReports.css';
 
 interface DocumentStatus {
@@ -33,6 +34,10 @@ const ComplianceReports = () => {
   const [documentStatus, setDocumentStatus] = useState<DocumentStatus[]>([]);
   const [expiringSoon, setExpiringSoon] = useState<ExpiringDocument[]>([]);
   const [complianceAudits, setComplianceAudits] = useState<ComplianceAudit[]>([]);
+  const [expiringSearch, setExpiringSearch] = useState('');
+  const [expiringPage, setExpiringPage] = useState(1);
+  const [auditSearch, setAuditSearch] = useState('');
+  const [auditPage, setAuditPage] = useState(1);
 
   useEffect(() => {
     fetchReports();
@@ -94,6 +99,38 @@ const ComplianceReports = () => {
     return diffDays;
   };
 
+  const filteredExpiring = expiringSoon.filter(document => {
+    const query = expiringSearch.trim().toLowerCase();
+    return !query || [
+      document.document_type,
+      document.number_plate,
+      document.firstName,
+      document.lastName,
+      document.expiry_date,
+    ].some(value => value?.toLowerCase().includes(query));
+  });
+  const expiringPageCount = Math.max(1, Math.ceil(filteredExpiring.length / LIST_PAGE_SIZE));
+  const visibleExpiringPage = Math.min(expiringPage, expiringPageCount);
+  const visibleExpiring = filteredExpiring.slice(
+    (visibleExpiringPage - 1) * LIST_PAGE_SIZE,
+    visibleExpiringPage * LIST_PAGE_SIZE
+  );
+  const filteredAudits = complianceAudits.filter(audit => {
+    const query = auditSearch.trim().toLowerCase();
+    return !query || [
+      audit.domain,
+      audit.entityType,
+      audit.action,
+      String(audit.count),
+    ].some(value => value?.toLowerCase().includes(query));
+  });
+  const auditPageCount = Math.max(1, Math.ceil(filteredAudits.length / LIST_PAGE_SIZE));
+  const visibleAuditPage = Math.min(auditPage, auditPageCount);
+  const visibleAudits = filteredAudits.slice(
+    (visibleAuditPage - 1) * LIST_PAGE_SIZE,
+    visibleAuditPage * LIST_PAGE_SIZE
+  );
+
   if (loading) return <div className="loading">Loading compliance reports...</div>;
   if (error) return <div className="error">{error}</div>;
 
@@ -147,7 +184,18 @@ const ComplianceReports = () => {
 
       <div className="expiring-soon">
         <h3>Documents Expiring Soon (Within 30 Days)</h3>
-        {expiringSoon.length === 0 ? (
+        <input
+          type="search"
+          className="list-report-search"
+          placeholder="Search document, vehicle, or uploader..."
+          aria-label="Search expiring documents"
+          value={expiringSearch}
+          onChange={event => {
+            setExpiringSearch(event.target.value);
+            setExpiringPage(1);
+          }}
+        />
+        {filteredExpiring.length === 0 ? (
           <div className="no-data">No documents expiring soon</div>
         ) : (
           <table>
@@ -161,7 +209,7 @@ const ComplianceReports = () => {
               </tr>
             </thead>
             <tbody>
-              {expiringSoon.map((doc, idx) => {
+              {visibleExpiring.map((doc, idx) => {
                 const daysUntil = getDaysUntilExpiry(doc.expiry_date);
                 return (
                   <tr key={idx}>
@@ -180,11 +228,28 @@ const ComplianceReports = () => {
             </tbody>
           </table>
         )}
+        <ListPagination
+          page={visibleExpiringPage}
+          totalItems={filteredExpiring.length}
+          onPageChange={setExpiringPage}
+          itemLabel="documents"
+        />
       </div>
 
       <div className="compliance-audits">
         <h3>Compliance Audit Logs</h3>
-        {complianceAudits.length === 0 ? (
+        <input
+          type="search"
+          className="list-report-search"
+          placeholder="Search domain, entity, or action..."
+          aria-label="Search compliance audit logs"
+          value={auditSearch}
+          onChange={event => {
+            setAuditSearch(event.target.value);
+            setAuditPage(1);
+          }}
+        />
+        {filteredAudits.length === 0 ? (
           <div className="no-data">No compliance audit data available</div>
         ) : (
           <table>
@@ -198,7 +263,7 @@ const ComplianceReports = () => {
               </tr>
             </thead>
             <tbody>
-              {complianceAudits.map((audit, idx) => (
+              {visibleAudits.map((audit, idx) => (
                 <tr key={idx}>
                   <td>{audit.domain}</td>
                   <td>{audit.entityType}</td>
@@ -210,6 +275,12 @@ const ComplianceReports = () => {
             </tbody>
           </table>
         )}
+        <ListPagination
+          page={visibleAuditPage}
+          totalItems={filteredAudits.length}
+          onPageChange={setAuditPage}
+          itemLabel="audit records"
+        />
       </div>
     </div>
   );

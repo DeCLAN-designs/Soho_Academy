@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
+import ListPagination, { LIST_PAGE_SIZE } from '../../../../shared/ListPagination';
 import './StaffReports.css';
 
 interface StaffStat {
@@ -33,6 +34,10 @@ const StaffReports = () => {
   const [staffStats, setStaffStats] = useState<StaffStat[]>([]);
   const [staffAttendance, setStaffAttendance] = useState<StaffAttendance[]>([]);
   const [staffIncidents, setStaffIncidents] = useState<StaffIncident[]>([]);
+  const [attendanceSearch, setAttendanceSearch] = useState('');
+  const [attendancePage, setAttendancePage] = useState(1);
+  const [incidentSearch, setIncidentSearch] = useState('');
+  const [incidentPage, setIncidentPage] = useState(1);
 
   useEffect(() => {
     fetchReports();
@@ -96,6 +101,35 @@ const StaffReports = () => {
     URL.revokeObjectURL(url);
   };
 
+  const filteredAttendance = staffAttendance.filter(staff => {
+    const query = attendanceSearch.trim().toLowerCase();
+    return !query || [
+      staff.firstName,
+      staff.lastName,
+      staff.role,
+    ].some(value => value.toLowerCase().includes(query));
+  });
+  const attendancePageCount = Math.max(1, Math.ceil(filteredAttendance.length / LIST_PAGE_SIZE));
+  const visibleAttendancePage = Math.min(attendancePage, attendancePageCount);
+  const visibleAttendance = filteredAttendance.slice(
+    (visibleAttendancePage - 1) * LIST_PAGE_SIZE,
+    visibleAttendancePage * LIST_PAGE_SIZE
+  );
+  const filteredIncidents = staffIncidents.filter(staff => {
+    const query = incidentSearch.trim().toLowerCase();
+    return !query || [
+      staff.firstName,
+      staff.lastName,
+      staff.role,
+    ].some(value => value.toLowerCase().includes(query));
+  });
+  const incidentPageCount = Math.max(1, Math.ceil(filteredIncidents.length / LIST_PAGE_SIZE));
+  const visibleIncidentPage = Math.min(incidentPage, incidentPageCount);
+  const visibleIncidents = filteredIncidents.slice(
+    (visibleIncidentPage - 1) * LIST_PAGE_SIZE,
+    visibleIncidentPage * LIST_PAGE_SIZE
+  );
+
   if (loading) return <div className="loading">Loading staff reports...</div>;
   if (error) return <div className="error">{error}</div>;
 
@@ -152,7 +186,18 @@ const StaffReports = () => {
 
       <div className="staff-attendance">
         <h3>Staff Attendance</h3>
-        {staffAttendance.length === 0 ? (
+        <input
+          type="search"
+          className="list-report-search"
+          placeholder="Search staff member or role..."
+          aria-label="Search staff attendance"
+          value={attendanceSearch}
+          onChange={event => {
+            setAttendanceSearch(event.target.value);
+            setAttendancePage(1);
+          }}
+        />
+        {filteredAttendance.length === 0 ? (
           <div className="no-data">No attendance data available</div>
         ) : (
           <table>
@@ -166,7 +211,7 @@ const StaffReports = () => {
               </tr>
             </thead>
             <tbody>
-              {staffAttendance.map((staff, idx) => (
+              {visibleAttendance.map((staff, idx) => (
                 <tr key={idx}>
                   <td>{staff.firstName} {staff.lastName}</td>
                   <td>{staff.role}</td>
@@ -182,11 +227,28 @@ const StaffReports = () => {
             </tbody>
           </table>
         )}
+        <ListPagination
+          page={visibleAttendancePage}
+          totalItems={filteredAttendance.length}
+          onPageChange={setAttendancePage}
+          itemLabel="staff records"
+        />
       </div>
 
       <div className="staff-incidents">
         <h3>Staff Incidents</h3>
-        {staffIncidents.length === 0 ? (
+        <input
+          type="search"
+          className="list-report-search"
+          placeholder="Search staff member or role..."
+          aria-label="Search staff incidents"
+          value={incidentSearch}
+          onChange={event => {
+            setIncidentSearch(event.target.value);
+            setIncidentPage(1);
+          }}
+        />
+        {filteredIncidents.length === 0 ? (
           <div className="no-data">No incident data available</div>
         ) : (
           <table>
@@ -198,7 +260,7 @@ const StaffReports = () => {
               </tr>
             </thead>
             <tbody>
-              {staffIncidents.map((staff, idx) => (
+              {visibleIncidents.map((staff, idx) => (
                 <tr key={idx}>
                   <td>{staff.firstName} {staff.lastName}</td>
                   <td>{staff.role}</td>
@@ -212,6 +274,12 @@ const StaffReports = () => {
             </tbody>
           </table>
         )}
+        <ListPagination
+          page={visibleIncidentPage}
+          totalItems={filteredIncidents.length}
+          onPageChange={setIncidentPage}
+          itemLabel="incident records"
+        />
       </div>
     </div>
   );

@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
+import ListPagination, { LIST_PAGE_SIZE } from '../../../../shared/ListPagination';
 import './OperationalReports.css';
 
 interface TripStats {
@@ -30,6 +31,8 @@ const OperationalReports = () => {
   const [tripStats, setTripStats] = useState<TripStats | null>(null);
   const [attendanceStats, setAttendanceStats] = useState<AttendanceStats | null>(null);
   const [routePerformance, setRoutePerformance] = useState<RoutePerformance[]>([]);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [currentPage, setCurrentPage] = useState(1);
 
   useEffect(() => {
     fetchReports();
@@ -86,6 +89,17 @@ const OperationalReports = () => {
     a.click();
     URL.revokeObjectURL(url);
   };
+
+  const filteredRoutes = routePerformance.filter(route => {
+    const query = searchTerm.trim().toLowerCase();
+    return !query || route.route_name.toLowerCase().includes(query);
+  });
+  const pageCount = Math.max(1, Math.ceil(filteredRoutes.length / LIST_PAGE_SIZE));
+  const visiblePage = Math.min(currentPage, pageCount);
+  const visibleRoutes = filteredRoutes.slice(
+    (visiblePage - 1) * LIST_PAGE_SIZE,
+    visiblePage * LIST_PAGE_SIZE
+  );
 
   if (loading) return <div className="loading">Loading operational reports...</div>;
   if (error) return <div className="error">{error}</div>;
@@ -157,7 +171,18 @@ const OperationalReports = () => {
 
       <div className="route-performance">
         <h3>Route Performance</h3>
-        {routePerformance.length === 0 ? (
+        <input
+          type="search"
+          className="list-report-search"
+          placeholder="Search routes..."
+          aria-label="Search route performance"
+          value={searchTerm}
+          onChange={event => {
+            setSearchTerm(event.target.value);
+            setCurrentPage(1);
+          }}
+        />
+        {filteredRoutes.length === 0 ? (
           <div className="no-data">No route performance data available</div>
         ) : (
           <table>
@@ -169,7 +194,7 @@ const OperationalReports = () => {
               </tr>
             </thead>
             <tbody>
-              {routePerformance.map((route, idx) => (
+              {visibleRoutes.map((route, idx) => (
                 <tr key={idx}>
                   <td>{route.route_name}</td>
                   <td>{route.trip_count}</td>
@@ -179,6 +204,12 @@ const OperationalReports = () => {
             </tbody>
           </table>
         )}
+        <ListPagination
+          page={visiblePage}
+          totalItems={filteredRoutes.length}
+          onPageChange={setCurrentPage}
+          itemLabel="routes"
+        />
       </div>
     </div>
   );

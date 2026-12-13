@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { fuelMaintenanceApi, type FuelMaintenanceRequestRecord } from '../../../../../../lib/api'
 import Loader from '../../../../../Loader/Loader'
+import ListPagination, { LIST_PAGE_SIZE } from '../../../../shared/ListPagination'
 
 type DashboardData = {
     pendingRequests: FuelMaintenanceRequestRecord[]
@@ -17,6 +18,8 @@ const FuelRequests = () => {
     const [confirmationStatus, setConfirmationStatus] = useState<'Approved' | 'Rejected'>('Approved')
     const [errorMessage, setErrorMessage] = useState('')
     const [successMessage, setSuccessMessage] = useState('')
+    const [searchTerm, setSearchTerm] = useState('')
+    const [currentPage, setCurrentPage] = useState(1)
 
     const fetchData = async () => {
         try {
@@ -89,6 +92,24 @@ const FuelRequests = () => {
 
     if (!dashboardData) return null;
 
+    const filteredPendingRequests = dashboardData.pendingRequests.filter((request) => {
+        const query = searchTerm.trim().toLowerCase()
+        return !query || [
+            request.numberPlate,
+            request.requestedBy,
+            request.requestType,
+            request.category,
+            request.description,
+            String(request.id),
+        ].some((value) => value?.toLowerCase().includes(query))
+    })
+    const pageCount = Math.max(1, Math.ceil(filteredPendingRequests.length / LIST_PAGE_SIZE))
+    const visiblePage = Math.min(currentPage, pageCount)
+    const visiblePendingRequests = filteredPendingRequests.slice(
+        (visiblePage - 1) * LIST_PAGE_SIZE,
+        visiblePage * LIST_PAGE_SIZE
+    )
+
     return (
         <div>
             {successMessage && <div className="successBanner">{successMessage}</div>}
@@ -96,12 +117,30 @@ const FuelRequests = () => {
                             <div className="fuelMaintenanceSection">
                     <div className="requestsList">
                         <h3>Pending Requests</h3>
+                        <input
+                            type="search"
+                            aria-label="Search pending fuel requests"
+                            placeholder="Search plate, requester, type, or category..."
+                            value={searchTerm}
+                            onChange={(event) => {
+                                setSearchTerm(event.target.value)
+                                setCurrentPage(1)
+                            }}
+                            style={{
+                                width: '100%',
+                                maxWidth: '420px',
+                                padding: '0.65rem 0.75rem',
+                                marginBottom: '1rem',
+                                border: '1px solid #c7ccd2',
+                                borderRadius: '0.5rem',
+                            }}
+                        />
 
-                        {dashboardData.pendingRequests.length === 0 ? (
+                        {filteredPendingRequests.length === 0 ? (
                             <p className="emptyState">No pending fuel/maintenance requests</p>
                         ) : (
                             <div className="requestsTable">
-                                {dashboardData.pendingRequests.map((request) => (
+                                {visiblePendingRequests.map((request) => (
                                     <div
                                         key={request.id}
                                         className={`requestCard ${
@@ -136,6 +175,12 @@ const FuelRequests = () => {
                                 ))}
                             </div>
                         )}
+                        <ListPagination
+                            page={visiblePage}
+                            totalItems={filteredPendingRequests.length}
+                            onPageChange={setCurrentPage}
+                            itemLabel="pending requests"
+                        />
                     </div>
 
                     {selectedRequest && (

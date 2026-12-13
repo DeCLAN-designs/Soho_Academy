@@ -9,6 +9,7 @@ import type {
 } from '../../../lib/api'
 import type { DashboardRoleConfig } from '../dashboard.types'
 import Loader from '../../Loader/Loader'
+import ListPagination, { LIST_PAGE_SIZE } from '../shared/ListPagination'
 import './SchoolAdminDashboard.css'
 
 type SchoolAdminDashboardProps = {
@@ -146,6 +147,8 @@ const SchoolAdminDashboard = ({ activeSection }: SchoolAdminDashboardProps) => {
     const [isSubmitting, setIsSubmitting] = useState(false)
     const [errorMessage, setErrorMessage] = useState('')
     const [successMessage, setSuccessMessage] = useState('')
+    const [listSearch, setListSearch] = useState('')
+    const [listPage, setListPage] = useState(1)
 
     const [admissionForm, setAdmissionForm] = useState(initialAdmissionForm)
     const [contactForm, setContactForm] = useState(initialContactForm)
@@ -157,6 +160,52 @@ const SchoolAdminDashboard = ({ activeSection }: SchoolAdminDashboardProps) => {
     const activeStudents = dashboardData?.admissions || []
     const withdrawnStudents = dashboardData?.withdrawals || []
     const parentContactChanges = dashboardData?.parentContactChanges || []
+
+    useEffect(() => {
+        setListPage(1)
+    }, [activeSection])
+
+    const searchMatches = (values: Array<string | null | undefined>) => {
+        const query = listSearch.trim().toLowerCase()
+        return !query || values.some((value) => value?.toLowerCase().includes(query))
+    }
+
+    const filteredAdmissions = activeStudents.filter((student) =>
+        searchMatches([
+            getStudentLabel(student),
+            student.grade,
+            student.stream,
+            student.parentContact,
+        ])
+    )
+    const filteredContactChanges = parentContactChanges.filter((change) =>
+        searchMatches([
+            change.studentName,
+            change.previousContact,
+            change.newContact,
+            formatDate(change.changedAt),
+        ])
+    )
+    const filteredWithdrawals = withdrawnStudents.filter((student) =>
+        searchMatches([
+            getStudentLabel(student),
+            student.withdrawalDate,
+            student.withdrawalReason,
+        ])
+    )
+    const filteredStudents = students.filter((student) =>
+        searchMatches([
+            getStudentLabel(student),
+            student.grade,
+            student.stream,
+            student.status,
+        ])
+    )
+
+    const getPage = (totalItems: number) =>
+        Math.min(listPage, Math.max(1, Math.ceil(totalItems / LIST_PAGE_SIZE)))
+    const paginate = <T,>(items: T[], page = getPage(items.length)) =>
+        items.slice((page - 1) * LIST_PAGE_SIZE, page * LIST_PAGE_SIZE)
 
     const studentMap = useMemo(() => {
         const entries = students.map((student) => [student.id, student] as const)
@@ -556,16 +605,33 @@ const SchoolAdminDashboard = ({ activeSection }: SchoolAdminDashboardProps) => {
 
             <div className="schoolAdminRecords">
                 <h3>Active Admissions</h3>
+                <input
+                    className="schoolAdminRecordsSearch"
+                    type="search"
+                    aria-label="Search active admissions"
+                    placeholder="Search students..."
+                    value={listSearch}
+                    onChange={(event) => {
+                        setListSearch(event.target.value)
+                        setListPage(1)
+                    }}
+                />
                 <ul>
-	                    {activeStudents.map((student) => (
+	                    {paginate(filteredAdmissions).map((student) => (
 	                        <li key={student.id}>
 	                            <span>{getStudentLabel(student)}</span>
 	                            <span>{student.grade} {student.stream}</span>
 	                            <span>{student.parentContact}</span>
 	                        </li>
 	                    ))}
-                    {activeStudents.length === 0 ? <li>No active admissions available.</li> : null}
+                    {filteredAdmissions.length === 0 ? <li>No active admissions match your search.</li> : null}
                 </ul>
+                <ListPagination
+                    page={getPage(filteredAdmissions.length)}
+                    totalItems={filteredAdmissions.length}
+                    onPageChange={setListPage}
+                    itemLabel="admissions"
+                />
             </div>
         </div>
     )
@@ -689,8 +755,19 @@ const SchoolAdminDashboard = ({ activeSection }: SchoolAdminDashboardProps) => {
 
             <div className="schoolAdminRecords">
                 <h3>Contact Change History</h3>
+                <input
+                    className="schoolAdminRecordsSearch"
+                    type="search"
+                    aria-label="Search contact changes"
+                    placeholder="Search student or contact..."
+                    value={listSearch}
+                    onChange={(event) => {
+                        setListSearch(event.target.value)
+                        setListPage(1)
+                    }}
+                />
                 <ul>
-                    {parentContactChanges.map((change) => (
+                    {paginate(filteredContactChanges).map((change) => (
                         <li key={change.id}>
                             <span>{change.studentName}</span>
                             <span>
@@ -701,8 +778,14 @@ const SchoolAdminDashboard = ({ activeSection }: SchoolAdminDashboardProps) => {
                             <span>{formatDate(change.changedAt)}</span>
                         </li>
                     ))}
-                    {parentContactChanges.length === 0 ? <li>No parent contact changes recorded.</li> : null}
+                    {filteredContactChanges.length === 0 ? <li>No contact changes match your search.</li> : null}
                 </ul>
+                <ListPagination
+                    page={getPage(filteredContactChanges.length)}
+                    totalItems={filteredContactChanges.length}
+                    onPageChange={setListPage}
+                    itemLabel="contact changes"
+                />
             </div>
         </div>
     )
@@ -772,16 +855,33 @@ const SchoolAdminDashboard = ({ activeSection }: SchoolAdminDashboardProps) => {
 
             <div className="schoolAdminRecords">
                 <h3>Withdrawn Students</h3>
+                <input
+                    className="schoolAdminRecordsSearch"
+                    type="search"
+                    aria-label="Search withdrawn students"
+                    placeholder="Search students..."
+                    value={listSearch}
+                    onChange={(event) => {
+                        setListSearch(event.target.value)
+                        setListPage(1)
+                    }}
+                />
                 <ul>
-                    {withdrawnStudents.map((student) => (
+                    {paginate(filteredWithdrawals).map((student) => (
                         <li key={student.id}>
                             <span>{getStudentLabel(student)}</span>
                             <span>{formatDate(student.withdrawalDate)}</span>
                             <span>{student.withdrawalReason || '-'}</span>
                         </li>
                     ))}
-                    {withdrawnStudents.length === 0 ? <li>No withdrawn students recorded.</li> : null}
+                    {filteredWithdrawals.length === 0 ? <li>No withdrawn students match your search.</li> : null}
                 </ul>
+                <ListPagination
+                    page={getPage(filteredWithdrawals.length)}
+                    totalItems={filteredWithdrawals.length}
+                    onPageChange={setListPage}
+                    itemLabel="withdrawals"
+                />
             </div>
         </div>
     )
@@ -928,16 +1028,33 @@ const SchoolAdminDashboard = ({ activeSection }: SchoolAdminDashboardProps) => {
 
             <div className="schoolAdminRecords">
                 <h3>Student Master Data List</h3>
+                <input
+                    className="schoolAdminRecordsSearch"
+                    type="search"
+                    aria-label="Search student master data"
+                    placeholder="Search students..."
+                    value={listSearch}
+                    onChange={(event) => {
+                        setListSearch(event.target.value)
+                        setListPage(1)
+                    }}
+                />
                 <ul>
-	                    {students.map((student) => (
+	                    {paginate(filteredStudents).map((student) => (
 	                        <li key={student.id}>
 	                            <span>{getStudentLabel(student)}</span>
 	                            <span>{student.grade} {student.stream}</span>
 	                            <span>{student.status}</span>
 	                        </li>
 	                    ))}
-                    {students.length === 0 ? <li>No students found in master data.</li> : null}
+                    {filteredStudents.length === 0 ? <li>No students match your search.</li> : null}
                 </ul>
+                <ListPagination
+                    page={getPage(filteredStudents.length)}
+                    totalItems={filteredStudents.length}
+                    onPageChange={setListPage}
+                    itemLabel="students"
+                />
             </div>
         </div>
     )
