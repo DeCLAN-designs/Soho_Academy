@@ -9,7 +9,7 @@ const isTransportDay = async (dateStr) => {
 
   // 1. Holiday overrides (explicit single-day override)
   const [holidayRows] = await pool.query(
-    'SELECT * FROM holiday_overrides WHERE date = ? LIMIT 1',
+    'SELECT * FROM holiday_overrides WHERE override_date = ? LIMIT 1',
     [date]
   );
   if (holidayRows.length > 0) {
@@ -18,7 +18,7 @@ const isTransportDay = async (dateStr) => {
 
   // 2. Special transport days (make-up days)
   const [specialRows] = await pool.query(
-    'SELECT * FROM special_transport_days WHERE date = ? LIMIT 1',
+    'SELECT * FROM special_transport_days WHERE special_date = ? LIMIT 1',
     [date]
   );
   if (specialRows.length > 0) {
@@ -326,22 +326,22 @@ const listHolidayOverrides = async ({ startDate, endDate } = {}) => {
   const params = [];
 
   if (startDate) {
-    query += ' WHERE date >= ?';
+    query += ' WHERE override_date >= ?';
     params.push(startDate);
   }
   if (endDate) {
-    query += startDate ? ' AND date <= ?' : ' WHERE date <= ?';
+    query += startDate ? ' AND override_date <= ?' : ' WHERE override_date <= ?';
     params.push(endDate);
   }
 
-  query += ' ORDER BY date ASC';
+  query += ' ORDER BY override_date ASC';
   const [rows] = await pool.query(query, params);
   return rows;
 };
 
 const getHolidayOverride = async (date) => {
   const [rows] = await pool.query(
-    'SELECT * FROM holiday_overrides WHERE date = ? LIMIT 1',
+    'SELECT * FROM holiday_overrides WHERE override_date = ? LIMIT 1',
     [date]
   );
   return rows[0] || null;
@@ -349,7 +349,7 @@ const getHolidayOverride = async (date) => {
 
 const createHolidayOverride = async ({ date, transportEnabled = false, reason }) => {
   const [result] = await pool.query(
-    'INSERT INTO holiday_overrides (date, transport_enabled, reason) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE transport_enabled = VALUES(transport_enabled), reason = VALUES(reason)',
+    'INSERT INTO holiday_overrides (override_date, transport_enabled, reason) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE transport_enabled = VALUES(transport_enabled), reason = VALUES(reason)',
     [date, transportEnabled ? 1 : 0, reason || null]
   );
   return getHolidayOverride(date);
@@ -372,7 +372,7 @@ const updateHolidayOverride = async (date, { transportEnabled, reason }) => {
 
   values.push(date);
   await pool.query(
-    `UPDATE holiday_overrides SET ${updates.join(', ')} WHERE date = ?`,
+    `UPDATE holiday_overrides SET ${updates.join(', ')} WHERE override_date = ?`,
     values
   );
   return getHolidayOverride(date);
@@ -380,7 +380,7 @@ const updateHolidayOverride = async (date, { transportEnabled, reason }) => {
 
 const deleteHolidayOverride = async (date) => {
   await pool.query(
-    'DELETE FROM holiday_overrides WHERE date = ?',
+    'DELETE FROM holiday_overrides WHERE override_date = ?',
     [date]
   );
   return { message: 'Holiday override deleted successfully' };
@@ -393,22 +393,22 @@ const listSpecialTransportDays = async ({ startDate, endDate } = {}) => {
   const params = [];
 
   if (startDate) {
-    query += ' WHERE date >= ?';
+    query += ' WHERE special_date >= ?';
     params.push(startDate);
   }
   if (endDate) {
-    query += startDate ? ' AND date <= ?' : ' WHERE date <= ?';
+    query += startDate ? ' AND special_date <= ?' : ' WHERE special_date <= ?';
     params.push(endDate);
   }
 
-  query += ' ORDER BY date ASC';
+  query += ' ORDER BY special_date ASC';
   const [rows] = await pool.query(query, params);
   return rows;
 };
 
 const getSpecialTransportDay = async (date) => {
   const [rows] = await pool.query(
-    'SELECT * FROM special_transport_days WHERE date = ? LIMIT 1',
+    'SELECT * FROM special_transport_days WHERE special_date = ? LIMIT 1',
     [date]
   );
   return rows[0] || null;
@@ -416,7 +416,7 @@ const getSpecialTransportDay = async (date) => {
 
 const createSpecialTransportDay = async ({ date, transportEnabled = true, reason }) => {
   const [result] = await pool.query(
-    'INSERT INTO special_transport_days (date, transport_enabled, reason) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE transport_enabled = VALUES(transport_enabled), reason = VALUES(reason)',
+    'INSERT INTO special_transport_days (special_date, transport_enabled, reason) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE transport_enabled = VALUES(transport_enabled), reason = VALUES(reason)',
     [date, transportEnabled ? 1 : 0, reason || null]
   );
   return getSpecialTransportDay(date);
@@ -439,7 +439,7 @@ const updateSpecialTransportDay = async (date, { transportEnabled, reason }) => 
 
   values.push(date);
   await pool.query(
-    `UPDATE special_transport_days SET ${updates.join(', ')} WHERE date = ?`,
+    `UPDATE special_transport_days SET ${updates.join(', ')} WHERE special_date = ?`,
     values
   );
   return getSpecialTransportDay(date);
@@ -447,7 +447,7 @@ const updateSpecialTransportDay = async (date, { transportEnabled, reason }) => 
 
 const deleteSpecialTransportDay = async (date) => {
   await pool.query(
-    'DELETE FROM special_transport_days WHERE date = ?',
+    'DELETE FROM special_transport_days WHERE special_date = ?',
     [date]
   );
   return { message: 'Special transport day deleted successfully' };

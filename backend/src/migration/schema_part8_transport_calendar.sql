@@ -58,7 +58,7 @@ CREATE TABLE IF NOT EXISTS transport_calendar_events (
 
 CREATE TABLE IF NOT EXISTS holiday_overrides (
   id INT AUTO_INCREMENT PRIMARY KEY,
-  date DATE NOT NULL UNIQUE,
+  override_date DATE NOT NULL UNIQUE,
   name VARCHAR(255) NOT NULL,
   reason TEXT,
   transport_enabled TINYINT(1) DEFAULT 0,
@@ -69,7 +69,7 @@ CREATE TABLE IF NOT EXISTS holiday_overrides (
 
 CREATE TABLE IF NOT EXISTS special_transport_days (
   id INT AUTO_INCREMENT PRIMARY KEY,
-  date DATE NOT NULL UNIQUE,
+  special_date DATE NOT NULL UNIQUE,
   name VARCHAR(255) NOT NULL,
   transport_enabled TINYINT(1) DEFAULT 1,
   description TEXT,
@@ -92,5 +92,5 @@ CREATE TABLE IF NOT EXISTS trip_generation_rules (
 CREATE INDEX idx_academic_years_range ON academic_years (start_date, end_date);
 CREATE INDEX idx_terms_range ON academic_terms (start_date, end_date);
 CREATE INDEX idx_calendar_events_dates ON transport_calendar_events (start_date, end_date);
-CREATE INDEX idx_holiday_overrides_date ON holiday_overrides (date);
-CREATE INDEX idx_special_transport_days_date ON special_transport_days (date);
+CREATE INDEX idx_holiday_overrides_date ON holiday_overrides (override_date);
+CREATE INDEX idx_special_transport_days_date ON special_transport_days (special_date);
