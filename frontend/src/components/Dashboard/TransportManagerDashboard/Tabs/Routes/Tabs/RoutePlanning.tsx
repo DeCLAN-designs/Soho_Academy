@@ -10,6 +10,7 @@ import './RoutePlanning.css';
 type RouteStatus = 'Active' | 'Inactive' | 'Draft';
 type ModalType =
   | 'create'
+  | 'bulkCreate'
   | 'view'
   | 'edit'
   | 'assign'
@@ -218,6 +219,8 @@ const RoutePlanning: React.FC<RoutePlanningProps> = ({ section }) => {
   const [activeMenu, setActiveMenu] = useState<number | null>(null);
 
   const [form, setForm] = useState<RouteFormData>(EMPTY_FORM);
+  const [bulkForms, setBulkForms] = useState<RouteFormData[]>([EMPTY_FORM]);
+  const [bulkErrors, setBulkErrors] = useState<string[]>([]);
   const [formErrors, setFormErrors] = useState<FormErrors>({});
   const [saveError, setSaveError] = useState<string | null>(null);
   const [assignForm, setAssignForm] = useState<AssignFormData>({
@@ -315,6 +318,9 @@ const RoutePlanning: React.FC<RoutePlanningProps> = ({ section }) => {
 
     if (type === 'create') {
       setForm(EMPTY_FORM);
+    } else if (type === 'bulkCreate') {
+      setBulkForms([EMPTY_FORM]);
+      setBulkErrors([]);
     } else if (type === 'edit' && route) {
       setForm({
         routeName: route.routeName,
@@ -336,6 +342,7 @@ const RoutePlanning: React.FC<RoutePlanningProps> = ({ section }) => {
     setModalType(null);
     setSelectedRoute(null);
     setFormErrors({});
+    setBulkErrors([]);
     setSaveError(null);
     document.body.style.overflow = '';
   }, []);
@@ -355,24 +362,36 @@ const RoutePlanning: React.FC<RoutePlanningProps> = ({ section }) => {
     return Object.keys(e).length === 0;
   };
 
+  const patchBulkForm = (index: number, field: keyof RouteFormData, value: string) => {
+    setBulkForms(rows =>
+      rows.map((row, rowIndex) => rowIndex === index ? { ...row, [field]: value } : row)
+    );
+    setBulkErrors([]);
+  };
+
+  const buildRoutePayload = (routeForm: RouteFormData): Partial<Route> => {
+    const vehicle = vehicles.find(v => v.plate_number === routeForm.vehiclePlate);
+    return {
+      routeName: routeForm.routeName.trim(),
+      description: routeForm.description.trim(),
+      vehiclePlate: routeForm.vehiclePlate,
+      vehicleModel: vehicle?.model || '',
+      vehicleType: vehicle?.type || '',
+      vehicleCapacity: vehicle?.capacity || 0,
+      assignedDriver: routeForm.assignedDriver,
+      assignedAssistant: routeForm.assignedAssistant,
+      status: routeForm.status as RouteStatus,
+      totalStops: 0,
+    };
+  };
+
   // ─── Submit Handlers ──────────────────────────────────────────────────────
 
   const handleCreate = async () => {
     if (!validateForm()) return;
     setSubmitting(true);
     try {
-      const payload: Partial<Route> = {
-        routeName: form.routeName.trim(),
-        description: form.description.trim(),
-        vehiclePlate: form.vehiclePlate,
-        vehicleModel: vehicles.find(v => v.plate_number === form.vehiclePlate)?.model || '',
-        vehicleType: vehicles.find(v => v.plate_number === form.vehiclePlate)?.type || '',
-        vehicleCapacity: vehicles.find(v => v.plate_number === form.vehiclePlate)?.capacity || 0,
-        assignedDriver: form.assignedDriver,
-        assignedAssistant: form.assignedAssistant,
-        status: form.status as RouteStatus,
-        totalStops: 0,
-      };
+      const payload = buildRoutePayload(form);
       const created = await apiService.createRoute(payload);
       setRoutes(p => [created, ...p]);
       closeModal();
@@ -382,6 +401,62 @@ const RoutePlanning: React.FC<RoutePlanningProps> = ({ section }) => {
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const handleBulkCreate = async () => {
+    const entries = bulkForms
+      .map((routeForm, index) => ({ routeForm, index }))
+      .filter(({ routeForm }) => Object.values(routeForm).some(value => value.trim()));
+
+    if (entries.length === 0) {
+      setBulkErrors(['Enter at least one route.']);
+      return;
+    }
+
+    const invalidEntries = entries.filter(
+      ({ routeForm }) => !routeForm.routeName.trim() || !routeForm.status
+    );
+    if (invalidEntries.length > 0) {
+      setBulkErrors(invalidEntries.map(({ routeForm, index }) =>
+        `Route ${index + 1}: ${!routeForm.routeName.trim() ? 'name is required' : 'status is required'}.`
+      ));
+      return;
+    }
+
+    setSubmitting(true);
+    setBulkErrors([]);
+    const createdRoutes: Route[] = [];
+    const failedEntries: { routeForm: RouteFormData; message: string }[] = [];
+
+    for (const { routeForm } of entries) {
+      try {
+        createdRoutes.push(await apiService.createRoute(buildRoutePayload(routeForm)));
+      } catch (err) {
+        const message = isApiError(err)
+          ? err.response?.data?.message || err.message
+          : null;
+        failedEntries.push({
+          routeForm,
+          message: message || 'The route could not be saved.',
+        });
+      }
+    }
+
+    if (createdRoutes.length > 0) {
+      setRoutes(current => [...createdRoutes.reverse(), ...current]);
+    }
+
+    if (failedEntries.length > 0) {
+      setBulkForms(failedEntries.map(entry => entry.routeForm));
+      setBulkErrors(failedEntries.map(({ routeForm, message }) =>
+        `${routeForm.routeName.trim() || 'Route'}: ${message}`
+      ));
+      setSubmitting(false);
+      return;
+    }
+
+    setSubmitting(false);
+    closeModal();
   };
 
   const handleEdit = async () => {
@@ -563,6 +638,135 @@ const RoutePlanning: React.FC<RoutePlanningProps> = ({ section }) => {
     );
   };
 
+  const renderBulkCreateModal = () => {
+    const activeVehicles = vehicles.filter(v => v.status === 'Active');
+    const populatedCount = bulkForms.filter(routeForm =>
+      Object.values(routeForm).some(value => value.trim())
+    ).length;
+    const vehicleOptions = activeVehicles.map(
+      v => `${v.plate_number} — ${v.model || 'Unknown'} (${v.type || 'Unknown'}) — ${v.capacity || '?'} seats`
+    );
+    const vehicleValueMap = activeVehicles.reduce<Record<string, string>>((acc, vehicle) => {
+      acc[`${vehicle.plate_number} — ${vehicle.model || 'Unknown'} (${vehicle.type || 'Unknown'}) — ${vehicle.capacity || '?'} seats`] = vehicle.plate_number;
+      return acc;
+    }, {});
+
+    return ReactDOM.createPortal(
+      <div className="rp-overlay" role="dialog" aria-modal="true" onClick={() => { if (!submitting) closeModal(); }}>
+        <div className="rp-modal rp-modal--lg" onClick={e => e.stopPropagation()}>
+          <ModalHeader
+            title="Bulk Add Routes"
+            sub="Add up to three routes. Each route is saved separately."
+            onClose={() => { if (!submitting) closeModal(); }}
+          />
+          <div className="rp-modal-body">
+            {bulkErrors.length > 0 && (
+              <div className="rp-error-banner" role="alert">
+                <ul className="rp-bulk-errors">
+                  {bulkErrors.map((error, index) => <li key={`${error}-${index}`}>{error}</li>)}
+                </ul>
+              </div>
+            )}
+            <fieldset className="rp-bulk-list" disabled={submitting}>
+              {bulkForms.map((bulkForm, index) => (
+                <section className="rp-bulk-card" key={`bulk-route-${index}`}>
+                  <div className="rp-bulk-card-header">
+                    <strong>Route {index + 1}</strong>
+                    {bulkForms.length > 1 && (
+                      <button
+                        type="button"
+                        className="rp-btn rp-btn--ghost rp-bulk-remove"
+                        onClick={() => {
+                          setBulkForms(rows => rows.filter((_, rowIndex) => rowIndex !== index));
+                          setBulkErrors([]);
+                        }}
+                        disabled={submitting}
+                      >
+                        Remove
+                      </button>
+                    )}
+                  </div>
+                  <div className="rp-form-grid">
+                    <RPInput
+                      label="Route Name"
+                      value={bulkForm.routeName}
+                      onChange={value => patchBulkForm(index, 'routeName', value)}
+                      placeholder="e.g. Route 1 — Westlands"
+                      required
+                    />
+                    <RPSelect
+                      label="Status"
+                      value={bulkForm.status}
+                      onChange={value => patchBulkForm(index, 'status', value)}
+                      options={['Active', 'Inactive', 'Draft']}
+                      required
+                    />
+                    <div className="rp-form-field rp-form-field--full">
+                      <label className="rp-form-label">Description</label>
+                      <textarea
+                        className="rp-form-textarea"
+                        rows={2}
+                        value={bulkForm.description}
+                        onChange={event => patchBulkForm(index, 'description', event.target.value)}
+                        placeholder="Brief route coverage area"
+                      />
+                    </div>
+                    <RPSelect
+                      label="Assigned Vehicle"
+                      value={bulkForm.vehiclePlate}
+                      onChange={value => patchBulkForm(index, 'vehiclePlate', value)}
+                      options={vehicleOptions}
+                      valueMap={vehicleValueMap}
+                    />
+                    <RPSelect
+                      label="Assigned Driver"
+                      value={bulkForm.assignedDriver}
+                      onChange={value => patchBulkForm(index, 'assignedDriver', value)}
+                      options={drivers.map(fullName)}
+                    />
+                    <RPSelect
+                      label="Bus Assistant"
+                      value={bulkForm.assignedAssistant}
+                      onChange={value => patchBulkForm(index, 'assignedAssistant', value)}
+                      options={assistants.map(fullName)}
+                    />
+                  </div>
+                </section>
+              ))}
+            </fieldset>
+            <div className="rp-bulk-controls">
+              <button
+                type="button"
+                className="rp-btn rp-btn--secondary"
+                onClick={() => {
+                  setBulkForms(rows => rows.length < 3 ? [...rows, EMPTY_FORM] : rows);
+                  setBulkErrors([]);
+                }}
+                disabled={submitting || bulkForms.length >= 3}
+              >
+                Add another route
+              </button>
+              <span>{bulkForms.length} / 3 routes</span>
+            </div>
+          </div>
+          <div className="rp-modal-footer">
+            <button className="rp-btn rp-btn--ghost" onClick={closeModal} disabled={submitting}>
+              Cancel
+            </button>
+            <button
+              className="rp-btn rp-btn--primary"
+              onClick={handleBulkCreate}
+              disabled={submitting}
+            >
+              {submitting ? 'Saving…' : `Create ${populatedCount} Route${populatedCount === 1 ? '' : 's'}`}
+            </button>
+          </div>
+        </div>
+      </div>,
+      document.body
+    );
+  };
+
   const renderViewModal = () => {
     if (!selectedRoute) return null;
     const r = selectedRoute;
@@ -572,7 +776,7 @@ const RoutePlanning: React.FC<RoutePlanningProps> = ({ section }) => {
           <ModalHeader
             title={r.routeName}
             sub={`${r.routeId} · Last updated ${fmtDate(r.updatedAt)}`}
-            onClose={closeModal}
+            onClose={() => { if (!submitting) closeModal(); }}
             badge={<StatusBadge status={r.status} />}
           />
           <div className="rp-modal-body">
@@ -743,13 +947,18 @@ const RoutePlanning: React.FC<RoutePlanningProps> = ({ section }) => {
           <h1 className="rp-page-title">{section.heading}</h1>
           <p className="rp-page-sub">{section.description}</p>
         </div>
-        <button className="rp-btn rp-btn--primary" onClick={() => openModal('create')}>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-            <line x1="12" y1="5" x2="12" y2="19" />
-            <line x1="5" y1="12" x2="19" y2="12" />
-          </svg>
-          Create Route
-        </button>
+        <div className="rp-page-header-actions">
+          <button className="rp-btn rp-btn--secondary" onClick={() => openModal('bulkCreate')}>
+            Bulk Add Routes (max 3)
+          </button>
+          <button className="rp-btn rp-btn--primary" onClick={() => openModal('create')}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+              <line x1="12" y1="5" x2="12" y2="19" />
+              <line x1="5" y1="12" x2="19" y2="12" />
+            </svg>
+            Create Route
+          </button>
+        </div>
       </div>
 
       {/* API Error Banner */}
@@ -920,6 +1129,7 @@ const RoutePlanning: React.FC<RoutePlanningProps> = ({ section }) => {
 
       {/* Portaled Modals */}
       {modalType === 'create' && renderCreateEditModal('create')}
+      {modalType === 'bulkCreate' && renderBulkCreateModal()}
       {modalType === 'edit' && renderCreateEditModal('edit')}
       {modalType === 'view' && renderViewModal()}
       {modalType === 'assign' && renderAssignModal()}

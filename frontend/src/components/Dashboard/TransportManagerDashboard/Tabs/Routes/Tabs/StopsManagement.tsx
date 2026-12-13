@@ -9,7 +9,7 @@ import './StopsManagement.css';
 
 type StopType = 'Pickup' | 'Dropoff' | 'Both';
 type StopStatus = 'Active' | 'Inactive';
-type ModalType = 'add' | 'edit' | 'delete' | null;
+type ModalType = 'add' | 'bulkAdd' | 'edit' | 'delete' | null;
 
 interface Stop {
   id: number;
@@ -37,6 +37,16 @@ interface StopFormData {
   landmark: string;
   status: StopStatus | '';
 }
+
+const EMPTY_STOP_FORM: StopFormData = {
+  stop_name: '',
+  stop_type: '',
+  route_id: '',
+  address: '',
+  sequence_order: '',
+  landmark: '',
+  status: '',
+};
 
 type FormErrors = Partial<Record<keyof StopFormData, string>>;
 
@@ -171,15 +181,9 @@ const StopsManagement: React.FC<StopsManagementProps> = ({ section }) => {
   const [selectedStop, setSelectedStop] = useState<Stop | null>(null);
   const [activeMenu, setActiveMenu] = useState<number | null>(null);
 
-  const [form, setForm] = useState<StopFormData>({
-    stop_name: '',
-    stop_type: '',
-    route_id: '',
-    address: '',
-    sequence_order: '',
-    landmark: '',
-    status: '',
-  });
+  const [form, setForm] = useState<StopFormData>(EMPTY_STOP_FORM);
+  const [bulkForms, setBulkForms] = useState<StopFormData[]>([EMPTY_STOP_FORM]);
+  const [bulkErrors, setBulkErrors] = useState<string[]>([]);
   const [formErrors, setFormErrors] = useState<FormErrors>({});
   const [submitting, setSubmitting] = useState(false);
 
@@ -272,15 +276,10 @@ const StopsManagement: React.FC<StopsManagementProps> = ({ section }) => {
     document.body.style.overflow = 'hidden';
 
     if (type === 'add') {
-      setForm({
-        stop_name: '',
-        stop_type: '',
-        route_id: '',
-        address: '',
-        sequence_order: '',
-        landmark: '',
-        status: '',
-      });
+      setForm(EMPTY_STOP_FORM);
+    } else if (type === 'bulkAdd') {
+      setBulkForms([EMPTY_STOP_FORM]);
+      setBulkErrors([]);
     } else if (type === 'edit' && stop) {
       setForm({
         stop_name: stop.stop_name,
@@ -298,6 +297,7 @@ const StopsManagement: React.FC<StopsManagementProps> = ({ section }) => {
     setModalType(null);
     setSelectedStop(null);
     setFormErrors({});
+    setBulkErrors([]);
     document.body.style.overflow = '';
   }, []);
 
@@ -321,6 +321,24 @@ const StopsManagement: React.FC<StopsManagementProps> = ({ section }) => {
     return Object.keys(e).length === 0;
   };
 
+  const patchBulkForm = (index: number, field: keyof StopFormData, value: string) => {
+    setBulkForms(rows =>
+      rows.map((row, rowIndex) => rowIndex === index ? { ...row, [field]: value } : row)
+    );
+    setBulkErrors([]);
+  };
+
+  const buildStopPayload = (stopForm: StopFormData) => ({
+    stop_name: stopForm.stop_name.trim(),
+    stop_type: stopForm.stop_type as StopType,
+    route_id: stopForm.route_id,
+    address: stopForm.address.trim(),
+    sequence_order: Number(stopForm.sequence_order),
+    landmark: stopForm.landmark.trim() || null,
+    status: stopForm.status as StopStatus,
+    students_assigned: 0,
+  });
+
   // ─── Submit Handlers ──────────────────────────────────────────────────────
 
   const handleAdd = async () => {
@@ -328,16 +346,7 @@ const StopsManagement: React.FC<StopsManagementProps> = ({ section }) => {
     setSubmitting(true);
     setApiError(null);
     try {
-      const payload = {
-        stop_name: form.stop_name.trim(),
-        stop_type: form.stop_type as StopType,
-        route_id: form.route_id,
-        address: form.address.trim(),
-        sequence_order: Number(form.sequence_order),
-        landmark: form.landmark.trim() || null,
-        status: form.status as StopStatus,
-        students_assigned: 0,
-      };
+      const payload = buildStopPayload(form);
       
       const created = await apiService.createStop(payload);
       // Get route name for display
@@ -355,6 +364,77 @@ const StopsManagement: React.FC<StopsManagementProps> = ({ section }) => {
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const handleBulkAdd = async () => {
+    const entries = bulkForms
+      .map((stopForm, index) => ({ stopForm, index }))
+      .filter(({ stopForm }) => Object.values(stopForm).some(value => value.trim()));
+
+    if (entries.length === 0) {
+      setBulkErrors(['Enter at least one stop.']);
+      return;
+    }
+
+    const invalidEntries = entries.filter(({ stopForm }) =>
+      !stopForm.stop_name.trim() ||
+      !stopForm.stop_type ||
+      !stopForm.route_id ||
+      !stopForm.address.trim() ||
+      !Number.isInteger(Number(stopForm.sequence_order)) ||
+      Number(stopForm.sequence_order) < 1 ||
+      !stopForm.status
+    );
+    if (invalidEntries.length > 0) {
+      setBulkErrors(invalidEntries.map(({ stopForm, index }) => {
+        const missing = [
+          !stopForm.stop_name.trim() && 'stop name',
+          !stopForm.stop_type && 'stop type',
+          !stopForm.route_id && 'route',
+          !stopForm.address.trim() && 'address',
+          (!Number.isInteger(Number(stopForm.sequence_order)) || Number(stopForm.sequence_order) < 1) && 'valid sequence order',
+          !stopForm.status && 'status',
+        ].filter(Boolean);
+        return `Stop ${index + 1}: ${missing.join(', ')} ${missing.length === 1 ? 'is' : 'are'} required.`;
+      }));
+      return;
+    }
+
+    setSubmitting(true);
+    setApiError(null);
+    setBulkErrors([]);
+    const createdStops: Stop[] = [];
+    const failedEntries: { stopForm: StopFormData; message: string }[] = [];
+
+    for (const { stopForm } of entries) {
+      try {
+        const created = await apiService.createStop(buildStopPayload(stopForm));
+        const route = routes.find(item => item.route_id === created.route_id);
+        createdStops.push({ ...created, route_name: route?.route_name });
+      } catch (err) {
+        const message = isApiError(err) ? err.response?.data?.message : null;
+        failedEntries.push({
+          stopForm,
+          message: message || 'The stop could not be saved.',
+        });
+      }
+    }
+
+    if (createdStops.length > 0) {
+      setStops(current => [...current, ...createdStops]);
+    }
+
+    if (failedEntries.length > 0) {
+      setBulkForms(failedEntries.map(entry => entry.stopForm));
+      setBulkErrors(failedEntries.map(({ stopForm, message }) =>
+        `${stopForm.stop_name.trim() || 'Stop'}: ${message}`
+      ));
+      setSubmitting(false);
+      return;
+    }
+
+    setSubmitting(false);
+    closeModal();
   };
 
   const handleEdit = async () => {
@@ -558,6 +638,142 @@ const StopsManagement: React.FC<StopsManagementProps> = ({ section }) => {
     );
   };
 
+  const renderBulkAddModal = () => {
+    const populatedCount = bulkForms.filter(stopForm =>
+      Object.values(stopForm).some(value => value.trim())
+    ).length;
+
+    return ReactDOM.createPortal(
+      <div className="sm-overlay" role="dialog" aria-modal="true" onClick={() => { if (!submitting) closeModal(); }}>
+        <div className="sm-modal sm-modal--lg" onClick={e => e.stopPropagation()}>
+          <ModalHeader
+            title="Bulk Add Stops"
+            sub="Add up to three stops. Each stop is saved separately."
+            onClose={() => { if (!submitting) closeModal(); }}
+          />
+          <div className="sm-modal-body">
+            {bulkErrors.length > 0 && (
+              <div className="sm-bulk-errors" role="alert">
+                <ul>
+                  {bulkErrors.map((error, index) => <li key={`${error}-${index}`}>{error}</li>)}
+                </ul>
+              </div>
+            )}
+            <fieldset className="sm-bulk-list" disabled={submitting}>
+              {bulkForms.map((bulkForm, index) => (
+                <section className="sm-bulk-card" key={`bulk-stop-${index}`}>
+                  <div className="sm-bulk-card-header">
+                    <strong>Stop {index + 1}</strong>
+                    {bulkForms.length > 1 && (
+                      <button
+                        type="button"
+                        className="sm-btn sm-btn--ghost sm-bulk-remove"
+                        onClick={() => {
+                          setBulkForms(rows => rows.filter((_, rowIndex) => rowIndex !== index));
+                          setBulkErrors([]);
+                        }}
+                        disabled={submitting}
+                      >
+                        Remove
+                      </button>
+                    )}
+                  </div>
+                  <div className="sm-form-grid">
+                    <SMInput
+                      label="Stop Name"
+                      value={bulkForm.stop_name}
+                      onChange={value => patchBulkForm(index, 'stop_name', value)}
+                      placeholder="e.g. Westlands Roundabout"
+                      required
+                    />
+                    <SMSelect
+                      label="Stop Type"
+                      value={bulkForm.stop_type}
+                      onChange={value => patchBulkForm(index, 'stop_type', value)}
+                      options={['Pickup', 'Dropoff', 'Both']}
+                      required
+                    />
+                    <SMSelect
+                      label="Route"
+                      value={bulkForm.route_id}
+                      onChange={value => patchBulkForm(index, 'route_id', value)}
+                      options={routes.map(route => ({ value: route.route_id, label: route.route_name }))}
+                      required
+                    />
+                    <SMInput
+                      label="Sequence Order"
+                      value={bulkForm.sequence_order}
+                      onChange={value => patchBulkForm(index, 'sequence_order', value)}
+                      type="number"
+                      placeholder="e.g. 1"
+                      required
+                    />
+                    <div className="sm-form-field sm-form-field--full">
+                      <label className="sm-form-label">
+                        Address / Location <span className="sm-required">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        className="sm-form-input"
+                        value={bulkForm.address}
+                        onChange={event => patchBulkForm(index, 'address', event.target.value)}
+                        placeholder="e.g. Westlands Roundabout, Nairobi"
+                      />
+                    </div>
+                    <div className="sm-form-field sm-form-field--full">
+                      <label className="sm-form-label">Landmark / Notes</label>
+                      <input
+                        type="text"
+                        className="sm-form-input"
+                        value={bulkForm.landmark}
+                        onChange={event => patchBulkForm(index, 'landmark', event.target.value)}
+                        placeholder="Optional landmark"
+                      />
+                    </div>
+                    <SMSelect
+                      label="Status"
+                      value={bulkForm.status}
+                      onChange={value => patchBulkForm(index, 'status', value)}
+                      options={['Active', 'Inactive']}
+                      required
+                    />
+                  </div>
+                </section>
+              ))}
+            </fieldset>
+            <div className="sm-bulk-controls">
+              <button
+                type="button"
+                className="sm-btn sm-btn--secondary"
+                onClick={() => {
+                  setBulkForms(rows => rows.length < 3 ? [...rows, EMPTY_STOP_FORM] : rows);
+                  setBulkErrors([]);
+                }}
+                disabled={submitting || bulkForms.length >= 3}
+              >
+                Add another stop
+              </button>
+              <span>{bulkForms.length} / 3 stops</span>
+            </div>
+          </div>
+          <div className="stops-modal-footer">
+            <button className="sm-btn sm-btn--ghost" onClick={closeModal} disabled={submitting}>
+              Cancel
+            </button>
+            <button
+              className="sm-btn sm-btn--primary"
+              onClick={handleBulkAdd}
+              disabled={submitting}
+            >
+              {submitting ? 'Saving…' : `Add ${populatedCount} Stop${populatedCount === 1 ? '' : 's'}`}
+            </button>
+          </div>
+        </div>
+      </div>,
+      document.body
+    );
+  };
+
   const renderDeleteModal = () => {
     if (!selectedStop) return null;
     const routeName = getRouteName(selectedStop.route_id);
@@ -615,13 +831,18 @@ const StopsManagement: React.FC<StopsManagementProps> = ({ section }) => {
           <h1 className="sm-page-title">{section.heading}</h1>
           <p className="sm-page-sub">{section.description}</p>
         </div>
-        <button className="sm-btn sm-btn--primary" onClick={() => openModal('add')}>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-            <line x1="12" y1="5" x2="12" y2="19" />
-            <line x1="5" y1="12" x2="19" y2="12" />
-          </svg>
-          Add Stop
-        </button>
+        <div className="sm-page-header-actions">
+          <button className="sm-btn sm-btn--secondary" onClick={() => openModal('bulkAdd')}>
+            Bulk Add Stops (max 3)
+          </button>
+          <button className="sm-btn sm-btn--primary" onClick={() => openModal('add')}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+              <line x1="12" y1="5" x2="12" y2="19" />
+              <line x1="5" y1="12" x2="19" y2="12" />
+            </svg>
+            Add Stop
+          </button>
+        </div>
       </div>
 
       {/* Error Banner */}
@@ -812,6 +1033,7 @@ const StopsManagement: React.FC<StopsManagementProps> = ({ section }) => {
 
       {/* Portaled Modals */}
       {modalType === 'add' && renderFormModal('add')}
+      {modalType === 'bulkAdd' && renderBulkAddModal()}
       {modalType === 'edit' && renderFormModal('edit')}
       {modalType === 'delete' && renderDeleteModal()}
     </div>

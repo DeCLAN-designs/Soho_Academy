@@ -63,6 +63,12 @@
   margin: 0;
 }
 
+.rp-page-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
 /* ─── Error Banner ──────────────────────────────────────────────────────────── */
 .rp-error-banner {
   display: flex;
@@ -705,6 +711,51 @@
   min-height: 80px;
 }
 
+.rp-bulk-list {
+  display: grid;
+  gap: 16px;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.rp-bulk-card {
+  border: 1px solid var(--rp-border);
+  border-radius: var(--rp-radius);
+  padding: 16px;
+  background: #fafafa;
+}
+
+.rp-bulk-card-header,
+.rp-bulk-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.rp-bulk-card-header {
+  margin-bottom: 14px;
+  color: var(--rp-primary);
+}
+
+.rp-bulk-controls {
+  margin-top: 16px;
+  color: var(--rp-gray-2);
+  font-size: 13px;
+}
+
+.rp-bulk-remove {
+  min-height: 32px;
+  padding: 5px 12px;
+}
+
+.rp-bulk-errors {
+  margin: 0;
+  padding-left: 18px;
+}
+
 /* ─── Detail View (View Modal) ──────────────────────────────────────────────── */
 .rp-detail-section {
   margin-bottom: 22px;
@@ -818,12 +869,30 @@
     padding: 16px;
   }
 
+  .rp-page-header-actions {
+    width: 100%;
+  }
+
+  .rp-page-header-actions .rp-btn {
+    flex: 1;
+    white-space: normal;
+  }
+
   .rp-stats-grid {
     grid-template-columns: 1fr 1fr;
   }
 
   .rp-form-grid {
     grid-template-columns: 1fr;
+  }
+
+  .rp-bulk-card {
+    padding: 12px;
+  }
+
+  .rp-bulk-controls {
+    align-items: stretch;
+    flex-direction: column;
   }
 
   .rp-detail-grid {
