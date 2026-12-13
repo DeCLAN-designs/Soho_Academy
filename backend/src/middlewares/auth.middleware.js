@@ -24,6 +24,19 @@ const authenticate = (req, res, next) => {
 
   try {
     const payload = verifyAccessToken(token);
+    const requestPath = String(req.originalUrl || req.path).split("?")[0];
+    const isAllowedDuringPasswordChange =
+      requestPath.endsWith("/auth/me") ||
+      requestPath.endsWith("/auth/first-login-password");
+
+    if (payload.mustChangePassword && !isAllowedDuringPasswordChange) {
+      return res.status(403).json({
+        success: false,
+        code: "PASSWORD_CHANGE_REQUIRED",
+        message: "Change your temporary password before continuing.",
+      });
+    }
+
     req.user = payload;
     return next();
   } catch {

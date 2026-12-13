@@ -22,7 +22,7 @@ const ROLES_REQUIRING_NUMBER_PLATE = new Set(["Driver", "Bus Assistant"]);
 const USERS_ROLE_ENUM_SQL = ALLOWED_ROLES.map((role) =>
   `'${role.replace(/'/g, "''")}'`
 ).join(", ");
-const SCHEMA_PATH = path.join(__dirname, "../migration/schema.sql");
+const SCHEMA_PATH = path.join(__dirname, "../migration/mainschema.sql");
 const rawSchemaSql = fs.readFileSync(SCHEMA_PATH, "utf8");
 
 let ensureUsersTablePromise;
@@ -32,7 +32,7 @@ const escapeIdentifier = (identifier) =>
 
 const extractCreateTableSql = (tableName) => {
   const createTableRegex = new RegExp(
-    `CREATE\\s+TABLE\\s+${tableName}\\s*\\([\\s\\S]*?\\)\\s*;`,
+    `CREATE\\s+TABLE\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?${tableName}\\s*\\([\\s\\S]*?\\)\\s*(?:COMMENT\\s*=\\s*'[^']*')?\\s*;`,
     "i"
   );
   const match = rawSchemaSql.match(createTableRegex);
@@ -42,7 +42,10 @@ const extractCreateTableSql = (tableName) => {
   }
 
   return match[0].replace(
-    new RegExp(`^CREATE\\s+TABLE\\s+${tableName}`, "i"),
+    new RegExp(
+      `^CREATE\\s+TABLE\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?${tableName}`,
+      "i"
+    ),
     `CREATE TABLE IF NOT EXISTS ${tableName}`
   );
 };
@@ -60,6 +63,7 @@ const usersTableSql =
       profilePhotoUrl VARCHAR(500) NULL,
       profilePhotoKey VARCHAR(255) NULL,
       password VARCHAR(255) NOT NULL,
+      mustChangePassword BOOLEAN NOT NULL DEFAULT FALSE,
       role ENUM(${USERS_ROLE_ENUM_SQL}) NOT NULL,
       createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
       updatedAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
@@ -151,6 +155,25 @@ const ensureProfilePhotoColumns = async () => {
   }
 };
 
+const ensureMustChangePasswordColumn = async () => {
+  const [rows] = await pool.query(
+    `
+      SELECT COLUMN_NAME
+      FROM information_schema.COLUMNS
+      WHERE TABLE_SCHEMA = DATABASE()
+        AND TABLE_NAME = 'users'
+        AND COLUMN_NAME = 'mustChangePassword'
+      LIMIT 1
+    `
+  );
+
+  if (rows.length === 0) {
+    await pool.query(
+      "ALTER TABLE users ADD COLUMN mustChangePassword BOOLEAN NOT NULL DEFAULT FALSE AFTER password"
+    );
+  }
+};
+
 const dropUniqueIndexOnNumberPlate = async () => {
   const [indexes] = await pool.query(
     `
@@ -206,6 +229,7 @@ const ensureUsersTable = () => {
       await ensureEmailColumn();
       await ensureNumberPlateColumn();
       await ensureProfilePhotoColumns();
+      await ensureMustChangePasswordColumn();
       await ensureUsersRoleEnum();
       await dropUniqueIndexOnNumberPlate();
     })();
@@ -244,6 +268,7 @@ const mapAuthenticatedUserRow = (user) => ({
   role: user.role,
   numberPlate: user.numberPlate || null,
   profilePhotoUrl: user.profilePhotoUrl || null,
+  mustChangePassword: Boolean(user.mustChangePassword),
 });
 
 const registerUser = async (payload) => {
@@ -262,6 +287,8 @@ const registerUser = async (payload) => {
   }
 
   const needsNumberPlate = ROLES_REQUIRING_NUMBER_PLATE.has(normalized.role);
+  const requireInitialPasswordChange =
+    needsNumberPlate && payload.mustChangePassword === true;
 
   if (needsNumberPlate && !normalized.numberPlate) {
     const numberPlateRequiredError = new Error("Number plate is required.");
@@ -305,9 +332,10 @@ const registerUser = async (payload) => {
         phoneNumber,
         numberPlate,
         role,
-        password
+        password,
+        mustChangePassword
       )
-      VALUES (?, ?, ?, ?, ?, ?, ?)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
     `,
     [
       normalized.email,
@@ -317,6 +345,7 @@ const registerUser = async (payload) => {
       needsNumberPlate ? normalized.numberPlate : null,
       normalized.role,
       passwordHash,
+      requireInitialPasswordChange,
     ]
   );
 
@@ -358,7 +387,8 @@ const loginUser = async ({ email, password }) => {
         role,
         numberPlate,
         profilePhotoUrl,
-        password
+        password,
+        mustChangePassword
       FROM users
       WHERE email = ?
       LIMIT 1
@@ -387,6 +417,7 @@ const loginUser = async ({ email, password }) => {
     lastName: user.lastName,
     role: user.role,
     numberPlate: user.numberPlate || null,
+    mustChangePassword: Boolean(user.mustChangePassword),
   };
 
   return {
@@ -397,6 +428,7 @@ const loginUser = async ({ email, password }) => {
     role: user.role,
     numberPlate: user.numberPlate || null,
     profilePhotoUrl: user.profilePhotoUrl || null,
+    mustChangePassword: Boolean(user.mustChangePassword),
     accessToken: createAccessToken(tokenPayload),
     refreshToken: createRefreshToken(tokenPayload),
   };
@@ -423,7 +455,8 @@ const refreshSession = async (refreshToken) => {
         phoneNumber,
         role,
         numberPlate,
-        profilePhotoUrl
+        profilePhotoUrl,
+        mustChangePassword
       FROM users
       WHERE email = ?
       LIMIT 1
@@ -443,6 +476,7 @@ const refreshSession = async (refreshToken) => {
     lastName: user.lastName,
     role: user.role,
     numberPlate: user.numberPlate || null,
+    mustChangePassword: Boolean(user.mustChangePassword),
   };
 
   return {
@@ -453,6 +487,7 @@ const refreshSession = async (refreshToken) => {
     role: user.role,
     numberPlate: user.numberPlate || null,
     profilePhotoUrl: user.profilePhotoUrl || null,
+    mustChangePassword: Boolean(user.mustChangePassword),
     accessToken: createAccessToken(newPayload),
     refreshToken: createRefreshToken(newPayload),
   };
@@ -477,7 +512,8 @@ const getAuthenticatedUserById = async (userId) => {
         phoneNumber,
         role,
         numberPlate,
-        profilePhotoUrl
+        profilePhotoUrl,
+        mustChangePassword
       FROM users
       WHERE id = ?
       LIMIT 1
@@ -492,6 +528,84 @@ const getAuthenticatedUserById = async (userId) => {
   const user = rows[0];
 
   return mapAuthenticatedUserRow(user);
+};
+
+const changeFirstLoginPassword = async ({ userId, newPassword }) => {
+  await ensureUsersTable();
+
+  const normalizedUserId = Number(userId);
+  if (!Number.isInteger(normalizedUserId) || normalizedUserId <= 0) {
+    return null;
+  }
+
+  const [users] = await pool.query(
+    `
+      SELECT
+        id,
+        email,
+        firstName,
+        lastName,
+        phoneNumber,
+        role,
+        numberPlate,
+        profilePhotoUrl,
+        mustChangePassword
+      FROM users
+      WHERE id = ?
+      LIMIT 1
+    `,
+    [normalizedUserId]
+  );
+
+  if (users.length === 0) {
+    return null;
+  }
+
+  const user = users[0];
+  if (!Boolean(user.mustChangePassword)) {
+    const error = new Error("A first-login password change is not required.");
+    error.code = "FIRST_LOGIN_PASSWORD_CHANGE_NOT_REQUIRED";
+    throw error;
+  }
+
+  const passwordHash = await bcrypt.hash(String(newPassword || ""), SALT_ROUNDS);
+  const [result] = await pool.query(
+    `
+      UPDATE users
+      SET password = ?, mustChangePassword = FALSE
+      WHERE id = ? AND mustChangePassword = TRUE
+    `,
+    [passwordHash, normalizedUserId]
+  );
+
+  if (result.affectedRows === 0) {
+    const error = new Error("A first-login password change is not required.");
+    error.code = "FIRST_LOGIN_PASSWORD_CHANGE_NOT_REQUIRED";
+    throw error;
+  }
+
+  const tokenPayload = {
+    sub: String(user.id),
+    email: user.email,
+    firstName: user.firstName,
+    lastName: user.lastName,
+    role: user.role,
+    numberPlate: user.numberPlate || null,
+    mustChangePassword: false,
+  };
+
+  return {
+    email: user.email,
+    firstName: user.firstName,
+    lastName: user.lastName,
+    phoneNumber: user.phoneNumber,
+    role: user.role,
+    numberPlate: user.numberPlate || null,
+    profilePhotoUrl: user.profilePhotoUrl || null,
+    mustChangePassword: false,
+    accessToken: createAccessToken(tokenPayload),
+    refreshToken: createRefreshToken(tokenPayload),
+  };
 };
 
 const updateAuthenticatedUserProfile = async ({
@@ -520,7 +634,8 @@ const updateAuthenticatedUserProfile = async ({
         numberPlate,
         profilePhotoUrl,
         profilePhotoKey,
-        password
+        password,
+        mustChangePassword
       FROM users
       WHERE id = ?
       LIMIT 1
@@ -616,6 +731,7 @@ const updateAuthenticatedUserProfile = async ({
     role: user.role,
     numberPlate: user.numberPlate || null,
     profilePhotoUrl: nextProfilePhotoUrl,
+    mustChangePassword: Boolean(user.mustChangePassword),
   };
 };
 
@@ -624,6 +740,7 @@ module.exports = {
   loginUser,
   refreshSession,
   getAuthenticatedUserById,
+  changeFirstLoginPassword,
   updateAuthenticatedUserProfile,
   listNumberPlates,
   ensureUsersTable,

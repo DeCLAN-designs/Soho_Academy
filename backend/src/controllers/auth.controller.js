@@ -4,6 +4,7 @@ const {
   listNumberPlates,
   refreshSession,
   registerUser,
+  changeFirstLoginPassword,
   updateAuthenticatedUserProfile,
 } = require("../services/auth.service.js");
 
@@ -51,7 +52,7 @@ const refreshCookieOptions = {
   maxAge: refreshTokenMaxAge,
 };
 
-const register = async (req, res) => {
+const registerUserRequest = async (req, res, mustChangePassword) => {
   const {
     email,
     firstName,
@@ -71,6 +72,7 @@ const register = async (req, res) => {
       numberPlate,
       role,
       password,
+      mustChangePassword,
     });
 
     return res.status(201).json({
@@ -123,6 +125,10 @@ const register = async (req, res) => {
     });
   }
 };
+
+const register = (req, res) => registerUserRequest(req, res, false);
+
+const registerStaff = (req, res) => registerUserRequest(req, res, true);
 
 const getNumberPlates = async (_req, res) => {
   try {
@@ -178,6 +184,7 @@ const login = async (req, res) => {
         role: user.role,
         numberPlate: user.numberPlate || null,
         profilePhotoUrl: user.profilePhotoUrl || null,
+        mustChangePassword: user.mustChangePassword,
         token: user.accessToken,
         accessToken: user.accessToken,
         refreshToken: user.refreshToken,
@@ -189,6 +196,55 @@ const login = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Failed to login user.",
+    });
+  }
+};
+
+const changeFirstLoginPasswordHandler = async (req, res) => {
+  try {
+    const session = await changeFirstLoginPassword({
+      userId: req.user?.sub,
+      newPassword: req.body?.newPassword,
+    });
+
+    if (!session) {
+      return res.status(404).json({
+        success: false,
+        message: "Authenticated user was not found.",
+      });
+    }
+
+    res.cookie("refreshToken", session.refreshToken, refreshCookieOptions);
+
+    return res.status(200).json({
+      success: true,
+      message: "Password changed successfully.",
+      data: {
+        email: session.email,
+        firstName: session.firstName,
+        lastName: session.lastName,
+        phoneNumber: session.phoneNumber,
+        role: session.role,
+        numberPlate: session.numberPlate,
+        profilePhotoUrl: session.profilePhotoUrl,
+        mustChangePassword: false,
+        token: session.accessToken,
+        accessToken: session.accessToken,
+        refreshToken: session.refreshToken,
+      },
+    });
+  } catch (error) {
+    if (error?.code === "FIRST_LOGIN_PASSWORD_CHANGE_NOT_REQUIRED") {
+      return res.status(409).json({
+        success: false,
+        message: "A first-login password change is not required.",
+      });
+    }
+
+    console.error("First-login password change error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to change password.",
     });
   }
 };
@@ -226,6 +282,7 @@ const refresh = async (req, res) => {
         role: session.role,
         numberPlate: session.numberPlate || null,
         profilePhotoUrl: session.profilePhotoUrl || null,
+        mustChangePassword: session.mustChangePassword,
         token: session.accessToken,
         accessToken: session.accessToken,
         refreshToken: session.refreshToken,
@@ -330,7 +387,9 @@ const logout = (_req, res) => {
 
 module.exports = {
   register,
+  registerStaff,
   login,
+  changeFirstLoginPasswordHandler,
   refresh,
   me,
   updateProfile,

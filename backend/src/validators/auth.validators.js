@@ -138,6 +138,16 @@ const refreshTokenValidator = [
     .withMessage("refreshToken cannot be empty."),
 ];
 
+const firstLoginPasswordValidator = [
+  body("newPassword")
+    .exists({ checkFalsy: true })
+    .withMessage("newPassword is required.")
+    .bail()
+    .isString()
+    .isLength({ min: 8, max: 255 })
+    .withMessage("Password must be between 8 and 255 characters."),
+];
+
 const updateProfileValidator = [
   body("firstName")
     .optional()
@@ -214,6 +224,7 @@ module.exports = {
   registerValidator,
   loginValidator,
   refreshTokenValidator,
+  firstLoginPasswordValidator,
   updateProfileValidator,
   validate,
 };

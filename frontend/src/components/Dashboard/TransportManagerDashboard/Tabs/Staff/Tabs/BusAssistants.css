@@ -331,6 +331,28 @@
   border-color: var(--color-primary);
 }
 
+.bus-assistants-password-field {
+  position: relative;
+}
+
+.bus-assistants-password-field .bus-assistants-form-input {
+  padding-right: 4rem;
+}
+
+.bus-assistants-password-toggle {
+  position: absolute;
+  top: 50%;
+  right: 0.5rem;
+  transform: translateY(-50%);
+  border: 0;
+  background: transparent;
+  color: var(--color-primary);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
 .bus-assistants-modal-footer {
   padding: var(--spacing-lg);
   border-top: 1px solid var(--color-border);

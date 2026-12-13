@@ -8,6 +8,8 @@ describe('Auth middleware', () => {
   beforeAll(() => {
     app = express();
     app.get('/auth-test', authenticate, (req, res) => res.json({ success: true, user: req.user }));
+    app.get('/api/auth/me', authenticate, (_req, res) => res.json({ success: true }));
+    app.post('/api/auth/first-login-password', authenticate, (_req, res) => res.json({ success: true }));
     app.get('/role-test', authenticate, authorizeRoles('Transport Manager'), (req, res) => res.json({ success: true }));
   });
 
@@ -34,5 +36,24 @@ describe('Auth middleware', () => {
     const token = makeToken({ sub: 11, role: 'Driver' });
     const res = await request(app).get('/role-test').set('Authorization', `Bearer ${token}`);
     expect(res.statusCode).toBe(403);
+  });
+
+  test('requires a first-login password change before accessing protected routes', async () => {
+    const token = makeToken({ sub: 12, role: 'Driver', mustChangePassword: true });
+    const res = await request(app).get('/auth-test').set('Authorization', `Bearer ${token}`);
+    expect(res.statusCode).toBe(403);
+    expect(res.body.code).toBe('PASSWORD_CHANGE_REQUIRED');
+  });
+
+  test('allows first-login users to verify their account and change their password', async () => {
+    const token = makeToken({ sub: 13, role: 'Bus Assistant', mustChangePassword: true });
+    const authorization = `Bearer ${token}`;
+
+    await expect(
+      request(app).get('/api/auth/me').set('Authorization', authorization)
+    ).resolves.toMatchObject({ statusCode: 200 });
+    await expect(
+      request(app).post('/api/auth/first-login-password').set('Authorization', authorization)
+    ).resolves.toMatchObject({ statusCode: 200 });
   });
 });

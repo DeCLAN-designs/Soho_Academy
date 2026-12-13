@@ -37,6 +37,9 @@ const Drivers: React.FC<DriversProps> = ({ section }) => {
   const [drivers, setDrivers] = useState<Driver[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [numberPlateError, setNumberPlateError] = useState<string | null>(null)
+  const [numberPlates, setNumberPlates] = useState<string[]>([])
+  const [numberPlatesLoading, setNumberPlatesLoading] = useState(true)
   const [searchTerm, setSearchTerm] = useState('')
 
   // Modal states
@@ -45,6 +48,7 @@ const Drivers: React.FC<DriversProps> = ({ section }) => {
   const [selectedDriver, setSelectedDriver] = useState<Driver | null>(null)
   const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [showPassword, setShowPassword] = useState(false)
 
   // Form states
   const [formData, setFormData] = useState({
@@ -58,6 +62,7 @@ const Drivers: React.FC<DriversProps> = ({ section }) => {
 
   useEffect(() => {
     fetchDrivers()
+    fetchNumberPlates()
   }, [])
 
   const fetchDrivers = async () => {
@@ -75,8 +80,22 @@ const Drivers: React.FC<DriversProps> = ({ section }) => {
     }
   }
 
+  const fetchNumberPlates = async () => {
+    try {
+      const response = await axiosInstance.get('/auth/number-plates')
+      setNumberPlates(response.data?.data?.numberPlates || [])
+      setNumberPlateError(null)
+    } catch (err) {
+      console.error('Error fetching vehicle number plates:', err)
+      setNumberPlateError('Failed to load active vehicle number plates.')
+    } finally {
+      setNumberPlatesLoading(false)
+    }
+  }
+
   const handleOpenAddModal = () => {
     setModalMode('add')
+    setShowPassword(false)
     setFormData({
       firstName: '',
       lastName: '',
@@ -90,6 +109,7 @@ const Drivers: React.FC<DriversProps> = ({ section }) => {
 
   const handleOpenEditModal = (driver: Driver) => {
     setModalMode('edit')
+    setShowPassword(false)
     setSelectedDriver(driver)
     setFormData({
       firstName: driver.firstName,
@@ -112,9 +132,10 @@ const Drivers: React.FC<DriversProps> = ({ section }) => {
     setIsDeleteConfirmOpen(false)
     setSelectedDriver(null)
     setError(null)
+    setShowPassword(false)
   }
 
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value } = e.target
     setFormData(prev => ({ ...prev, [name]: value }))
   }
@@ -129,7 +150,7 @@ const Drivers: React.FC<DriversProps> = ({ section }) => {
           ...formData,
           role: 'Driver'
         }
-        await axiosInstance.post('/auth/register', payload)
+        await axiosInstance.post('/auth/register-staff', payload)
       } else if (modalMode === 'edit' && selectedDriver) {
         const payload = {
           firstName: formData.firstName,
@@ -145,7 +166,7 @@ const Drivers: React.FC<DriversProps> = ({ section }) => {
       handleCloseModal()
     } catch (err: any) {
       console.error(`Error ${modalMode === 'add' ? 'adding' : 'editing'} driver:`, err)
-      const errorMessage = err.response?.data?.message || err.response?.data?.errors?.[0]?.message || `Failed to ${modalMode} driver.`
+      const errorMessage = err.response?.data?.errors?.[0]?.message || err.response?.data?.message || `Failed to ${modalMode} driver.`
       setError(errorMessage)
     } finally {
       setIsSubmitting(false)
@@ -178,6 +199,10 @@ const Drivers: React.FC<DriversProps> = ({ section }) => {
       (d.numberPlate && d.numberPlate.toLowerCase().includes(q))
     )
   }, [drivers, searchTerm])
+
+  const selectableNumberPlates = formData.numberPlate && !numberPlates.includes(formData.numberPlate)
+    ? [formData.numberPlate, ...numberPlates]
+    : numberPlates
 
   return (
     <div className="drivers-container">
@@ -315,14 +340,53 @@ const Drivers: React.FC<DriversProps> = ({ section }) => {
                   <input type="text" name="phoneNumber" className="drivers-form-input" value={formData.phoneNumber} onChange={handleInputChange} required />
                 </div>
                 <div className="drivers-form-group">
-                  <label>Number Plate (Optional)</label>
-                  <input type="text" name="numberPlate" className="drivers-form-input" value={formData.numberPlate} onChange={handleInputChange} />
+                  <label htmlFor="driver-number-plate">Vehicle Number Plate</label>
+                  <select
+                    id="driver-number-plate"
+                    name="numberPlate"
+                    className="drivers-form-input"
+                    value={formData.numberPlate}
+                    onChange={handleInputChange}
+                    required
+                    disabled={numberPlatesLoading || selectableNumberPlates.length === 0}
+                  >
+                    <option value="">
+                      {numberPlatesLoading ? 'Loading vehicles...' : 'Select a vehicle'}
+                    </option>
+                    {selectableNumberPlates.map(plate => (
+                      <option key={plate} value={plate}>{plate}</option>
+                    ))}
+                  </select>
+                  {numberPlateError && (
+                    <div className="drivers-error">{numberPlateError}</div>
+                  )}
+                  {!numberPlatesLoading && !numberPlateError && selectableNumberPlates.length === 0 && (
+                    <div className="drivers-error">No active vehicles are available.</div>
+                  )}
                 </div>
                 
                 {modalMode === 'add' && (
                   <div className="drivers-form-group">
                     <label>Temporary Password</label>
-                    <input type="password" name="password" className="drivers-form-input" value={formData.password} onChange={handleInputChange} required minLength={6} />
+                    <div className="drivers-password-field">
+                      <input
+                        type={showPassword ? 'text' : 'password'}
+                        name="password"
+                        className="drivers-form-input"
+                        value={formData.password}
+                        onChange={handleInputChange}
+                        required
+                        minLength={6}
+                      />
+                      <button
+                        type="button"
+                        className="drivers-password-toggle"
+                        onClick={() => setShowPassword(value => !value)}
+                        aria-label={showPassword ? 'Hide temporary password' : 'Show temporary password'}
+                      >
+                        {showPassword ? 'Hide' : 'Show'}
+                      </button>
+                    </div>
                   </div>
                 )}
               </div>
@@ -330,7 +394,11 @@ const Drivers: React.FC<DriversProps> = ({ section }) => {
                 <button type="button" className="driver-btn driver-btn-secondary" onClick={handleCloseModal} disabled={isSubmitting}>
                   Cancel
                 </button>
-                <button type="submit" className="driver-btn driver-btn-primary" disabled={isSubmitting}>
+                <button
+                  type="submit"
+                  className="driver-btn driver-btn-primary"
+                  disabled={isSubmitting || numberPlatesLoading || selectableNumberPlates.length === 0}
+                >
                   {isSubmitting ? 'Saving...' : modalMode === 'add' ? 'Add Driver' : 'Save Changes'}
                 </button>
               </div>

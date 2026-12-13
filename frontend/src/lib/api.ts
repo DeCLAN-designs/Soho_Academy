@@ -549,6 +549,19 @@ export type AuthenticatedUserRecord = {
   role: string;
   numberPlate: string | null;
   profilePhotoUrl: string | null;
+  mustChangePassword: boolean;
+};
+
+export type AuthenticatedSessionRecord = {
+  email: string;
+  firstName: string;
+  lastName: string;
+  phoneNumber: string;
+  role: string;
+  token: string;
+  numberPlate: string | null;
+  profilePhotoUrl: string | null;
+  mustChangePassword: boolean;
 };
 
 export type RouteStatus = "Active" | "Inactive" | "Draft";
@@ -979,20 +992,10 @@ const del = async <TResponse>(path: string): Promise<ApiEnvelope<TResponse>> => 
 
 export const authApi = {
   login: (payload: LoginPayload) =>
-    post<
-      LoginPayload,
-      {
-        email: string;
-        firstName: string;
-        lastName: string;
-        phoneNumber: string;
-        role: string;
-        token: string;
-        numberPlate: string | null;
-        profilePhotoUrl: string | null;
-      }
-    >(
-      "/auth/login",
+    post<LoginPayload, AuthenticatedSessionRecord>("/auth/login", payload),
+  changeFirstLoginPassword: (payload: { newPassword: string }) =>
+    post<{ newPassword: string }, AuthenticatedSessionRecord>(
+      "/auth/first-login-password",
       payload
     ),
   register: (payload: RegisterPayload) =>

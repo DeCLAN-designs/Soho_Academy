@@ -9,12 +9,14 @@ type AuthUser = {
   role: string
   numberPlate: string | null
   profilePhotoUrl: string | null
+  mustChangePassword: boolean
 }
 
 interface AuthContextType {
   isAuthenticated: boolean
   user: AuthUser | null
   login: (email: string, password: string) => Promise<void>
+  changeFirstLoginPassword: (newPassword: string) => Promise<void>
   updateUser: (nextUser: AuthUser) => void
   logout: () => void
   isLoading: boolean
@@ -28,6 +30,7 @@ const AUTH_NUMBER_PLATE_KEY = 'soho_user_number_plate'
 const AUTH_FIRST_NAME_KEY = 'soho_user_first_name'
 const AUTH_LAST_NAME_KEY = 'soho_user_last_name'
 const AUTH_PROFILE_PHOTO_URL_KEY = 'soho_user_profile_photo_url'
+const AUTH_MUST_CHANGE_PASSWORD_KEY = 'soho_must_change_password'
 
 const getStoredValue = (key: string) => {
   if (typeof window === 'undefined') {
@@ -90,7 +93,8 @@ const clearAuthData = (): void => {
     AUTH_NUMBER_PLATE_KEY,
     AUTH_FIRST_NAME_KEY,
     AUTH_LAST_NAME_KEY,
-    AUTH_PROFILE_PHOTO_URL_KEY
+    AUTH_PROFILE_PHOTO_URL_KEY,
+    AUTH_MUST_CHANGE_PASSWORD_KEY
   ]
 
   keysToRemove.forEach(key => {
@@ -114,6 +118,7 @@ const persistUser = (nextUser: AuthUser | null) => {
     localStorage.removeItem(AUTH_FIRST_NAME_KEY)
     localStorage.removeItem(AUTH_LAST_NAME_KEY)
     localStorage.removeItem(AUTH_PROFILE_PHOTO_URL_KEY)
+    localStorage.removeItem(AUTH_MUST_CHANGE_PASSWORD_KEY)
     return
   }
 
@@ -121,6 +126,10 @@ const persistUser = (nextUser: AuthUser | null) => {
   localStorage.setItem(AUTH_ROLE_KEY, nextUser.role)
   localStorage.setItem(AUTH_FIRST_NAME_KEY, nextUser.firstName)
   localStorage.setItem(AUTH_LAST_NAME_KEY, nextUser.lastName)
+  localStorage.setItem(
+    AUTH_MUST_CHANGE_PASSWORD_KEY,
+    String(nextUser.mustChangePassword)
+  )
 
   if (nextUser.numberPlate) {
     localStorage.setItem(AUTH_NUMBER_PLATE_KEY, nextUser.numberPlate)
@@ -147,6 +156,7 @@ const AuthProviderComponent: React.FC<AuthProviderProps> = ({ children }) => {
     const lastName = getStoredValue(AUTH_LAST_NAME_KEY)
     const numberPlate = getStoredValue(AUTH_NUMBER_PLATE_KEY)
     const profilePhotoUrl = getStoredValue(AUTH_PROFILE_PHOTO_URL_KEY)
+    const mustChangePassword = getStoredValue(AUTH_MUST_CHANGE_PASSWORD_KEY) === 'true'
 
     // Check if token exists and hasn't expired
     if (token && !isTokenExpired(token)) {
@@ -157,6 +167,7 @@ const AuthProviderComponent: React.FC<AuthProviderProps> = ({ children }) => {
         role,
         numberPlate: numberPlate || null,
         profilePhotoUrl: profilePhotoUrl || null,
+        mustChangePassword,
       })
       setIsAuthenticated(true)
     } else {
@@ -176,6 +187,7 @@ const AuthProviderComponent: React.FC<AuthProviderProps> = ({ children }) => {
         const lastName = getStoredValue(AUTH_LAST_NAME_KEY)
         const numberPlate = getStoredValue(AUTH_NUMBER_PLATE_KEY)
         const profilePhotoUrl = getStoredValue(AUTH_PROFILE_PHOTO_URL_KEY)
+        const mustChangePassword = getStoredValue(AUTH_MUST_CHANGE_PASSWORD_KEY) === 'true'
 
         if (token) {
           // Validate token with server
@@ -190,6 +202,7 @@ const AuthProviderComponent: React.FC<AuthProviderProps> = ({ children }) => {
                 role: userData.role,
                 numberPlate: userData.numberPlate,
                 profilePhotoUrl: userData.profilePhotoUrl,
+                mustChangePassword: userData.mustChangePassword,
               }
               persistUser(nextUser)
               setUser(nextUser)
@@ -214,6 +227,7 @@ const AuthProviderComponent: React.FC<AuthProviderProps> = ({ children }) => {
                 role,
                 numberPlate: numberPlate || null,
                 profilePhotoUrl: profilePhotoUrl || null,
+                mustChangePassword,
               }
               setUser(nextUser)
               setIsAuthenticated(true)
@@ -252,6 +266,7 @@ const AuthProviderComponent: React.FC<AuthProviderProps> = ({ children }) => {
           role,
           numberPlate,
           profilePhotoUrl,
+          mustChangePassword,
         } = response.data
 
         const nextUser: AuthUser = {
@@ -261,6 +276,7 @@ const AuthProviderComponent: React.FC<AuthProviderProps> = ({ children }) => {
           role,
           numberPlate: numberPlate || null,
           profilePhotoUrl: profilePhotoUrl || null,
+          mustChangePassword,
         }
 
         persistUser(nextUser)
@@ -283,6 +299,28 @@ const AuthProviderComponent: React.FC<AuthProviderProps> = ({ children }) => {
       
       throw error
     }
+  }
+
+  const changeFirstLoginPassword = async (newPassword: string) => {
+    const response = await authApi.changeFirstLoginPassword({ newPassword })
+
+    if (!response.success || !response.data) {
+      throw new Error(response.message || 'Failed to change password')
+    }
+
+    const nextUser: AuthUser = {
+      token: response.data.token,
+      firstName: response.data.firstName,
+      lastName: response.data.lastName,
+      role: response.data.role,
+      numberPlate: response.data.numberPlate || null,
+      profilePhotoUrl: response.data.profilePhotoUrl || null,
+      mustChangePassword: false,
+    }
+
+    persistUser(nextUser)
+    setUser(nextUser)
+    setIsAuthenticated(true)
   }
 
   const updateUser = (nextUser: AuthUser) => {
@@ -309,6 +347,7 @@ const AuthProviderComponent: React.FC<AuthProviderProps> = ({ children }) => {
     isAuthenticated,
     user,
     login,
+    changeFirstLoginPassword,
     updateUser,
     logout,
     isLoading

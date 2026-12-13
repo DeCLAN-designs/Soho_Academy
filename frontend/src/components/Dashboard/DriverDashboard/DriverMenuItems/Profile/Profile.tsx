@@ -64,6 +64,7 @@ const DriverProfileMenuItem = () => {
         role: user?.role || '',
         numberPlate: user?.numberPlate || null,
         profilePhotoUrl: user?.profilePhotoUrl || null,
+        mustChangePassword: user?.mustChangePassword || false,
     }
 
     const syncLocalForm = (nextProfile: AuthenticatedUserRecord) => {
@@ -274,6 +275,7 @@ const DriverProfileMenuItem = () => {
                 role: nextProfile.role,
                 numberPlate: nextProfile.numberPlate || null,
                 profilePhotoUrl: nextProfile.profilePhotoUrl || null,
+                mustChangePassword: user.mustChangePassword,
             })
         } catch (error) {
             setStatusMessage({

@@ -136,6 +136,7 @@ const BusAssistantDashboardMenuItem = () => {
         role: user?.role || '',
         numberPlate: user?.numberPlate || null,
         profilePhotoUrl: user?.profilePhotoUrl || null,
+        mustChangePassword: user?.mustChangePassword || false,
     }
 
     const loadDashboard = async (withLoader = true) => {

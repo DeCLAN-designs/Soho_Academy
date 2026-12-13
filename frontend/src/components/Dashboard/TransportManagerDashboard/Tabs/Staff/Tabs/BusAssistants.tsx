@@ -11,7 +11,7 @@ interface BusAssistant {
   lastName: string;
   email: string;
   phoneNumber: string;
-  routeNumber: string | null;
+  numberPlate: string | null;
   role: string;
 }
 
@@ -37,6 +37,9 @@ const BusAssistants: React.FC<BusAssistantsProps> = ({ section }) => {
   const [busAssistants, setBusAssistants] = useState<BusAssistant[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [numberPlateError, setNumberPlateError] = useState<string | null>(null)
+  const [numberPlates, setNumberPlates] = useState<string[]>([])
+  const [numberPlatesLoading, setNumberPlatesLoading] = useState(true)
   const [searchTerm, setSearchTerm] = useState('')
 
   // Modal states
@@ -45,6 +48,7 @@ const BusAssistants: React.FC<BusAssistantsProps> = ({ section }) => {
   const [selectedAssistant, setSelectedAssistant] = useState<BusAssistant | null>(null)
   const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [showPassword, setShowPassword] = useState(false)
 
   // Form states
   const [formData, setFormData] = useState({
@@ -52,12 +56,13 @@ const BusAssistants: React.FC<BusAssistantsProps> = ({ section }) => {
     lastName: '',
     email: '',
     phoneNumber: '',
-    routeNumber: '',
+    numberPlate: '',
     password: ''
   })
 
   useEffect(() => {
     fetchBusAssistants()
+    fetchNumberPlates()
   }, [])
 
   const fetchBusAssistants = async () => {
@@ -75,14 +80,28 @@ const BusAssistants: React.FC<BusAssistantsProps> = ({ section }) => {
     }
   }
 
+  const fetchNumberPlates = async () => {
+    try {
+      const response = await axiosInstance.get('/auth/number-plates')
+      setNumberPlates(response.data?.data?.numberPlates || [])
+      setNumberPlateError(null)
+    } catch (err) {
+      console.error('Error fetching vehicle number plates:', err)
+      setNumberPlateError('Failed to load active vehicle number plates.')
+    } finally {
+      setNumberPlatesLoading(false)
+    }
+  }
+
   const handleOpenAddModal = () => {
     setModalMode('add')
+    setShowPassword(false)
     setFormData({
       firstName: '',
       lastName: '',
       email: '',
       phoneNumber: '',
-      routeNumber: '',
+      numberPlate: '',
       password: ''
     })
     setIsModalOpen(true)
@@ -90,13 +109,14 @@ const BusAssistants: React.FC<BusAssistantsProps> = ({ section }) => {
 
   const handleOpenEditModal = (assistant: BusAssistant) => {
     setModalMode('edit')
+    setShowPassword(false)
     setSelectedAssistant(assistant)
     setFormData({
       firstName: assistant.firstName,
       lastName: assistant.lastName,
       email: assistant.email,
       phoneNumber: assistant.phoneNumber,
-      routeNumber: assistant.routeNumber || '',
+      numberPlate: assistant.numberPlate || '',
       password: ''
     })
     setIsModalOpen(true)
@@ -112,9 +132,10 @@ const BusAssistants: React.FC<BusAssistantsProps> = ({ section }) => {
     setIsDeleteConfirmOpen(false)
     setSelectedAssistant(null)
     setError(null)
+    setShowPassword(false)
   }
 
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value } = e.target
     setFormData(prev => ({ ...prev, [name]: value }))
   }
@@ -129,14 +150,14 @@ const BusAssistants: React.FC<BusAssistantsProps> = ({ section }) => {
           ...formData,
           role: 'Bus Assistant'
         }
-        await axiosInstance.post('/auth/register', payload)
+        await axiosInstance.post('/auth/register-staff', payload)
       } else if (modalMode === 'edit' && selectedAssistant) {
         const payload = {
           firstName: formData.firstName,
           lastName: formData.lastName,
           email: formData.email,
           phoneNumber: formData.phoneNumber,
-          routeNumber: formData.routeNumber,
+          numberPlate: formData.numberPlate,
           role: 'Bus Assistant'
         }
         await axiosInstance.put(`/users/${selectedAssistant.id}`, payload)
@@ -145,7 +166,7 @@ const BusAssistants: React.FC<BusAssistantsProps> = ({ section }) => {
       handleCloseModal()
     } catch (err: any) {
       console.error(`Error ${modalMode === 'add' ? 'adding' : 'editing'} bus assistant:`, err)
-      const errorMessage = err.response?.data?.message || err.response?.data?.errors?.[0]?.message || `Failed to ${modalMode} bus assistant.`
+      const errorMessage = err.response?.data?.errors?.[0]?.message || err.response?.data?.message || `Failed to ${modalMode} bus assistant.`
       setError(errorMessage)
     } finally {
       setIsSubmitting(false)
@@ -175,9 +196,13 @@ const BusAssistants: React.FC<BusAssistantsProps> = ({ section }) => {
       a.firstName.toLowerCase().includes(q) ||
       a.lastName.toLowerCase().includes(q) ||
       a.phoneNumber.includes(q) ||
-      (a.routeNumber && a.routeNumber.toLowerCase().includes(q))
+      (a.numberPlate && a.numberPlate.toLowerCase().includes(q))
     )
   }, [busAssistants, searchTerm])
+
+  const selectableNumberPlates = formData.numberPlate && !numberPlates.includes(formData.numberPlate)
+    ? [formData.numberPlate, ...numberPlates]
+    : numberPlates
 
   return (
     <div className="bus-assistants-container">
@@ -255,10 +280,10 @@ const BusAssistants: React.FC<BusAssistantsProps> = ({ section }) => {
                       <path d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"></path>
                     </svg>
                   </div>
-                  {assistant.routeNumber ? (
-                    <span className="bus-assistant-route-tag">{assistant.routeNumber}</span>
+                  {assistant.numberPlate ? (
+                    <span className="bus-assistant-route-tag">{assistant.numberPlate}</span>
                   ) : (
-                    <span style={{ color: 'var(--color-text-muted)' }}>Unassigned</span>
+                    <span style={{ color: 'var(--color-text-muted)' }}>No vehicle assigned</span>
                   )}
                 </div>
               </div>
@@ -312,14 +337,53 @@ const BusAssistants: React.FC<BusAssistantsProps> = ({ section }) => {
                   <input type="text" name="phoneNumber" className="bus-assistants-form-input" value={formData.phoneNumber} onChange={handleInputChange} required />
                 </div>
                 <div className="bus-assistants-form-group">
-                  <label>Route Number (Optional)</label>
-                  <input type="text" name="routeNumber" className="bus-assistants-form-input" value={formData.routeNumber} onChange={handleInputChange} />
+                  <label htmlFor="assistant-number-plate">Vehicle Number Plate</label>
+                  <select
+                    id="assistant-number-plate"
+                    name="numberPlate"
+                    className="bus-assistants-form-input"
+                    value={formData.numberPlate}
+                    onChange={handleInputChange}
+                    required
+                    disabled={numberPlatesLoading || selectableNumberPlates.length === 0}
+                  >
+                    <option value="">
+                      {numberPlatesLoading ? 'Loading vehicles...' : 'Select a vehicle'}
+                    </option>
+                    {selectableNumberPlates.map(plate => (
+                      <option key={plate} value={plate}>{plate}</option>
+                    ))}
+                  </select>
+                  {numberPlateError && (
+                    <div className="bus-assistants-error">{numberPlateError}</div>
+                  )}
+                  {!numberPlatesLoading && !numberPlateError && selectableNumberPlates.length === 0 && (
+                    <div className="bus-assistants-error">No active vehicles are available.</div>
+                  )}
                 </div>
                 
                 {modalMode === 'add' && (
                   <div className="bus-assistants-form-group">
                     <label>Temporary Password</label>
-                    <input type="password" name="password" className="bus-assistants-form-input" value={formData.password} onChange={handleInputChange} required minLength={6} />
+                    <div className="bus-assistants-password-field">
+                      <input
+                        type={showPassword ? 'text' : 'password'}
+                        name="password"
+                        className="bus-assistants-form-input"
+                        value={formData.password}
+                        onChange={handleInputChange}
+                        required
+                        minLength={6}
+                      />
+                      <button
+                        type="button"
+                        className="bus-assistants-password-toggle"
+                        onClick={() => setShowPassword(value => !value)}
+                        aria-label={showPassword ? 'Hide temporary password' : 'Show temporary password'}
+                      >
+                        {showPassword ? 'Hide' : 'Show'}
+                      </button>
+                    </div>
                   </div>
                 )}
               </div>
@@ -327,7 +391,11 @@ const BusAssistants: React.FC<BusAssistantsProps> = ({ section }) => {
                 <button type="button" className="bus-assistant-btn bus-assistant-btn-secondary" onClick={handleCloseModal} disabled={isSubmitting}>
                   Cancel
                 </button>
-                <button type="submit" className="bus-assistant-btn bus-assistant-btn-primary" disabled={isSubmitting}>
+                <button
+                  type="submit"
+                  className="bus-assistant-btn bus-assistant-btn-primary"
+                  disabled={isSubmitting || numberPlatesLoading || selectableNumberPlates.length === 0}
+                >
                   {isSubmitting ? 'Saving...' : modalMode === 'add' ? 'Add Bus Assistant' : 'Save Changes'}
                 </button>
               </div>

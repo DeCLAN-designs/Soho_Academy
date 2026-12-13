@@ -331,6 +331,28 @@
   border-color: var(--color-primary);
 }
 
+.drivers-password-field {
+  position: relative;
+}
+
+.drivers-password-field .drivers-form-input {
+  padding-right: 4rem;
+}
+
+.drivers-password-toggle {
+  position: absolute;
+  top: 50%;
+  right: 0.5rem;
+  transform: translateY(-50%);
+  border: 0;
+  background: transparent;
+  color: var(--color-primary);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
 .drivers-modal-footer {
   padding: var(--spacing-lg);
   border-top: 1px solid var(--color-border);
