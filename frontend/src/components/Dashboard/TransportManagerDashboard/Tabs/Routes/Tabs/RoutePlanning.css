@@ -706,6 +706,13 @@
   color: var(--rp-red);
 }
 
+.rp-form-hint {
+  margin: 0;
+  color: var(--rp-gray-2);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
 .rp-form-textarea {
   resize: vertical;
   min-height: 80px;

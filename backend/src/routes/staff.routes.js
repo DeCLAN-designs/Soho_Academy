@@ -15,7 +15,8 @@ router.get("/staff", async (req, res) => {
         firstName,
         lastName,
         role,
-        phoneNumber
+        phoneNumber,
+        numberPlate
        FROM users 
        WHERE role IN ('Driver', 'Bus Assistant')
        ORDER BY role, firstName, lastName`

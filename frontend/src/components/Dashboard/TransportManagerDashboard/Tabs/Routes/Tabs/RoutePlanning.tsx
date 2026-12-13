@@ -95,6 +95,7 @@ interface StaffMember {
   firstName: string;
   lastName: string;
   role: 'Driver' | 'Bus Assistant' | 'Transport Manager';
+  numberPlate?: string | null;
 }
 
 type ApiError = {
@@ -305,6 +306,36 @@ const RoutePlanning: React.FC<RoutePlanningProps> = ({ section }) => {
       return matchQ && matchStatus;
     });
   }, [routes, searchTerm, statusFilter]);
+
+  const getAssignedStaffForVehicle = (plate: string) => {
+    const normalizePlate = (value: string | null | undefined) =>
+      (value || '').trim().toUpperCase();
+    const selectedPlate = normalizePlate(plate);
+    const driver = drivers.find(member => normalizePlate(member.numberPlate) === selectedPlate);
+    const assistant = assistants.find(member => normalizePlate(member.numberPlate) === selectedPlate);
+
+    return {
+      assignedDriver: driver ? fullName(driver) : '',
+      assignedAssistant: assistant ? fullName(assistant) : '',
+    };
+  };
+
+  const handleVehicleSelection = (plate: string) => {
+    setForm(current => ({
+      ...current,
+      vehiclePlate: plate,
+      ...getAssignedStaffForVehicle(plate),
+    }));
+  };
+
+  const handleBulkVehicleSelection = (index: number, plate: string) => {
+    setBulkForms(rows =>
+      rows.map((row, rowIndex) => rowIndex === index
+        ? { ...row, vehiclePlate: plate, ...getAssignedStaffForVehicle(plate) }
+        : row)
+    );
+    setBulkErrors([]);
+  };
 
   // ─── Modal Helpers ────────────────────────────────────────────────────────
 
@@ -591,7 +622,7 @@ const RoutePlanning: React.FC<RoutePlanningProps> = ({ section }) => {
               <RPSelect
                 label="Assigned Vehicle"
                 value={form.vehiclePlate}
-                onChange={patchForm('vehiclePlate')}
+                onChange={handleVehicleSelection}
                 options={vehicles
                   .filter(v => v.status === 'Active')
                   .map(v => `${v.plate_number} — ${v.model || 'Unknown'} (${v.type || 'Unknown'}) — ${v.capacity || '?'} seats`)}
@@ -602,6 +633,9 @@ const RoutePlanning: React.FC<RoutePlanningProps> = ({ section }) => {
                     return acc;
                   }, {})}
               />
+              <p className="rp-form-hint rp-form-field--full">
+                Selecting a vehicle automatically fills in staff assigned to its number plate.
+              </p>
               <RPSelect
                 label="Assigned Driver"
                 value={form.assignedDriver}
@@ -667,6 +701,9 @@ const RoutePlanning: React.FC<RoutePlanningProps> = ({ section }) => {
                 </ul>
               </div>
             )}
+            <p className="rp-form-hint">
+              Selecting a vehicle automatically fills in staff assigned to its number plate.
+            </p>
             <fieldset className="rp-bulk-list" disabled={submitting}>
               {bulkForms.map((bulkForm, index) => (
                 <section className="rp-bulk-card" key={`bulk-route-${index}`}>
@@ -714,7 +751,7 @@ const RoutePlanning: React.FC<RoutePlanningProps> = ({ section }) => {
                     <RPSelect
                       label="Assigned Vehicle"
                       value={bulkForm.vehiclePlate}
-                      onChange={value => patchBulkForm(index, 'vehiclePlate', value)}
+                      onChange={value => handleBulkVehicleSelection(index, value)}
                       options={vehicleOptions}
                       valueMap={vehicleValueMap}
                     />
