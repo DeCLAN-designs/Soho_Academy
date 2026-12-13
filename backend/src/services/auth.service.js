@@ -409,7 +409,7 @@ const listNumberPlates = async ({ role } = {}) => {
   return rows.map((row) => row.plate_number);
 };
 
-const loginUser = async ({ email, password }) => {
+const authenticateLogin = async ({ email, password }) => {
   await ensureUsersTable();
 
   const normalizedEmail = String(email || "").trim().toLowerCase();
@@ -436,7 +436,11 @@ const loginUser = async ({ email, password }) => {
   );
 
   if (users.length === 0) {
-    return null;
+    return {
+      user: null,
+      userId: null,
+      failureReason: "unknown_user",
+    };
   }
 
   const user = users[0];
@@ -446,7 +450,11 @@ const loginUser = async ({ email, password }) => {
   );
 
   if (!isValidPassword) {
-    return null;
+    return {
+      user: null,
+      userId: user.id,
+      failureReason: "bad_password",
+    };
   }
 
   const tokenPayload = {
@@ -460,17 +468,26 @@ const loginUser = async ({ email, password }) => {
   };
 
   return {
-    email: user.email,
-    firstName: user.firstName,
-    lastName: user.lastName,
-    phoneNumber: user.phoneNumber,
-    role: user.role,
-    numberPlate: user.numberPlate || null,
-    profilePhotoUrl: user.profilePhotoUrl || null,
-    mustChangePassword: Boolean(user.mustChangePassword),
-    accessToken: createAccessToken(tokenPayload),
-    refreshToken: createRefreshToken(tokenPayload),
+    user: {
+      email: user.email,
+      firstName: user.firstName,
+      lastName: user.lastName,
+      phoneNumber: user.phoneNumber,
+      role: user.role,
+      numberPlate: user.numberPlate || null,
+      profilePhotoUrl: user.profilePhotoUrl || null,
+      mustChangePassword: Boolean(user.mustChangePassword),
+      accessToken: createAccessToken(tokenPayload),
+      refreshToken: createRefreshToken(tokenPayload),
+    },
+    userId: user.id,
+    failureReason: null,
   };
+};
+
+const loginUser = async (credentials) => {
+  const result = await authenticateLogin(credentials);
+  return result.user;
 };
 
 const refreshSession = async (refreshToken) => {
@@ -777,6 +794,7 @@ const updateAuthenticatedUserProfile = async ({
 module.exports = {
   registerUser,
   loginUser,
+  authenticateLogin,
   refreshSession,
   getAuthenticatedUserById,
   changeFirstLoginPassword,

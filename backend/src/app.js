@@ -42,11 +42,13 @@ const reportsRoutes = require('./routes/reports.routes.js');
 const safetyAuditsRoutes = require('./routes/safetyAudits.routes.js');
 const violationsRoutes = require('./routes/violations.routes.js');
 const tripGenerationRoutes = require('./routes/tripGeneration.routes.js');
+const { auditLogMiddleware } = require("./middlewares/auditLog.middleware.js");
 
 const app = express();
 // API endpoints should not rely on ETag-based caching. Disabling ETag avoids
 // 304 responses with empty bodies which can confuse fetch clients.
 app.set("etag", false);
+app.use(auditLogMiddleware);
 
 const allowedOrigins = [
   process.env.FRONTEND_ORIGIN,

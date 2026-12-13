@@ -1326,6 +1326,30 @@ CREATE TABLE IF NOT EXISTS audit_logs (
 ) COMMENT='Audit trail of all data modifications';
 
 -- -----------------------------------------------------------------------------
+-- 43a. audit_log
+-- Request-level audit trail for all state-changing API requests.
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS audit_log (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NULL,
+    method ENUM('POST', 'PUT', 'PATCH', 'DELETE') NOT NULL,
+    path VARCHAR(2048) NOT NULL,
+    route_name VARCHAR(255) NULL,
+    status_code SMALLINT UNSIGNED NOT NULL,
+    success BOOLEAN NOT NULL,
+    ip_address VARCHAR(45) NULL,
+    user_agent VARCHAR(500) NULL,
+    request_body JSON NULL,
+    resource_id VARCHAR(255) NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_request_audit_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL,
+    INDEX idx_request_audit_user (user_id),
+    INDEX idx_request_audit_created (created_at),
+    INDEX idx_request_audit_method (method),
+    INDEX idx_request_audit_success (success)
+) COMMENT='Audit trail of mutating HTTP requests';
+
+-- -----------------------------------------------------------------------------
 -- 44. security_audit_logs
 -- Security-related events (logins, password changes, etc.).
 -- -----------------------------------------------------------------------------
@@ -1350,6 +1374,25 @@ CREATE TABLE IF NOT EXISTS security_audit_logs (
     INDEX idx_security_audit_event (eventType, createdAt),
     INDEX idx_security_audit_ip (ipAddress, createdAt)
 ) COMMENT='Security-related events (logins, password changes, etc.)';
+
+-- -----------------------------------------------------------------------------
+-- 44a. login_audit_log
+-- Dedicated record of every login attempt.
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS login_audit_log (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NULL,
+    identifier VARCHAR(255) NOT NULL,
+    success BOOLEAN NOT NULL,
+    failure_reason VARCHAR(100) NULL,
+    ip_address VARCHAR(45) NULL,
+    user_agent VARCHAR(500) NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_login_audit_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL,
+    INDEX idx_login_audit_user_id (user_id),
+    INDEX idx_login_audit_created_at (created_at),
+    INDEX idx_login_audit_success (success)
+) COMMENT='Audit trail of all login attempts';
 
 -- -----------------------------------------------------------------------------
 -- 45. failed_login_attempts
