@@ -137,6 +137,50 @@
   cursor: not-allowed;
 }
 
+.assignments-form-actions,
+.assignments-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.assignments-cancel-btn,
+.assignments-edit-btn {
+  padding: 6px 16px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.assignments-cancel-btn {
+  border: 1px solid #c7ccd2;
+  background: #fff;
+  color: #3f4650;
+}
+
+.assignments-cancel-btn:hover:not(:disabled) {
+  background: #f4f4f6;
+}
+
+.assignments-cancel-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.assignments-edit-btn {
+  border: 1px solid rgba(14, 158, 195, 0.35);
+  background: rgba(14, 158, 195, 0.08);
+  color: #1b4a59;
+}
+
+.assignments-edit-btn:hover {
+  background: rgba(14, 158, 195, 0.16);
+  border-color: rgba(14, 158, 195, 0.55);
+}
+
 /* ─── Table Styles ──────────────────────────────────────────────────────────── */
 .assignments-table-container {
   background: white;
@@ -375,6 +419,8 @@
   }
 
   .assignments-submit-btn,
+  .assignments-cancel-btn,
+  .assignments-edit-btn,
   .assignments-delete-btn,
   .assignments-message {
     display: none;

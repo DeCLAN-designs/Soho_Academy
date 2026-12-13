@@ -144,6 +144,16 @@ const extractArray = <T,>(payload: unknown, key?: string): T[] => {
   return [];
 };
 
+const createEmptyForm = () => ({
+  studentId: '',
+  routeId: '',
+  stopId: '',
+  tripType: 'Both' as 'Morning' | 'Evening' | 'Both',
+  status: 'Active' as 'Active' | 'Inactive' | 'Temporary',
+  effectiveFrom: new Date().toISOString().slice(0, 10),
+  effectiveTo: '',
+});
+
 // ─── Main Component ───────────────────────────────────────────────────────────
 
 const Assignments = () => {
@@ -156,15 +166,13 @@ const Assignments = () => {
   const [message, setMessage] = useState('');
   const [messageType, setMessageType] = useState<'success' | 'error'>('success');
   const [isDuplicateAssignmentError, setIsDuplicateAssignmentError] = useState(false);
-  const [form, setForm] = useState({
-    studentId: '',
-    routeId: '',
-    stopId: '',
-    tripType: 'Both' as 'Morning' | 'Evening' | 'Both',
-    status: 'Active' as 'Active' | 'Inactive' | 'Temporary',
-    effectiveFrom: new Date().toISOString().slice(0, 10),
-    effectiveTo: '',
-  });
+  const [editingAssignmentId, setEditingAssignmentId] = useState<number | null>(null);
+  const [form, setForm] = useState(createEmptyForm);
+  const editingAssignment = assignments.find((assignment) => assignment.id === editingAssignmentId);
+  const availableStudents = students.filter((student) =>
+    !assignments.some((assignment) => assignment.studentId === student.id)
+    || editingAssignment?.studentId === student.id
+  );
 
   // ─── Data Loading ───────────────────────────────────────────────────────────
 
@@ -264,11 +272,11 @@ const Assignments = () => {
 
   // ─── Handlers ───────────────────────────────────────────────────────────────
 
-  const handleCreate = async (event: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setSubmitting(true);
     try {
-      await axiosInstance.post('/student-assignments', {
+      const payload = {
         studentId: Number(form.studentId),
         routeId: Number(form.routeId),
         stopId: Number(form.stopId),
@@ -276,18 +284,17 @@ const Assignments = () => {
         status: form.status,
         effectiveFrom: form.effectiveFrom,
         effectiveTo: form.effectiveTo || null,
-      });
+      };
+      if (editingAssignmentId === null) {
+        await axiosInstance.post('/student-assignments', payload);
+      } else {
+        await axiosInstance.patch(`/student-assignments/${editingAssignmentId}`, payload);
+      }
       setMessageType('success');
-      setMessage('Assignment created successfully.');
-      setForm({
-        studentId: '',
-        routeId: '',
-        stopId: '',
-        tripType: 'Both',
-        status: 'Active',
-        effectiveFrom: new Date().toISOString().slice(0, 10),
-        effectiveTo: '',
-      });
+      setMessage(editingAssignmentId === null ? 'Assignment created successfully.' : 'Assignment updated successfully.');
+      setIsDuplicateAssignmentError(false);
+      setEditingAssignmentId(null);
+      setForm(createEmptyForm());
       await loadData();
     } catch (error: unknown) {
       console.error(error);
@@ -301,9 +308,7 @@ const Assignments = () => {
         errorMessage = error.message;
       }
 
-      if (errorMessage.includes('already has an assignment for this route and trip type')) {
-        duplicateError = true;
-      }
+      duplicateError = errorMessage.toLowerCase().includes('already has an assignment');
 
       setIsDuplicateAssignmentError(duplicateError);
       setMessage(errorMessage);
@@ -312,11 +317,35 @@ const Assignments = () => {
     }
   };
 
+  const handleEdit = (assignment: AssignmentRecord) => {
+    setEditingAssignmentId(assignment.id);
+    setIsDuplicateAssignmentError(false);
+    setMessage('');
+    setForm({
+      studentId: String(assignment.studentId),
+      routeId: String(assignment.routeId),
+      stopId: String(assignment.stopId),
+      tripType: assignment.tripType,
+      status: assignment.status,
+      effectiveFrom: assignment.effectiveFrom.slice(0, 10),
+      effectiveTo: assignment.effectiveTo?.slice(0, 10) ?? '',
+    });
+  };
+
+  const handleCancelEdit = () => {
+    setEditingAssignmentId(null);
+    setIsDuplicateAssignmentError(false);
+    setForm(createEmptyForm());
+  };
+
   const handleDelete = async (assignmentId: number) => {
     if (!confirm('Are you sure you want to remove this assignment?')) return;
     
     try {
       await axiosInstance.delete(`/student-assignments/${assignmentId}`);
+      if (editingAssignmentId === assignmentId) {
+        handleCancelEdit();
+      }
       setMessageType('success');
       setMessage('Assignment removed successfully.');
       await loadData();
@@ -348,7 +377,7 @@ const Assignments = () => {
         </div>
       )}
 
-      <form onSubmit={handleCreate} className="assignments-form">
+      <form onSubmit={handleSubmit} className="assignments-form">
         <div className="assignments-form-grid">
           {/* Student Dropdown */}
           <div className="assignments-form-field">
@@ -357,19 +386,29 @@ const Assignments = () => {
               <select 
                 className="assignments-form-select"
                 value={form.studentId} 
-                onChange={(event) => setForm((prev) => ({ ...prev, studentId: event.target.value }))} 
+                onChange={(event) => {
+                  setIsDuplicateAssignmentError(false);
+                  setForm((prev) => ({ ...prev, studentId: event.target.value }));
+                }}
                 required
               >
                 <option value="">Select student</option>
-                {students.map((student) => (
+                {availableStudents.map((student) => (
                   <option key={student.id} value={student.id}>
                     {student.admissionNumber} · {student.firstName} {student.lastName} ({student.grade} {student.stream})
                   </option>
                 ))}
               </select>
             </label>
-            {students.length === 0 && !loading && (
-              <span className="assignments-form-hint">No students found. Please add students first.</span>
+            {isDuplicateAssignmentError && (
+              <span className="assignments-form-hint assignments-form-hint--rule">
+                This student already has an assignment. Edit or remove their current assignment first.
+              </span>
+            )}
+            {availableStudents.length === 0 && !loading && (
+              <span className="assignments-form-hint">
+                All students already have route assignments.
+              </span>
             )}
           </div>
 
@@ -395,11 +434,6 @@ const Assignments = () => {
             </label>
             {routes.length === 0 && !loading && (
               <span className="assignments-form-hint">No routes found. Please create routes first.</span>
-            )}
-            {isDuplicateAssignmentError && (
-              <span className="assignments-form-hint assignments-form-hint--rule">
-                This student cannot be assigned the same route and trip type twice.
-              </span>
             )}
           </div>
 
@@ -444,11 +478,6 @@ const Assignments = () => {
                 <option value="Evening">Evening Only</option>
               </select>
             </label>
-            {isDuplicateAssignmentError && (
-              <span className="assignments-form-hint assignments-form-hint--rule">
-                Select a different trip type or update the existing assignment.
-              </span>
-            )}
           </div>
 
           {/* Status Dropdown */}
@@ -495,13 +524,27 @@ const Assignments = () => {
           </div>
         </div>
 
-        <button 
-          type="submit" 
-          className="assignments-submit-btn"
-          disabled={submitting || loading}
-        >
-          {submitting ? 'Creating Assignment...' : 'Create Assignment'}
-        </button>
+        <div className="assignments-form-actions">
+          <button
+            type="submit"
+            className="assignments-submit-btn"
+            disabled={submitting || loading || !form.studentId}
+          >
+            {submitting
+              ? (editingAssignmentId === null ? 'Creating Assignment...' : 'Updating Assignment...')
+              : (editingAssignmentId === null ? 'Create Assignment' : 'Save Changes')}
+          </button>
+          {editingAssignmentId !== null && (
+            <button
+              type="button"
+              className="assignments-cancel-btn"
+              onClick={handleCancelEdit}
+              disabled={submitting}
+            >
+              Cancel Edit
+            </button>
+          )}
+        </div>
       </form>
 
       {/* Assignments Table */}
@@ -556,13 +599,22 @@ const Assignments = () => {
                     </div>
                   </td>
                   <td className="assignments-table-cell">
-                    <button 
-                      type="button" 
-                      className="assignments-delete-btn"
-                      onClick={() => void handleDelete(assignment.id)}
-                    >
-                      Remove
-                    </button>
+                    <div className="assignments-actions">
+                      <button
+                        type="button"
+                        className="assignments-edit-btn"
+                        onClick={() => handleEdit(assignment)}
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        className="assignments-delete-btn"
+                        onClick={() => void handleDelete(assignment.id)}
+                      >
+                        Remove
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}
