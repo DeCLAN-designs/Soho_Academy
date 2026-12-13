@@ -1058,7 +1058,7 @@ CREATE TABLE IF NOT EXISTS complaint_report_uploads (
 
 -- -----------------------------------------------------------------------------
 -- 36. fuel_maintenance_requests
--- Legacy fuel and maintenance requests.
+-- Fuel and maintenance requests with manager decisions.
 -- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS fuel_maintenance_requests (
     id INT AUTO_INCREMENT PRIMARY KEY,
@@ -1074,7 +1074,7 @@ CREATE TABLE IF NOT EXISTS fuel_maintenance_requests (
     ) NOT NULL,
     description TEXT NOT NULL,
     amount DECIMAL(12,2) NULL,
-    confirmedBy VARCHAR(255) NOT NULL,
+    confirmedBy VARCHAR(255) NULL,
     confirmedByUserId INT NULL,
     confirmationStatus ENUM('PENDING', 'CONFIRMED', 'REJECTED') NOT NULL DEFAULT 'PENDING',
     confirmedAt TIMESTAMP NULL,

@@ -408,7 +408,6 @@ export type CreateFuelMaintenanceRequestPayload = {
   category: FuelMaintenanceCategory;
   description: string;
   amount?: number;
-  confirmedBy: string;
 };
 
 export type UpdateFuelMaintenanceRequestPayload = CreateFuelMaintenanceRequestPayload;
@@ -428,8 +427,10 @@ export type FuelMaintenanceRequestRecord = {
   category: FuelMaintenanceCategory;
   description: string;
   amount: number | null;
-  confirmedBy: string;
   status: FuelMaintenanceRequestStatus;
+  reviewedByUserId: number | null;
+  reviewedByName: string | null;
+  decisionAt: string | null;
   createdByUserId: number;
   createdAt: string;
   updatedAt: string;

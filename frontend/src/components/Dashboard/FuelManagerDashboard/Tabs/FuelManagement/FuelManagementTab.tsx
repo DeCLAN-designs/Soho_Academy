@@ -31,7 +31,9 @@ interface FuelRequest {
   category: RequestCategory;
   description: string;
   amount: number | null;
-  confirmedBy: string;
+  reviewedByUserId: number | null;
+  reviewedByName: string | null;
+  decisionAt: string | null;
   status: FuelRequestStatus;
   createdByUserId: number;
   createdAt: string;
@@ -226,11 +228,10 @@ const apiService = {
     }
   },
 
-  updateFuelRequestStatus: async (id: number, status: FuelRequestStatus, confirmedBy: string, rejectionReason?: string): Promise<FuelRequest> => {
+  updateFuelRequestStatus: async (id: number, status: FuelRequestStatus, rejectionReason?: string): Promise<FuelRequest> => {
     try {
       const response = await axiosInstance.patch(`/fuel-requests/${id}/status`, {
         status,
-        confirmedBy,
         rejectionReason
       });
       const updated = response.data?.data?.request || response.data;
@@ -367,7 +368,7 @@ const FuelManagement: React.FC<FuelManagementProps> = ({ section }) => {
       setVehicleDetails(vehiclesData);
       setCurrentUser(userData);
       
-      // Convert fuel requests to logs for completed/approved ones
+      // Convert accepted or completed fuel requests to logs
       const logsData: FuelLog[] = requestsData
         .filter(r => r.status === 'Approved' || r.status === 'Completed')
         .map(r => ({
@@ -383,7 +384,7 @@ const FuelManagement: React.FC<FuelManagementProps> = ({ section }) => {
           odometerBefore: r.odometerBefore || 0,
           odometerAfter: r.odometerAfter || r.currentMileage,
           status: r.status,
-          confirmedBy: r.confirmedBy,
+          confirmedBy: r.reviewedByName || '',
           requestedBy: r.requestedBy,
           createdAt: r.createdAt,
           vehicleModel: vehiclesData.find(v => v.plate_number === r.numberPlate)?.model,
@@ -534,7 +535,7 @@ const FuelManagement: React.FC<FuelManagementProps> = ({ section }) => {
     const currentYear = now.getFullYear();
     const currentMonth = now.getMonth();
     
-    // Filter approved fuel requests
+    // Filter accepted fuel requests
     const approvedFuelRequests = requests.filter(r => 
       r.requestType === 'Fuel' && r.status === 'Approved'
     );
@@ -641,18 +642,20 @@ const FuelManagement: React.FC<FuelManagementProps> = ({ section }) => {
 
   const approveRequest = useCallback(async (req: FuelRequest) => {
     try {
-      const updated = await apiService.updateFuelRequestStatus(
-        req.id, 
-        'Approved', 
-        currentUser ? `${currentUser.firstName} ${currentUser.lastName}` : 'Transport Manager'
-      );
+      const updated = await apiService.updateFuelRequestStatus(req.id, 'Approved');
       setRequests(prev =>
-        prev.map(r => r.id === req.id ? { ...r, status: 'Approved', confirmedBy: updated.confirmedBy } : r)
+        prev.map(r => r.id === req.id ? {
+          ...r,
+          status: 'Approved',
+          reviewedByUserId: updated.reviewedByUserId,
+          reviewedByName: updated.reviewedByName,
+          decisionAt: updated.decisionAt,
+        } : r)
       );
     } catch (err) {
       console.error('Error approving request:', err);
     }
-  }, [currentUser]);
+  }, []);
 
   const rejectRequest = useCallback(async () => {
     if (!selectedRequest) return;
@@ -660,13 +663,18 @@ const FuelManagement: React.FC<FuelManagementProps> = ({ section }) => {
       const updated = await apiService.updateFuelRequestStatus(
         selectedRequest.id,
         'Rejected',
-        currentUser ? `${currentUser.firstName} ${currentUser.lastName}` : 'Transport Manager',
         rejectReason
       );
       setRequests(prev =>
         prev.map(r =>
           r.id === selectedRequest.id
-            ? { ...r, status: 'Rejected', confirmedBy: updated.confirmedBy }
+            ? {
+              ...r,
+              status: 'Rejected',
+              reviewedByUserId: updated.reviewedByUserId,
+              reviewedByName: updated.reviewedByName,
+              decisionAt: updated.decisionAt,
+            }
             : r
         )
       );
@@ -675,7 +683,7 @@ const FuelManagement: React.FC<FuelManagementProps> = ({ section }) => {
     } catch (err) {
       console.error('Error rejecting request:', err);
     }
-  }, [selectedRequest, currentUser, rejectReason, closeModal]);
+  }, [selectedRequest, rejectReason, closeModal]);
 
   // ─── Form Handlers ─────────────────────────────────────────────────────────
 
@@ -725,7 +733,6 @@ const FuelManagement: React.FC<FuelManagementProps> = ({ section }) => {
         category: reqForm.category as RequestCategory,
         description: reqForm.description,
         amount: reqForm.amount ? Number(reqForm.amount) : null,
-        confirmedBy: '',
         status: 'Pending',
         createdByUserId: currentUser.id,
       };
@@ -1627,7 +1634,10 @@ const FuelManagement: React.FC<FuelManagementProps> = ({ section }) => {
               <div><small>Amount</small><div>{r.amount ? fmtCost(r.amount) : '—'}</div></div>
               <div className="fuel-detail-full"><small>Description</small><div>{r.description}</div></div>
               {r.status !== 'Pending' && (
-                <div><small>Confirmed By</small><div>{r.confirmedBy || '—'}</div></div>
+                <>
+                  <div><small>Decision By</small><div>{r.reviewedByName || '—'}</div></div>
+                  <div><small>Decision Time</small><div>{r.decisionAt ? new Date(r.decisionAt).toLocaleString() : '—'}</div></div>
+                </>
               )}
               {r.status === 'Rejected' && (
                 <div className="fuel-detail-full"><small>Rejection Reason</small><div>No specific reason provided</div></div>

@@ -29,7 +29,7 @@ const handleRequestError = (res, error, fallbackMessage) => {
   if (error && error.code === "REQUEST_LOCKED") {
     return res.status(409).json({
       success: false,
-      message: "Only pending requests can be changed.",
+      message: "This request can no longer be changed.",
     });
   }
 
@@ -65,15 +65,14 @@ const handleRequestError = (res, error, fallbackMessage) => {
   if (error && error.code === "DRIVER_NUMBER_PLATE_NOT_ASSIGNED") {
     return res.status(400).json({
       success: false,
-      message: "No number plate is assigned to this driver account.",
+      message: "No number plate is assigned to this staff account.",
     });
   }
 
   if (error && error.code === "DRIVER_NUMBER_PLATE_MISMATCH") {
     return res.status(403).json({
       success: false,
-      message:
-        "Drivers can only submit requests for their assigned number plate.",
+      message: "Staff can only submit requests for their assigned number plate.",
     });
   }
 
@@ -299,7 +298,7 @@ const confirmRequest = async (req, res) => {
 
     return res.status(200).json({
       success: true,
-      message: `Fuel and maintenance request ${confirmationStatus.toLowerCase()} successfully.`,
+      message: `Fuel and maintenance request ${updatedRequest.status.toLowerCase()} successfully.`,
       data: {
         request: updatedRequest,
       },
@@ -315,14 +314,14 @@ const confirmRequest = async (req, res) => {
     if (error.code === "INVALID_CONFIRMATION_STATUS") {
       return res.status(400).json({
         success: false,
-        message: "Invalid confirmation status. Use CONFIRMED or REJECTED.",
+        message: "Invalid confirmation status. Use APPROVED or REJECTED.",
       });
     }
 
     if (error.code === "UNAUTHORIZED_CONFIRMATION") {
       return res.status(403).json({
         success: false,
-        message: "Only Transport Managers can confirm requests.",
+        message: "Only Transport Managers and Fuel Managers can decide requests.",
       });
     }
 

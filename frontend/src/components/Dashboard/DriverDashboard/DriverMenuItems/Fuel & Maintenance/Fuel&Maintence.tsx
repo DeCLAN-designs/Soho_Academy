@@ -21,7 +21,6 @@ type FuelMaintenanceFormState = {
     category: FuelMaintenanceCategory
     description: string
     amount: string
-    confirmedBy: string
 }
 
 type FuelMaintenanceView = 'history' | 'request'
@@ -63,7 +62,6 @@ const createInitialFormState = (): FuelMaintenanceFormState => ({
     category: 'Fuels & Oils',
     description: '',
     amount: '',
-    confirmedBy: '',
 })
 
 const formatDate = (value: string) => {
@@ -91,6 +89,15 @@ const formatDateTime = (date: string, time: string) => {
     return [formattedDate, formattedTime].filter(Boolean).join(' at ')
 }
 
+const formatDecisionAt = (value: string | null) => {
+    if (!value) {
+        return '—'
+    }
+
+    const date = new Date(value)
+    return Number.isNaN(date.getTime()) ? value : date.toLocaleString()
+}
+
 const DriverFuelMaintenanceMenuItem = () => {
     const { user } = useAuth()
     const [activeView, setActiveView] = useState<FuelMaintenanceView>('request')
@@ -102,7 +109,7 @@ const DriverFuelMaintenanceMenuItem = () => {
     const [successMessage, setSuccessMessage] = useState('')
 
     const assignedNumberPlate = user?.numberPlate || ''
-    const loggedInDriverName = [user?.firstName, user?.lastName]
+    const loggedInStaffName = [user?.firstName, user?.lastName]
         .filter((namePart) => Boolean(namePart && namePart.trim()))
         .join(' ')
         .trim()
@@ -135,9 +142,9 @@ const DriverFuelMaintenanceMenuItem = () => {
         setForm((currentFormState) => ({
             ...currentFormState,
             numberPlate: assignedNumberPlate,
-            requestedBy: loggedInDriverName,
+            requestedBy: loggedInStaffName,
         }))
-    }, [assignedNumberPlate, loggedInDriverName])
+    }, [assignedNumberPlate, loggedInStaffName])
 
     const handleChange = (
         event: ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>
@@ -161,7 +168,7 @@ const DriverFuelMaintenanceMenuItem = () => {
         }
 
         if (!assignedNumberPlate) {
-            setErrorMessage('No number plate is assigned to this driver account.')
+            setErrorMessage('No number plate is assigned to this account.')
             return
         }
 
@@ -176,7 +183,6 @@ const DriverFuelMaintenanceMenuItem = () => {
                 requestType: form.requestType,
                 category: form.category,
                 description: form.description.trim(),
-                confirmedBy: form.confirmedBy.trim(),
                 ...(needsAmount ? { amount: Number(form.amount) } : {}),
             }
 
@@ -187,7 +193,7 @@ const DriverFuelMaintenanceMenuItem = () => {
             setForm({
                 ...createInitialFormState(),
                 numberPlate: assignedNumberPlate,
-                requestedBy: loggedInDriverName,
+                requestedBy: loggedInStaffName,
             })
             await loadHistory(false)
         } catch (error) {
@@ -290,9 +296,22 @@ const DriverFuelMaintenanceMenuItem = () => {
                                         </div>
 
                                         <div>
-                                            <h4>Confirmed By</h4>
-                                            <p>{requestRecord.confirmedBy}</p>
+                                            <h4>Status</h4>
+                                            <p>{requestRecord.status}</p>
                                         </div>
+
+                                        {requestRecord.status !== 'Pending' ? (
+                                            <>
+                                                <div>
+                                                    <h4>{requestRecord.status === 'Approved' ? 'Approved By' : 'Rejected By'}</h4>
+                                                    <p>{requestRecord.reviewedByName || '—'}</p>
+                                                </div>
+                                                <div>
+                                                    <h4>Decision Time</h4>
+                                                    <p>{formatDecisionAt(requestRecord.decisionAt)}</p>
+                                                </div>
+                                            </>
+                                        ) : null}
 
                                         {requestRecord.amount !== null ? (
                                             <div>
@@ -441,19 +460,6 @@ const DriverFuelMaintenanceMenuItem = () => {
                                 />
                             </label>
 
-                            <label>
-                                Confirmed By
-                                <input
-                                    type="text"
-                                    name="confirmedBy"
-                                    value={form.confirmedBy}
-                                    onChange={handleChange}
-                                    disabled={isSubmitting}
-                                    placeholder="Enter approver or confirmer name"
-                                    maxLength={255}
-                                    required
-                                />
-                            </label>
                         </div>
 
                         <button type="submit" disabled={isSubmitting}>

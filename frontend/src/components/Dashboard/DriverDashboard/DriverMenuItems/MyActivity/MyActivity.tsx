@@ -84,7 +84,11 @@ const mapFuelRequest = (request: FuelMaintenanceRequestRecord): ActivityEntry =>
     meta: [
         `Mileage ${request.currentMileage}`,
         request.amount !== null ? `Amount ${request.amount}` : '',
-        request.confirmedBy ? `Confirmed by ${request.confirmedBy}` : '',
+        request.status,
+        request.reviewedByName ? `${request.status} by ${request.reviewedByName}` : '',
+        request.decisionAt
+            ? `Decision time ${new Date(request.decisionAt).toLocaleString()}`
+            : '',
     ].filter(Boolean),
 })
 

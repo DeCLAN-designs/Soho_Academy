@@ -14,7 +14,7 @@ const FuelRequests = () => {
     const [isLoading, setIsLoading] = useState(true)
     const [selectedRequest, setSelectedRequest] = useState<FuelMaintenanceRequestRecord | null>(null)
     const [isConfirming, setIsConfirming] = useState(false)
-    const [confirmationStatus, setConfirmationStatus] = useState('CONFIRMED')
+    const [confirmationStatus, setConfirmationStatus] = useState<'Approved' | 'Rejected'>('Approved')
     const [errorMessage, setErrorMessage] = useState('')
     const [successMessage, setSuccessMessage] = useState('')
 
@@ -55,7 +55,7 @@ const FuelRequests = () => {
 
         try {
             await fuelMaintenanceApi.updateRequestStatus(selectedRequest.id, {
-                status: confirmationStatus === 'CONFIRMED' ? 'Approved' : 'Rejected',
+                status: confirmationStatus,
             })
 
             setSuccessMessage('Request successfully processed')
@@ -143,15 +143,19 @@ const FuelRequests = () => {
                             <h3>Confirm Request</h3>
                             <form onSubmit={handleConfirmRequest}>
                                 <div className="formGroup">
-                                    <label htmlFor="confirmationStatus">Confirmation Status</label>
+                                    <label htmlFor="confirmationStatus">Decision</label>
                                     <select
                                         id="confirmationStatus"
                                         value={confirmationStatus}
-                                        onChange={(e) => setConfirmationStatus(e.target.value)}
+                                        onChange={(e) =>
+                                            setConfirmationStatus(
+                                                e.target.value === 'Rejected' ? 'Rejected' : 'Approved'
+                                            )
+                                        }
                                         disabled={isConfirming}
                                     >
-                                        <option value="CONFIRMED">Confirm Request</option>
-                                        <option value="REJECTED">Reject Request</option>
+                                        <option value="Approved">Approve Request</option>
+                                        <option value="Rejected">Reject Request</option>
                                     </select>
                                 </div>
 
@@ -189,7 +193,7 @@ const FuelRequests = () => {
                                 >
                                     {isConfirming
                                         ? 'Processing...'
-                                        : `${confirmationStatus === 'CONFIRMED' ? 'Confirm' : 'Reject'} Request`}
+                                        : `${confirmationStatus === 'Approved' ? 'Approve' : 'Reject'} Request`}
                                 </button>
                             </form>
                         </div>
@@ -197,23 +201,23 @@ const FuelRequests = () => {
 
                     {dashboardData.confirmedRequests.length > 0 && (
                         <div className="confirmedRequestsList">
-                            <h3>Recently Confirmed Requests</h3>
+                            <h3>Recently Approved Requests</h3>
                             <div className="requestsTable">
                                 {dashboardData.confirmedRequests.slice(0, 5).map((request) => (
                                     <div key={request.id} className="requestCard">
                                         <div className="requestHeader">
                                             <strong>{request.numberPlate}</strong>
-                                            <span className="confirmed">Confirmed</span>
+                                            <span className="confirmed">Approved</span>
                                         </div>
                                         <div className="requestBody">
                                             <p>
-                                                <strong>Confirmed by:</strong>{' '}
-                                                {request.confirmedBy || 'Unknown'}
+                                                <strong>Approved by:</strong>{' '}
+                                                {request.reviewedByName || 'Unknown'}
                                             </p>
                                             <p>
-                                                <strong>Confirmed at:</strong>{' '}
-                                                {request.updatedAt
-                                                    ? new Date(request.updatedAt).toLocaleString()
+                                                <strong>Decision time:</strong>{' '}
+                                                {request.decisionAt
+                                                    ? new Date(request.decisionAt).toLocaleString()
                                                     : 'N/A'}
                                             </p>
                                             <p>

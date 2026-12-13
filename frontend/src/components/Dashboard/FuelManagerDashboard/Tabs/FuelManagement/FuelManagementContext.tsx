@@ -27,7 +27,9 @@ interface FuelRequest {
   category: RequestCategory;
   description: string;
   amount: number | null;
-  confirmedBy: string;
+  reviewedByUserId: number | null;
+  reviewedByName: string | null;
+  decisionAt: string | null;
   status: FuelRequestStatus;
   createdByUserId: number;
   createdAt: string;
@@ -196,11 +198,10 @@ const apiService = {
     }
   },
 
-  updateFuelRequestStatus: async (id: number, status: FuelRequestStatus, confirmedBy: string, rejectionReason?: string): Promise<FuelRequest> => {
+  updateFuelRequestStatus: async (id: number, status: FuelRequestStatus, rejectionReason?: string): Promise<FuelRequest> => {
     try {
       const response = await axiosInstance.patch(`/fuel-requests/${id}/status`, {
         status,
-        confirmedBy,
         rejectionReason
       });
       const updated = response.data?.data?.request || response.data;
@@ -326,7 +327,7 @@ export const FuelManagementProvider: React.FC<FuelManagementProviderProps> = ({ 
           odometerBefore: r.odometerBefore || 0,
           odometerAfter: r.odometerAfter || r.currentMileage,
           status: r.status,
-          confirmedBy: r.confirmedBy,
+          confirmedBy: r.reviewedByName || '',
           requestedBy: r.requestedBy,
           createdAt: r.createdAt,
           vehicleModel: vehiclesData.find(v => v.plate_number === r.numberPlate)?.model,
@@ -404,32 +405,39 @@ export const FuelManagementProvider: React.FC<FuelManagementProviderProps> = ({ 
 
   const approveRequest = useCallback(async (req: FuelRequest) => {
     try {
-      const updated = await apiService.updateFuelRequestStatus(
-        req.id, 
-        'Approved', 
-        currentUser ? `${currentUser.firstName} ${currentUser.lastName}` : 'Fuel Manager'
-      );
+      const updated = await apiService.updateFuelRequestStatus(req.id, 'Approved');
       setRequests(prev =>
-        prev.map(r => r.id === req.id ? { ...r, status: 'Approved', confirmedBy: updated.confirmedBy } : r)
+        prev.map(r => r.id === req.id ? {
+          ...r,
+          status: 'Approved',
+          reviewedByUserId: updated.reviewedByUserId,
+          reviewedByName: updated.reviewedByName,
+          decisionAt: updated.decisionAt,
+        } : r)
       );
     } catch (err) {
       console.error('Error approving request:', err);
       throw err;
     }
-  }, [currentUser]);
+  }, []);
 
   const rejectRequest = useCallback(async (req: FuelRequest, reason: string) => {
     try {
       const updated = await apiService.updateFuelRequestStatus(
         req.id,
         'Rejected',
-        currentUser ? `${currentUser.firstName} ${currentUser.lastName}` : 'Fuel Manager',
         reason
       );
       setRequests(prev =>
         prev.map(r =>
           r.id === req.id
-            ? { ...r, status: 'Rejected', confirmedBy: updated.confirmedBy }
+            ? {
+              ...r,
+              status: 'Rejected',
+              reviewedByUserId: updated.reviewedByUserId,
+              reviewedByName: updated.reviewedByName,
+              decisionAt: updated.decisionAt,
+            }
             : r
         )
       );
@@ -437,7 +445,7 @@ export const FuelManagementProvider: React.FC<FuelManagementProviderProps> = ({ 
       console.error('Error rejecting request:', err);
       throw err;
     }
-  }, [currentUser]);
+  }, []);
 
   const createRequest = useCallback(async (data: Partial<FuelRequest>) => {
     try {

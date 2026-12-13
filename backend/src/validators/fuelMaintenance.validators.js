@@ -19,7 +19,6 @@ const REQUEST_CATEGORIES = Object.freeze([
 ]);
 
 const REQUEST_STATUSES = Object.freeze([
-  "Pending",
   "Approved",
   "Rejected",
   "Completed",
@@ -120,14 +119,6 @@ const createFuelMaintenanceRequestValidator = [
       return true;
     }),
 
-  body("confirmedBy")
-    .exists({ checkFalsy: true })
-    .withMessage("confirmedBy is required.")
-    .bail()
-    .isString()
-    .trim()
-    .isLength({ max: 255 })
-    .withMessage("confirmedBy is too long."),
 ];
 
 const updateFuelMaintenanceRequestValidator = createFuelMaintenanceRequestValidator;

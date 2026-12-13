@@ -28,14 +28,14 @@ const REQUEST_STATUSES = Object.freeze([
   "Completed",
 ]);
 
-const SCHEMA_PATH = path.join(__dirname, "../migration/schema.sql");
+const SCHEMA_PATH = path.join(__dirname, "../migration/mainschema.sql");
 const rawSchemaSql = fs.readFileSync(SCHEMA_PATH, "utf8");
 
 let ensureFuelMaintenanceTablesPromise;
 
 const extractCreateTableSql = (tableName) => {
   const createTableRegex = new RegExp(
-    `CREATE\\s+TABLE\\s+${tableName}\\s*\\([\\s\\S]*?\\)\\s*;`,
+    `CREATE\\s+TABLE\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?${tableName}\\s*\\([\\s\\S]*?\\)\\s*(?:COMMENT\\s*=\\s*'[^']*')?\\s*;`,
     "i"
   );
   const match = rawSchemaSql.match(createTableRegex);
@@ -45,7 +45,10 @@ const extractCreateTableSql = (tableName) => {
   }
 
   return match[0].replace(
-    new RegExp(`^CREATE\\s+TABLE\\s+${tableName}`, "i"),
+    new RegExp(
+      `^CREATE\\s+TABLE\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?${tableName}`,
+      "i"
+    ),
     `CREATE TABLE IF NOT EXISTS ${tableName}`
   );
 };
@@ -73,7 +76,10 @@ const fuelMaintenanceTableSql =
       ) NOT NULL,
       description TEXT NOT NULL,
       amount DECIMAL(12, 2) NULL,
-      confirmedBy VARCHAR(255) NOT NULL,
+      confirmedBy VARCHAR(255) NULL,
+      confirmedByUserId INT NULL,
+      confirmationStatus ENUM('PENDING', 'CONFIRMED', 'REJECTED') NOT NULL DEFAULT 'PENDING',
+      confirmedAt TIMESTAMP NULL,
       status ENUM('Pending', 'Approved', 'Rejected', 'Completed') NOT NULL DEFAULT 'Pending',
       createdByUserId INT NOT NULL,
       createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -125,10 +131,65 @@ const ensureRequestTimeColumn = async () => {
   }
 };
 
-const ensureStatusColumn = async () => {
+const ensureDecisionColumns = async () => {
   const [rows] = await pool.query(
     `
       SELECT COLUMN_NAME
+      FROM information_schema.COLUMNS
+      WHERE TABLE_SCHEMA = DATABASE()
+        AND TABLE_NAME = 'fuel_maintenance_requests'
+    `
+  );
+  const existingColumns = new Set(rows.map((row) => row.COLUMN_NAME));
+
+  if (!existingColumns.has("confirmedBy")) {
+    await pool.query(
+      "ALTER TABLE fuel_maintenance_requests ADD COLUMN confirmedBy VARCHAR(255) NULL AFTER amount"
+    );
+  }
+
+  if (!existingColumns.has("confirmedByUserId")) {
+    await pool.query(
+      "ALTER TABLE fuel_maintenance_requests ADD COLUMN confirmedByUserId INT NULL AFTER confirmedBy"
+    );
+  }
+
+  if (!existingColumns.has("confirmationStatus")) {
+    await pool.query(
+      "ALTER TABLE fuel_maintenance_requests ADD COLUMN confirmationStatus ENUM('PENDING', 'CONFIRMED', 'REJECTED') NOT NULL DEFAULT 'PENDING' AFTER confirmedByUserId"
+    );
+  }
+
+  if (!existingColumns.has("confirmedAt")) {
+    await pool.query(
+      "ALTER TABLE fuel_maintenance_requests ADD COLUMN confirmedAt TIMESTAMP NULL AFTER confirmationStatus"
+    );
+  }
+};
+
+const ensureConfirmedByNullable = async () => {
+  const [rows] = await pool.query(
+    `
+      SELECT IS_NULLABLE
+      FROM information_schema.COLUMNS
+      WHERE TABLE_SCHEMA = DATABASE()
+        AND TABLE_NAME = 'fuel_maintenance_requests'
+        AND COLUMN_NAME = 'confirmedBy'
+      LIMIT 1
+    `
+  );
+
+  if (rows.length > 0 && rows[0].IS_NULLABLE === "NO") {
+    await pool.query(
+      "ALTER TABLE fuel_maintenance_requests MODIFY COLUMN confirmedBy VARCHAR(255) NULL"
+    );
+  }
+};
+
+const ensureStatusColumn = async () => {
+  const [rows] = await pool.query(
+    `
+      SELECT COLUMN_NAME, COLUMN_TYPE
       FROM information_schema.COLUMNS
       WHERE TABLE_SCHEMA = DATABASE()
         AND TABLE_NAME = 'fuel_maintenance_requests'
@@ -137,9 +198,41 @@ const ensureStatusColumn = async () => {
     `
   );
 
+  const columnType = String(rows[0]?.COLUMN_TYPE || "").toLowerCase();
+  const needsFinalStatusAlter =
+    rows.length === 0 ||
+    columnType.includes("'accepted'") ||
+    !columnType.includes("'approved'");
+
   if (rows.length === 0) {
     await pool.query(
-      "ALTER TABLE fuel_maintenance_requests ADD COLUMN status ENUM('Pending', 'Approved', 'Rejected', 'Completed') NOT NULL DEFAULT 'Pending' AFTER confirmedBy"
+      "ALTER TABLE fuel_maintenance_requests ADD COLUMN status ENUM('Pending', 'Accepted', 'Approved', 'Rejected', 'Completed') NOT NULL DEFAULT 'Pending' AFTER confirmedAt"
+    );
+  } else if (!columnType.includes("'approved'") || columnType.includes("'accepted'")) {
+    await pool.query(
+      "ALTER TABLE fuel_maintenance_requests MODIFY COLUMN status ENUM('Pending', 'Accepted', 'Approved', 'Rejected', 'Completed') NOT NULL DEFAULT 'Pending'"
+    );
+  }
+
+  await pool.query(
+    "UPDATE fuel_maintenance_requests SET status = 'Approved' WHERE status = 'Accepted'"
+  );
+  await pool.query(
+    "UPDATE fuel_maintenance_requests SET status = 'Approved' WHERE status = 'Pending' AND confirmationStatus = 'CONFIRMED'"
+  );
+  await pool.query(
+    "UPDATE fuel_maintenance_requests SET status = 'Rejected' WHERE status = 'Pending' AND confirmationStatus = 'REJECTED'"
+  );
+  await pool.query(
+    "UPDATE fuel_maintenance_requests SET confirmationStatus = 'CONFIRMED' WHERE status = 'Approved' AND confirmationStatus = 'PENDING'"
+  );
+  await pool.query(
+    "UPDATE fuel_maintenance_requests SET confirmationStatus = 'REJECTED' WHERE status = 'Rejected' AND confirmationStatus = 'PENDING'"
+  );
+
+  if (needsFinalStatusAlter) {
+    await pool.query(
+      "ALTER TABLE fuel_maintenance_requests MODIFY COLUMN status ENUM('Pending', 'Approved', 'Rejected', 'Completed') NOT NULL DEFAULT 'Pending'"
     );
   }
 };
@@ -150,6 +243,8 @@ const ensureFuelMaintenanceTables = () => {
       await ensureUsersTable();
       await pool.query(fuelMaintenanceTableSql);
       await ensureRequestTimeColumn();
+      await ensureDecisionColumns();
+      await ensureConfirmedByNullable();
       await ensureStatusColumn();
     })();
   }
@@ -157,27 +252,35 @@ const ensureFuelMaintenanceTables = () => {
   return ensureFuelMaintenanceTablesPromise;
 };
 
-const mapFuelMaintenanceRow = (row) => ({
-  id: row.id,
-  requestDate: row.requestDate,
-  requestTime: row.requestTime,
-  numberPlate: row.numberPlate,
-  currentMileage: row.currentMileage,
-  requestType: row.requestType,
-  requestedBy: row.requestedBy,
-  category: row.category,
-  description: row.description,
-  amount: row.amount,
-  confirmedBy: row.confirmedBy,
-  status: row.status,
-  confirmedByUserId: row.confirmedByUserId,
-  confirmedByName: row.confirmedByName,
-  confirmationStatus: row.confirmationStatus || "PENDING",
-  confirmedAt: row.confirmedAt,
-  createdByUserId: row.createdByUserId,
-  createdAt: row.createdAt,
-  updatedAt: row.updatedAt,
-});
+const normalizeRequestStatus = (status) =>
+  String(status || "").trim() === "Accepted" ? "Approved" : String(status || "").trim();
+
+const mapFuelMaintenanceRow = (row) => {
+  const status = normalizeRequestStatus(row.status);
+
+  return {
+    id: row.id,
+    requestDate: row.requestDate,
+    requestTime: row.requestTime,
+    numberPlate: row.numberPlate,
+    currentMileage: row.currentMileage,
+    requestType: row.requestType,
+    requestedBy: row.requestedBy,
+    category: row.category,
+    description: row.description,
+    amount: row.amount,
+    status,
+    reviewedByUserId: row.confirmedByUserId ?? row.reviewedByUserId ?? null,
+    reviewedByName: row.reviewedByName || null,
+    decisionAt: row.confirmedAt ?? row.decisionAt ?? null,
+    confirmationStatus:
+      row.confirmationStatus ||
+      (status === "Approved" ? "CONFIRMED" : status === "Rejected" ? "REJECTED" : "PENDING"),
+    createdByUserId: row.createdByUserId,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+  };
+};
 
 const isManagerRole = (role) =>
   ["Transport Manager", "Fuel Manager", "School Admin"].includes(String(role || ""));
@@ -264,10 +367,10 @@ const assertDriverCanUseNumberPlate = ({ creator, numberPlate }) => {
     .trim()
     .toUpperCase();
 
-  if (creator.role === "Driver") {
+  if (["Driver", "Bus Assistant"].includes(creator.role)) {
     if (!creatorNumberPlate) {
       const plateNotAssignedError = new Error(
-        "No number plate is assigned to this driver."
+        "No number plate is assigned to this staff account."
       );
       plateNotAssignedError.code = "DRIVER_NUMBER_PLATE_NOT_ASSIGNED";
       throw plateNotAssignedError;
@@ -275,7 +378,7 @@ const assertDriverCanUseNumberPlate = ({ creator, numberPlate }) => {
 
     if (numberPlate !== creatorNumberPlate) {
       const mismatchError = new Error(
-        "Drivers can only submit requests for their assigned number plate."
+        "Staff can only submit requests for their assigned number plate."
       );
       mismatchError.code = "DRIVER_NUMBER_PLATE_MISMATCH";
       throw mismatchError;
@@ -304,30 +407,18 @@ const normalizeRequestPayload = (payload) => ({
     String(payload.amount).trim() === ""
       ? null
       : Number(payload.amount),
-  confirmedBy: String(payload.confirmedBy || "").trim(),
 });
 
 const selectRequestById = async ({ requestId }) => {
   const [rows] = await pool.query(
     `
       SELECT
-        id,
-        requestDate,
-        requestTime,
-        numberPlate,
-        currentMileage,
-        requestType,
-        requestedBy,
-        category,
-        description,
-        amount,
-        confirmedBy,
-        status,
-        createdByUserId,
-        createdAt,
-        updatedAt
-      FROM fuel_maintenance_requests
-      WHERE id = ?
+        fmr.*,
+        reviewer.id AS reviewedByUserId,
+        NULLIF(TRIM(CONCAT_WS(' ', reviewer.firstName, reviewer.lastName)), '') AS reviewedByName
+      FROM fuel_maintenance_requests fmr
+      LEFT JOIN users reviewer ON reviewer.id = fmr.confirmedByUserId
+      WHERE fmr.id = ?
       LIMIT 1
     `,
     [requestId]
@@ -379,10 +470,13 @@ const createFuelMaintenanceRequest = async ({ payload, createdByUserId }) => {
         category,
         description,
         amount,
-        confirmedBy,
+        confirmedByUserId,
+        confirmationStatus,
+        confirmedAt,
+        status,
         createdByUserId
       )
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, 'PENDING', NULL, 'Pending', ?)
     `,
     [
       normalized.requestDate,
@@ -394,37 +488,12 @@ const createFuelMaintenanceRequest = async ({ payload, createdByUserId }) => {
       normalized.category,
       normalized.description,
       normalized.amount,
-      normalized.confirmedBy,
       createdByUserId,
     ]
   );
 
-  const [rows] = await pool.query(
-    `
-      SELECT
-        id,
-        requestDate,
-        requestTime,
-        numberPlate,
-        currentMileage,
-        requestType,
-        requestedBy,
-        category,
-        description,
-        amount,
-        confirmedBy,
-        status,
-        createdByUserId,
-        createdAt,
-        updatedAt
-      FROM fuel_maintenance_requests
-      WHERE id = ?
-      LIMIT 1
-    `,
-    [insertResult.insertId]
-  );
-
-  return mapFuelMaintenanceRow(rows[0]);
+  const request = await selectRequestById({ requestId: insertResult.insertId });
+  return mapFuelMaintenanceRow(request);
 };
 
 const listFuelMaintenanceRequestsByUser = async ({ createdByUserId }) => {
@@ -433,24 +502,13 @@ const listFuelMaintenanceRequestsByUser = async ({ createdByUserId }) => {
   const [rows] = await pool.query(
     `
       SELECT
-        id,
-        requestDate,
-        requestTime,
-        numberPlate,
-        currentMileage,
-        requestType,
-        requestedBy,
-        category,
-        description,
-        amount,
-        confirmedBy,
-        status,
-        createdByUserId,
-        createdAt,
-        updatedAt
-      FROM fuel_maintenance_requests
-      WHERE createdByUserId = ?
-      ORDER BY requestDate DESC, requestTime DESC, id DESC
+        fmr.*,
+        reviewer.id AS reviewedByUserId,
+        NULLIF(TRIM(CONCAT_WS(' ', reviewer.firstName, reviewer.lastName)), '') AS reviewedByName
+      FROM fuel_maintenance_requests fmr
+      LEFT JOIN users reviewer ON reviewer.id = fmr.confirmedByUserId
+      WHERE fmr.createdByUserId = ?
+      ORDER BY fmr.requestDate DESC, fmr.requestTime DESC, fmr.id DESC
       LIMIT 200
     `,
     [createdByUserId]
@@ -469,26 +527,17 @@ const listFuelMaintenanceRequests = async ({ userId, role }) => {
   const [rows] = await pool.query(
     `
       SELECT
-        id,
-        requestDate,
-        requestTime,
-        numberPlate,
-        currentMileage,
-        requestType,
-        requestedBy,
-        category,
-        description,
-        amount,
-        confirmedBy,
-        status,
-        createdByUserId,
-        createdAt,
-        updatedAt
-      FROM fuel_maintenance_requests
-      ORDER BY requestDate DESC, requestTime DESC, id DESC
+        fmr.*,
+        reviewer.id AS reviewedByUserId,
+        NULLIF(TRIM(CONCAT_WS(' ', reviewer.firstName, reviewer.lastName)), '') AS reviewedByName
+      FROM fuel_maintenance_requests fmr
+      LEFT JOIN users reviewer ON reviewer.id = fmr.confirmedByUserId
+      ORDER BY fmr.requestDate DESC, fmr.requestTime DESC, fmr.id DESC
       LIMIT 500
     `
   );
+
+  return rows.map(mapFuelMaintenanceRow);
 };
 const listAllFuelMaintenanceRequests = async ({ 
   status = null,
@@ -500,36 +549,19 @@ const listAllFuelMaintenanceRequests = async ({
 
   let query = `
     SELECT
-      fmr.id,
-      fmr.requestDate,
-      fmr.requestTime,
-      fmr.numberPlate,
-      fmr.currentMileage,
-      fmr.requestType,
-      fmr.requestedBy,
-      fmr.category,
-      fmr.description,
-      fmr.amount,
-      fmr.confirmedBy,
-      fmr.confirmedByUserId,
-      COALESCE(CONCAT(u.firstName, ' ', u.lastName), 'Unconfirmed') as confirmedByName,
-      COALESCE(fmr.confirmationStatus, 'PENDING') as confirmationStatus,
-      fmr.confirmedAt,
-      fmr.createdByUserId,
-      CONCAT(u2.firstName, ' ', u2.lastName) as requestedByName,
-      fmr.createdAt,
-      fmr.updatedAt
+      fmr.*,
+      reviewer.id AS reviewedByUserId,
+      NULLIF(TRIM(CONCAT_WS(' ', reviewer.firstName, reviewer.lastName)), '') AS reviewedByName
     FROM fuel_maintenance_requests fmr
-    LEFT JOIN users u ON fmr.confirmedByUserId = u.id
-    LEFT JOIN users u2 ON fmr.createdByUserId = u2.id
+    LEFT JOIN users reviewer ON reviewer.id = fmr.confirmedByUserId
     WHERE 1=1
   `;
 
   const params = [];
 
   if (status) {
-    query += ` AND COALESCE(fmr.confirmationStatus, 'PENDING') = ?`;
-    params.push(status);
+    query += ` AND fmr.status = ?`;
+    params.push(normalizeRequestStatus(status));
   }
 
   if (numberPlate) {
@@ -549,7 +581,7 @@ const listAllFuelMaintenanceRequests = async ({
 const listFuelMaintenanceRequestsByStatus = async ({ status }) => {
   await ensureFuelMaintenanceTables();
 
-  const normalizedStatus = String(status || "").trim();
+  const normalizedStatus = normalizeRequestStatus(status);
 
   if (!REQUEST_STATUSES.includes(normalizedStatus)) {
     const invalidStatusError = new Error("Invalid request status.");
@@ -560,24 +592,13 @@ const listFuelMaintenanceRequestsByStatus = async ({ status }) => {
   const [rows] = await pool.query(
     `
       SELECT
-        id,
-        requestDate,
-        requestTime,
-        numberPlate,
-        currentMileage,
-        requestType,
-        requestedBy,
-        category,
-        description,
-        amount,
-        confirmedBy,
-        status,
-        createdByUserId,
-        createdAt,
-        updatedAt
-      FROM fuel_maintenance_requests
-      WHERE status = ?
-      ORDER BY requestDate DESC, requestTime DESC, id DESC
+        fmr.*,
+        reviewer.id AS reviewedByUserId,
+        NULLIF(TRIM(CONCAT_WS(' ', reviewer.firstName, reviewer.lastName)), '') AS reviewedByName
+      FROM fuel_maintenance_requests fmr
+      LEFT JOIN users reviewer ON reviewer.id = fmr.confirmedByUserId
+      WHERE fmr.status = ?
+      ORDER BY fmr.requestDate DESC, fmr.requestTime DESC, fmr.id DESC
       LIMIT 500
     `,
     [normalizedStatus]
@@ -635,8 +656,7 @@ const updateFuelMaintenanceRequest = async ({
         requestType = ?,
         category = ?,
         description = ?,
-        amount = ?,
-        confirmedBy = ?
+        amount = ?
       WHERE id = ?
       LIMIT 1
     `,
@@ -649,7 +669,6 @@ const updateFuelMaintenanceRequest = async ({
       normalized.category,
       normalized.description,
       normalized.amount,
-      normalized.confirmedBy,
       requestId,
     ]
   );
@@ -672,9 +691,12 @@ const updateFuelMaintenanceRequestStatus = async ({
     throw forbiddenError;
   }
 
-  const normalizedStatus = String(status || "").trim();
+  const normalizedStatus = normalizeRequestStatus(status);
 
-  if (!REQUEST_STATUSES.includes(normalizedStatus)) {
+  if (
+    !REQUEST_STATUSES.includes(normalizedStatus) ||
+    normalizedStatus === "Pending"
+  ) {
     const invalidStatusError = new Error("Invalid request status.");
     invalidStatusError.code = "INVALID_REQUEST_STATUS";
     throw invalidStatusError;
@@ -683,15 +705,54 @@ const updateFuelMaintenanceRequestStatus = async ({
   const existingRequest = await selectRequestById({ requestId });
   assertCanAccessRequest({ request: existingRequest, userId, role });
 
-  await pool.query(
-    `
-      UPDATE fuel_maintenance_requests
-      SET status = ?
-      WHERE id = ?
-      LIMIT 1
-    `,
-    [normalizedStatus, requestId]
-  );
+  if (normalizedStatus === "Completed") {
+    if (normalizeRequestStatus(existingRequest.status) !== "Approved") {
+      const lockedError = new Error("Only approved requests can be completed.");
+      lockedError.code = "REQUEST_LOCKED";
+      throw lockedError;
+    }
+
+    await pool.query(
+      `
+        UPDATE fuel_maintenance_requests
+        SET status = 'Completed', updatedAt = NOW()
+        WHERE id = ?
+        LIMIT 1
+      `,
+      [requestId]
+    );
+  } else {
+    if (normalizeRequestStatus(existingRequest.status) !== "Pending") {
+      const lockedError = new Error("Only pending requests can be approved or rejected.");
+      lockedError.code = "REQUEST_LOCKED";
+      throw lockedError;
+    }
+
+    const confirmationStatus =
+      normalizedStatus === "Approved" ? "CONFIRMED" : "REJECTED";
+    const [updateResult] = await pool.query(
+      `
+        UPDATE fuel_maintenance_requests
+        SET
+          status = ?,
+          confirmedBy = NULL,
+          confirmedByUserId = ?,
+          confirmationStatus = ?,
+          confirmedAt = NOW(),
+          updatedAt = NOW()
+        WHERE id = ?
+          AND status = 'Pending'
+        LIMIT 1
+      `,
+      [normalizedStatus, userId, confirmationStatus, requestId]
+    );
+
+    if (updateResult.affectedRows === 0) {
+      const lockedError = new Error("Only pending requests can be approved or rejected.");
+      lockedError.code = "REQUEST_LOCKED";
+      throw lockedError;
+    }
+  }
 
   const updatedRequest = await selectRequestById({ requestId });
   return mapFuelMaintenanceRow(updatedRequest);
@@ -725,35 +786,16 @@ const confirmFuelMaintenanceRequest = async ({
 }) => {
   await ensureFuelMaintenanceTables();
 
-  if (!["CONFIRMED", "REJECTED"].includes(confirmationStatus)) {
+  const normalizedConfirmationStatus = String(confirmationStatus || "").toUpperCase();
+  if (!["CONFIRMED", "ACCEPTED", "APPROVED", "REJECTED"].includes(normalizedConfirmationStatus)) {
     const error = new Error("Invalid confirmation status.");
     error.code = "INVALID_CONFIRMATION_STATUS";
     throw error;
   }
 
-  // Get the existing request
-  const [requestRows] = await pool.query(
-    `
-      SELECT id, createdByUserId, numberPlate, requestType, description, amount
-      FROM fuel_maintenance_requests
-      WHERE id = ?
-      LIMIT 1
-    `,
-    [requestId]
-  );
-
-  if (requestRows.length === 0) {
-    const error = new Error("Fuel maintenance request not found.");
-    error.code = "REQUEST_NOT_FOUND";
-    throw error;
-  }
-
-  const request = requestRows[0];
-
-  // Get the transport manager user info
   const [managerRows] = await pool.query(
     `
-      SELECT id, firstName, lastName, role
+      SELECT id, role
       FROM users
       WHERE id = ?
       LIMIT 1
@@ -768,70 +810,22 @@ const confirmFuelMaintenanceRequest = async ({
   }
 
   const manager = managerRows[0];
-
   if (manager.role !== "Transport Manager" && manager.role !== "Fuel Manager") {
     const error = new Error("Only Transport Managers and Fuel Managers can confirm requests.");
     error.code = "UNAUTHORIZED_CONFIRMATION";
     throw error;
   }
 
-  const confirmedByName = [manager.firstName, manager.lastName]
-    .filter(Boolean)
-    .join(" ");
+  const previousRequest = await selectRequestById({ requestId });
+  const decisionStatus =
+    normalizedConfirmationStatus === "REJECTED" ? "Rejected" : "Approved";
+  const updatedRequest = await updateFuelMaintenanceRequestStatus({
+    requestId,
+    status: decisionStatus,
+    userId: confirmedByUserId,
+    role: manager.role,
+  });
 
-  // Update the request
-  const [updateResult] = await pool.query(
-    `
-      UPDATE fuel_maintenance_requests
-      SET
-        confirmedByUserId = ?,
-        confirmationStatus = ?,
-        confirmedAt = NOW(),
-        updatedAt = NOW()
-      WHERE id = ?
-    `,
-    [confirmedByUserId, confirmationStatus, requestId]
-  );
-
-  if (updateResult.affectedRows === 0) {
-    const error = new Error("Failed to update confirmation status.");
-    error.code = "UPDATE_FAILED";
-    throw error;
-  }
-
-  // Get the updated request
-  const [updatedRows] = await pool.query(
-    `
-      SELECT
-        fmr.id,
-        fmr.requestDate,
-        fmr.requestTime,
-        fmr.numberPlate,
-        fmr.currentMileage,
-        fmr.requestType,
-        fmr.requestedBy,
-        fmr.category,
-        fmr.description,
-        fmr.amount,
-        fmr.confirmedBy,
-        fmr.confirmedByUserId,
-        CONCAT(u.firstName, ' ', u.lastName) as confirmedByName,
-        fmr.confirmationStatus,
-        fmr.confirmedAt,
-        fmr.createdByUserId,
-        fmr.createdAt,
-        fmr.updatedAt
-      FROM fuel_maintenance_requests fmr
-      LEFT JOIN users u ON fmr.confirmedByUserId = u.id
-      WHERE fmr.id = ?
-      LIMIT 1
-    `,
-    [requestId]
-  );
-
-  const updatedRequest = mapFuelMaintenanceRow(updatedRows[0]);
-
-  // Log audit trail
   const auditLogQuery = `
     INSERT INTO audit_logs (
       actorUserId,
@@ -845,15 +839,15 @@ const confirmFuelMaintenanceRequest = async ({
   `;
 
   const previousState = {
-    confirmationStatus: "PENDING",
-    confirmedByUserId: null,
-    confirmedAt: null,
+    status: normalizeRequestStatus(previousRequest.status),
+    reviewedByUserId: previousRequest.confirmedByUserId,
+    decisionAt: previousRequest.confirmedAt,
   };
 
   const newState = {
-    confirmationStatus: updatedRequest.confirmationStatus,
-    confirmedByUserId: updatedRequest.confirmedByUserId,
-    confirmedAt: updatedRequest.confirmedAt,
+    status: updatedRequest.status,
+    reviewedByUserId: updatedRequest.reviewedByUserId,
+    decisionAt: updatedRequest.decisionAt,
   };
 
   await pool.query(auditLogQuery, [
@@ -861,7 +855,7 @@ const confirmFuelMaintenanceRequest = async ({
     "fuel_maintenance",
     "FuelMaintenanceRequest",
     requestId,
-    `CONFIRMED_${confirmationStatus}`,
+    `FUEL_REQUEST_${decisionStatus.toUpperCase()}`,
     JSON.stringify(previousState),
     JSON.stringify(newState),
   ]);
