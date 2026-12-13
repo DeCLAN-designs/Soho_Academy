@@ -1270,7 +1270,9 @@ const RPSelect: React.FC<{
     </label>
     <select
       className={`rp-form-select${error ? ' rp-form-input--error' : ''}`}
-      value={value}
+      value={valueMap
+        ? Object.entries(valueMap).find(([, mappedValue]) => mappedValue === value)?.[0] || ''
+        : value}
       onChange={e => {
         const raw = e.target.value;
         onChange(valueMap ? (valueMap[raw] ?? raw) : raw);
