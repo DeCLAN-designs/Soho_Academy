@@ -605,22 +605,24 @@ const RoutePlanning: React.FC<RoutePlanningProps> = ({ section }) => {
               </div>
             </section>
           </div>
-          <div className="rp-modal-footer">
+          <div className="rp-modal-footer rp-modal-footer--detail">
             <button className="rp-btn rp-btn--ghost" onClick={closeModal}>
               Close
             </button>
-            <button
-              className="rp-btn rp-btn--secondary"
-              onClick={() => openModal('assign', r)}
-            >
-              Assign Staff
-            </button>
-            <button
-              className="rp-btn rp-btn--primary"
-              onClick={() => openModal('edit', r)}
-            >
-              Edit Route
-            </button>
+            <div className="rp-modal-footer-actions">
+              <button
+                className="rp-btn rp-btn--secondary"
+                onClick={() => openModal('assign', r)}
+              >
+                Assign Staff
+              </button>
+              <button
+                className="rp-btn rp-btn--primary"
+                onClick={() => openModal('edit', r)}
+              >
+                Edit Route
+              </button>
+            </div>
           </div>
         </div>
       </div>,
@@ -742,7 +744,11 @@ const RoutePlanning: React.FC<RoutePlanningProps> = ({ section }) => {
           <p className="rp-page-sub">{section.description}</p>
         </div>
         <button className="rp-btn rp-btn--primary" onClick={() => openModal('create')}>
-          + Create Route
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+            <line x1="12" y1="5" x2="12" y2="19" />
+            <line x1="5" y1="12" x2="19" y2="12" />
+          </svg>
+          Create Route
         </button>
       </div>
 

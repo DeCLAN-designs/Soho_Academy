@@ -175,7 +175,7 @@
 }
 
 .bulk-staff-footer {
-  justify-content: flex-end;
+  justify-content: space-between;
   border-top: 1px solid #d1d5db;
 }
 
@@ -214,5 +214,9 @@
 
   .bulk-staff-body {
     padding: 1rem;
+  }
+
+  .bulk-staff-footer > button {
+    flex: 1;
   }
 }

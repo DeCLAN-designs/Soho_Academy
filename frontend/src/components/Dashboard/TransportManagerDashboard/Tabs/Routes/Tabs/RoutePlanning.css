@@ -220,13 +220,23 @@
 .rp-btn {
   border: none;
   border-radius: var(--rp-radius-sm);
+  min-height: 40px;
   padding: 9px 18px;
   font-size: 13.5px;
   font-weight: 600;
   cursor: pointer;
-  transition: background 0.15s, opacity 0.15s;
+  transition: background 0.15s, opacity 0.15s, transform 0.15s, box-shadow 0.15s;
   font-family: inherit;
   white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.rp-btn:focus-visible {
+  outline: 3px solid rgba(103, 1, 34, 0.24);
+  outline-offset: 2px;
 }
 
 .rp-btn:disabled {
@@ -241,6 +251,8 @@
 
 .rp-btn--primary:hover:not(:disabled) {
   background: var(--rp-primary-hover);
+  transform: translateY(-1px);
+  box-shadow: 0 3px 8px rgba(103, 1, 34, 0.18);
 }
 
 .rp-btn--secondary {
@@ -613,11 +625,19 @@
 
 .rp-modal-footer {
   display: flex;
-  justify-content: flex-end;
+  align-items: center;
+  justify-content: space-between;
   gap: 10px;
   padding: 14px 24px;
   border-top: 1px solid var(--rp-border);
   flex-shrink: 0;
+}
+
+.rp-modal-footer-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
 }
 
 /* ─── Form ──────────────────────────────────────────────────────────────────── */
@@ -817,5 +837,27 @@
   .rp-modal--md,
   .rp-modal--lg {
     max-width: 100%;
+  }
+
+  .rp-modal-footer {
+    padding: 14px 18px;
+  }
+
+  .rp-modal-footer:not(.rp-modal-footer--detail) > .rp-btn {
+    flex: 1;
+  }
+
+  .rp-modal-footer--detail {
+    align-items: stretch;
+    flex-direction: column-reverse;
+  }
+
+  .rp-modal-footer--detail > .rp-btn,
+  .rp-modal-footer-actions {
+    width: 100%;
+  }
+
+  .rp-modal-footer-actions .rp-btn {
+    flex: 1;
   }
 }

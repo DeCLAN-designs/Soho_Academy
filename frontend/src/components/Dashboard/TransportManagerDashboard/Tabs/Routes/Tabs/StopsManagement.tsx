@@ -536,7 +536,7 @@ const StopsManagement: React.FC<StopsManagementProps> = ({ section }) => {
               />
             </div>
           </div>
-          <div className="sm-modal-footer">
+          <div className="stops-modal-footer">
             <button className="sm-btn sm-btn--ghost" onClick={closeModal}>
               Cancel
             </button>
@@ -586,7 +586,7 @@ const StopsManagement: React.FC<StopsManagementProps> = ({ section }) => {
               This action cannot be undone.
             </p>
           </div>
-          <div className="sm-modal-footer">
+          <div className="stops-modal-footer">
             <button className="sm-btn sm-btn--ghost" onClick={closeModal}>
               Cancel
             </button>
@@ -616,7 +616,11 @@ const StopsManagement: React.FC<StopsManagementProps> = ({ section }) => {
           <p className="sm-page-sub">{section.description}</p>
         </div>
         <button className="sm-btn sm-btn--primary" onClick={() => openModal('add')}>
-          + Add Stop
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+            <line x1="12" y1="5" x2="12" y2="19" />
+            <line x1="5" y1="12" x2="19" y2="12" />
+          </svg>
+          Add Stop
         </button>
       </div>
 

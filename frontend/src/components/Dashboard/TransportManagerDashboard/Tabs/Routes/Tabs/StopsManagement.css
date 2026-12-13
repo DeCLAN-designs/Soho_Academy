@@ -597,11 +597,12 @@
 }
 
 /* Modal Footer */
-.sm-modal-footer {
+.stops-modal-footer {
   padding: 20px 28px;
   border-top: 1px solid #e2e6ea;
   display: flex;
-  justify-content: flex-end;
+  align-items: center;
+  justify-content: space-between;
   gap: 12px;
   background: #fafafc;
   border-radius: 0 0 28px 28px;
@@ -751,8 +752,12 @@
     padding: 20px;
   }
 
-  .sm-modal-footer {
+  .stops-modal-footer {
     padding: 16px 20px;
+  }
+
+  .stops-modal-footer .sm-btn {
+    flex: 1;
   }
 
   .sm-table th,

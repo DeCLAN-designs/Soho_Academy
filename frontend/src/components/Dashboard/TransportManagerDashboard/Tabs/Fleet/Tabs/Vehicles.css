@@ -65,6 +65,13 @@ body {
   font-weight: 400;
 }
 
+.vp-page-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
 /* Dashboard Cards Navigation */
 .dashboardCards {
   display: grid;
@@ -400,6 +407,7 @@ body {
 
 /* Buttons */
 .vp-btn {
+  min-height: 42px;
   padding: 10px 20px;
   border-radius: 8px;
   font-size: 14px;
@@ -407,6 +415,21 @@ body {
   cursor: pointer;
   transition: all 0.3s ease;
   border: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.vp-btn:focus-visible {
+  outline: 3px solid rgba(103, 1, 34, 0.25);
+  outline-offset: 2px;
+}
+
+.vp-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 .vp-btn--primary {
@@ -421,12 +444,14 @@ body {
 }
 
 .vp-btn--secondary {
-  background-color: var(--secondary-descriptions);
-  color: white;
+  background-color: var(--white);
+  color: var(--primary-headings);
+  border: 1px solid var(--border-light);
 }
 
 .vp-btn--secondary:hover {
-  background-color: #4a5058;
+  background-color: rgba(103, 1, 34, 0.05);
+  border-color: var(--primary-headings);
 }
 
 .vp-btn--ghost {
@@ -525,7 +550,8 @@ body {
   padding: 16px 24px;
   border-top: 1px solid var(--border-light);
   display: flex;
-  justify-content: flex-end;
+  align-items: center;
+  justify-content: space-between;
   gap: 12px;
 }
 
@@ -691,6 +717,14 @@ body {
   .vp-page-header {
     flex-direction: column;
   }
+
+  .vp-page-actions {
+    width: 100%;
+  }
+
+  .vp-page-actions .vp-btn {
+    flex: 1;
+  }
   
   .vp-toolbar {
     flex-direction: column;
@@ -712,6 +746,14 @@ body {
   .vp-modal--md {
     width: 95%;
     margin: 16px;
+  }
+
+  .vp-modal-footer {
+    padding: 14px 18px;
+  }
+
+  .vp-modal-footer .vp-btn {
+    flex: 1;
   }
   
   .vp-detail-grid {
