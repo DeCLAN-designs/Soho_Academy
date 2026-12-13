@@ -201,6 +201,10 @@ const fmtDate = (d: string) =>
     : '—';
 
 const fullName = (m: StaffMember) => `${m.firstName} ${m.lastName}`;
+const normalizePlate = (plate: string | null | undefined) =>
+  (plate || '').replace(/\s+/g, '').toUpperCase();
+const vehicleOptionLabel = (vehicle: VehicleDetail) =>
+  `${vehicle.plate_number} — ${vehicle.model || 'Unknown'} (${vehicle.type || 'Unknown'}) — ${vehicle.capacity || '?'} seats`;
 
 // ─── Main Component ───────────────────────────────────────────────────────────
 
@@ -307,9 +311,26 @@ const RoutePlanning: React.FC<RoutePlanningProps> = ({ section }) => {
     });
   }, [routes, searchTerm, statusFilter]);
 
+  const getAvailableVehicles = (
+    platesSelectedElsewhere: ReadonlySet<string> = new Set()
+  ) => vehicles.filter((vehicle) => {
+    const plate = normalizePlate(vehicle.plate_number);
+    if (!plate) return false;
+
+    const assignedToCurrentRoute =
+      selectedRoute !== null &&
+      normalizePlate(selectedRoute.vehiclePlate) === plate;
+    if (vehicle.status !== 'Active' && !assignedToCurrentRoute) return false;
+
+    const assignedToAnotherRoute = routes.some(route =>
+      route.id !== selectedRoute?.id && normalizePlate(route.vehiclePlate) === plate
+    );
+    if (assignedToAnotherRoute && !assignedToCurrentRoute) return false;
+    if (platesSelectedElsewhere.has(plate)) return false;
+    return true;
+  });
+
   const getAssignedStaffForVehicle = (plate: string) => {
-    const normalizePlate = (value: string | null | undefined) =>
-      (value || '').trim().toUpperCase();
     const selectedPlate = normalizePlate(plate);
     const driver = drivers.find(member => normalizePlate(member.numberPlate) === selectedPlate);
     const assistant = assistants.find(member => normalizePlate(member.numberPlate) === selectedPlate);
@@ -577,6 +598,11 @@ const RoutePlanning: React.FC<RoutePlanningProps> = ({ section }) => {
 
   const renderCreateEditModal = (mode: 'create' | 'edit') => {
     const title = mode === 'create' ? 'Create Route' : 'Edit Route';
+    const routeVehicles = getAvailableVehicles();
+    const routeVehicleValueMap = routeVehicles.reduce<Record<string, string>>((acc, vehicle) => {
+      acc[vehicleOptionLabel(vehicle)] = vehicle.plate_number;
+      return acc;
+    }, {});
     const subtitle =
       mode === 'create'
         ? 'Add a new transport route to the system'
@@ -623,18 +649,11 @@ const RoutePlanning: React.FC<RoutePlanningProps> = ({ section }) => {
                 label="Assigned Vehicle"
                 value={form.vehiclePlate}
                 onChange={handleVehicleSelection}
-                options={vehicles
-                  .filter(v => v.status === 'Active')
-                  .map(v => `${v.plate_number} — ${v.model || 'Unknown'} (${v.type || 'Unknown'}) — ${v.capacity || '?'} seats`)}
-                valueMap={vehicles
-                  .filter(v => v.status === 'Active')
-                  .reduce<Record<string, string>>((acc, v) => {
-                    acc[`${v.plate_number} — ${v.model || 'Unknown'} (${v.type || 'Unknown'}) — ${v.capacity || '?'} seats`] = v.plate_number;
-                    return acc;
-                  }, {})}
+                options={routeVehicles.map(vehicleOptionLabel)}
+                valueMap={routeVehicleValueMap}
               />
               <p className="rp-form-hint rp-form-field--full">
-                Selecting a vehicle automatically fills in staff assigned to its number plate.
+                Vehicles already assigned to another route are unavailable. Selecting a vehicle fills in staff assigned to its number plate.
               </p>
               <RPSelect
                 label="Assigned Driver"
@@ -673,17 +692,9 @@ const RoutePlanning: React.FC<RoutePlanningProps> = ({ section }) => {
   };
 
   const renderBulkCreateModal = () => {
-    const activeVehicles = vehicles.filter(v => v.status === 'Active');
     const populatedCount = bulkForms.filter(routeForm =>
       Object.values(routeForm).some(value => value.trim())
     ).length;
-    const vehicleOptions = activeVehicles.map(
-      v => `${v.plate_number} — ${v.model || 'Unknown'} (${v.type || 'Unknown'}) — ${v.capacity || '?'} seats`
-    );
-    const vehicleValueMap = activeVehicles.reduce<Record<string, string>>((acc, vehicle) => {
-      acc[`${vehicle.plate_number} — ${vehicle.model || 'Unknown'} (${vehicle.type || 'Unknown'}) — ${vehicle.capacity || '?'} seats`] = vehicle.plate_number;
-      return acc;
-    }, {});
 
     return ReactDOM.createPortal(
       <div className="rp-overlay" role="dialog" aria-modal="true" onClick={() => { if (!submitting) closeModal(); }}>
@@ -702,74 +713,90 @@ const RoutePlanning: React.FC<RoutePlanningProps> = ({ section }) => {
               </div>
             )}
             <p className="rp-form-hint">
-              Selecting a vehicle automatically fills in staff assigned to its number plate.
+              Vehicles already assigned to another route are unavailable. Selecting a vehicle fills in staff assigned to its number plate.
             </p>
             <fieldset className="rp-bulk-list" disabled={submitting}>
-              {bulkForms.map((bulkForm, index) => (
-                <section className="rp-bulk-card" key={`bulk-route-${index}`}>
-                  <div className="rp-bulk-card-header">
-                    <strong>Route {index + 1}</strong>
-                    {bulkForms.length > 1 && (
-                      <button
-                        type="button"
-                        className="rp-btn rp-btn--ghost rp-bulk-remove"
-                        onClick={() => {
-                          setBulkForms(rows => rows.filter((_, rowIndex) => rowIndex !== index));
-                          setBulkErrors([]);
-                        }}
-                        disabled={submitting}
-                      >
-                        Remove
-                      </button>
-                    )}
-                  </div>
-                  <div className="rp-form-grid">
-                    <RPInput
-                      label="Route Name"
-                      value={bulkForm.routeName}
-                      onChange={value => patchBulkForm(index, 'routeName', value)}
-                      placeholder="e.g. Route 1 — Westlands"
-                      required
-                    />
-                    <RPSelect
-                      label="Status"
-                      value={bulkForm.status}
-                      onChange={value => patchBulkForm(index, 'status', value)}
-                      options={['Active', 'Inactive', 'Draft']}
-                      required
-                    />
-                    <div className="rp-form-field rp-form-field--full">
-                      <label className="rp-form-label">Description</label>
-                      <textarea
-                        className="rp-form-textarea"
-                        rows={2}
-                        value={bulkForm.description}
-                        onChange={event => patchBulkForm(index, 'description', event.target.value)}
-                        placeholder="Brief route coverage area"
+              {bulkForms.map((bulkForm, index) => {
+                const platesSelectedElsewhere = new Set(
+                  bulkForms
+                    .filter((_, rowIndex) => rowIndex !== index)
+                    .map(row => normalizePlate(row.vehiclePlate))
+                    .filter(Boolean)
+                );
+                const availableVehicles = getAvailableVehicles(
+                  platesSelectedElsewhere
+                );
+                const vehicleValueMap = availableVehicles.reduce<Record<string, string>>((acc, vehicle) => {
+                  acc[vehicleOptionLabel(vehicle)] = vehicle.plate_number;
+                  return acc;
+                }, {});
+
+                return (
+                  <section className="rp-bulk-card" key={`bulk-route-${index}`}>
+                    <div className="rp-bulk-card-header">
+                      <strong>Route {index + 1}</strong>
+                      {bulkForms.length > 1 && (
+                        <button
+                          type="button"
+                          className="rp-btn rp-btn--ghost rp-bulk-remove"
+                          onClick={() => {
+                            setBulkForms(rows => rows.filter((_, rowIndex) => rowIndex !== index));
+                            setBulkErrors([]);
+                          }}
+                          disabled={submitting}
+                        >
+                          Remove
+                        </button>
+                      )}
+                    </div>
+                    <div className="rp-form-grid">
+                      <RPInput
+                        label="Route Name"
+                        value={bulkForm.routeName}
+                        onChange={value => patchBulkForm(index, 'routeName', value)}
+                        placeholder="e.g. Route 1 — Westlands"
+                        required
+                      />
+                      <RPSelect
+                        label="Status"
+                        value={bulkForm.status}
+                        onChange={value => patchBulkForm(index, 'status', value)}
+                        options={['Active', 'Inactive', 'Draft']}
+                        required
+                      />
+                      <div className="rp-form-field rp-form-field--full">
+                        <label className="rp-form-label">Description</label>
+                        <textarea
+                          className="rp-form-textarea"
+                          rows={2}
+                          value={bulkForm.description}
+                          onChange={event => patchBulkForm(index, 'description', event.target.value)}
+                          placeholder="Brief route coverage area"
+                        />
+                      </div>
+                      <RPSelect
+                        label="Assigned Vehicle"
+                        value={bulkForm.vehiclePlate}
+                        onChange={value => handleBulkVehicleSelection(index, value)}
+                        options={availableVehicles.map(vehicleOptionLabel)}
+                        valueMap={vehicleValueMap}
+                      />
+                      <RPSelect
+                        label="Assigned Driver"
+                        value={bulkForm.assignedDriver}
+                        onChange={value => patchBulkForm(index, 'assignedDriver', value)}
+                        options={drivers.map(fullName)}
+                      />
+                      <RPSelect
+                        label="Bus Assistant"
+                        value={bulkForm.assignedAssistant}
+                        onChange={value => patchBulkForm(index, 'assignedAssistant', value)}
+                        options={assistants.map(fullName)}
                       />
                     </div>
-                    <RPSelect
-                      label="Assigned Vehicle"
-                      value={bulkForm.vehiclePlate}
-                      onChange={value => handleBulkVehicleSelection(index, value)}
-                      options={vehicleOptions}
-                      valueMap={vehicleValueMap}
-                    />
-                    <RPSelect
-                      label="Assigned Driver"
-                      value={bulkForm.assignedDriver}
-                      onChange={value => patchBulkForm(index, 'assignedDriver', value)}
-                      options={drivers.map(fullName)}
-                    />
-                    <RPSelect
-                      label="Bus Assistant"
-                      value={bulkForm.assignedAssistant}
-                      onChange={value => patchBulkForm(index, 'assignedAssistant', value)}
-                      options={assistants.map(fullName)}
-                    />
-                  </div>
-                </section>
-              ))}
+                  </section>
+                );
+              })}
             </fieldset>
             <div className="rp-bulk-controls">
               <button

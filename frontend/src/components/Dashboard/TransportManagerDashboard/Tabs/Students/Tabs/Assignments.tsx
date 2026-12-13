@@ -167,6 +167,7 @@ const Assignments = () => {
   const [messageType, setMessageType] = useState<'success' | 'error'>('success');
   const [isDuplicateAssignmentError, setIsDuplicateAssignmentError] = useState(false);
   const [editingAssignmentId, setEditingAssignmentId] = useState<number | null>(null);
+  const [isFormOpen, setIsFormOpen] = useState(false);
   const [form, setForm] = useState(createEmptyForm);
   const editingAssignment = assignments.find((assignment) => assignment.id === editingAssignmentId);
   const availableStudents = students.filter((student) =>
@@ -294,6 +295,7 @@ const Assignments = () => {
       setMessage(editingAssignmentId === null ? 'Assignment created successfully.' : 'Assignment updated successfully.');
       setIsDuplicateAssignmentError(false);
       setEditingAssignmentId(null);
+      setIsFormOpen(false);
       setForm(createEmptyForm());
       await loadData();
     } catch (error: unknown) {
@@ -319,6 +321,7 @@ const Assignments = () => {
 
   const handleEdit = (assignment: AssignmentRecord) => {
     setEditingAssignmentId(assignment.id);
+    setIsFormOpen(true);
     setIsDuplicateAssignmentError(false);
     setMessage('');
     setForm({
@@ -332,10 +335,19 @@ const Assignments = () => {
     });
   };
 
-  const handleCancelEdit = () => {
+  const handleCancelForm = () => {
+    setIsFormOpen(false);
     setEditingAssignmentId(null);
     setIsDuplicateAssignmentError(false);
     setForm(createEmptyForm());
+  };
+
+  const handleOpenForm = () => {
+    setMessage('');
+    setEditingAssignmentId(null);
+    setIsDuplicateAssignmentError(false);
+    setForm(createEmptyForm());
+    setIsFormOpen(true);
   };
 
   const handleDelete = async (assignmentId: number) => {
@@ -344,7 +356,7 @@ const Assignments = () => {
     try {
       await axiosInstance.delete(`/student-assignments/${assignmentId}`);
       if (editingAssignmentId === assignmentId) {
-        handleCancelEdit();
+        handleCancelForm();
       }
       setMessageType('success');
       setMessage('Assignment removed successfully.');
@@ -367,8 +379,19 @@ const Assignments = () => {
   return (
     <div className="assignments-container">
       <div className="assignments-header">
-        <h2 className="assignments-title">Student Assignments</h2>
-        <p className="assignments-description">Create and manage student-to-route assignments.</p>
+        <div>
+          <h2 className="assignments-title">Student Assignments</h2>
+          <p className="assignments-description">Create and manage student-to-route assignments.</p>
+        </div>
+        <button
+          type="button"
+          className="assignments-toggle-form-btn"
+          onClick={isFormOpen ? handleCancelForm : handleOpenForm}
+          aria-expanded={isFormOpen}
+          aria-controls="student-assignment-form"
+        >
+          {isFormOpen ? 'Close Form' : 'New Assignment'}
+        </button>
       </div>
 
       {message && (
@@ -377,7 +400,8 @@ const Assignments = () => {
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="assignments-form">
+      {isFormOpen && (
+      <form id="student-assignment-form" onSubmit={handleSubmit} className="assignments-form">
         <div className="assignments-form-grid">
           {/* Student Dropdown */}
           <div className="assignments-form-field">
@@ -538,14 +562,15 @@ const Assignments = () => {
             <button
               type="button"
               className="assignments-cancel-btn"
-              onClick={handleCancelEdit}
+              onClick={handleCancelForm}
               disabled={submitting}
             >
-              Cancel Edit
+              Cancel
             </button>
           )}
         </div>
       </form>
+      )}
 
       {/* Assignments Table */}
       <div className="assignments-table-container">
@@ -630,7 +655,7 @@ const Assignments = () => {
               <path d="M16 3.13a4 4 0 0 1 0 7.75" />
             </svg>
             <p>No assignments yet</p>
-            <p className="assignments-empty-sub">Create your first assignment using the form above.</p>
+            <p className="assignments-empty-sub">Select New Assignment to create your first assignment.</p>
           </div>
         )}
       </div>

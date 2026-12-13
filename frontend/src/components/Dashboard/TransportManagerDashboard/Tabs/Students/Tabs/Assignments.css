@@ -10,7 +10,29 @@
 
 /* ─── Header ────────────────────────────────────────────────────────────────── */
 .assignments-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
   margin-bottom: 24px;
+}
+
+.assignments-toggle-form-btn {
+  flex: 0 0 auto;
+  padding: 10px 20px;
+  border: none;
+  border-radius: 40px;
+  background: #670122;
+  color: #fff;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.assignments-toggle-form-btn:hover {
+  background: #4f001b;
 }
 
 .assignments-title {
@@ -365,6 +387,15 @@
     padding: 20px;
   }
 
+  .assignments-header {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .assignments-toggle-form-btn {
+    width: 100%;
+  }
+
   .assignments-form {
     padding: 20px;
   }
@@ -419,6 +450,7 @@
   }
 
   .assignments-submit-btn,
+  .assignments-toggle-form-btn,
   .assignments-cancel-btn,
   .assignments-edit-btn,
   .assignments-delete-btn,
