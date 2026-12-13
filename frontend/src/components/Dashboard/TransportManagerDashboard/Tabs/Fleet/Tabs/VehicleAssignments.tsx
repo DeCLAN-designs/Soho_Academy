@@ -1,4 +1,4 @@
-import React, { useCallback, useState, useEffect } from 'react'
+import React, { useCallback, useState, useEffect, useMemo } from 'react'
 import { createPortal } from 'react-dom'
 import axios from 'axios'
 import { API_BASE_URL } from '../../../../../../lib/api'
@@ -86,7 +86,7 @@ interface Props {
   section: RoleSection
 }
 
-
+type TimePeriod = 'Morning' | 'Evening' | 'Both'
 
 const axiosInstance = axios.create({
   baseURL: API_BASE_URL,
@@ -125,6 +125,41 @@ const toDateInputValue = (value: string | Date | null | undefined) => {
   return `${year}-${month}-${day}`
 }
 
+/**
+ * Returns the set of time periods a vehicle already has active assignments for.
+ * "Both" expands to { Morning, Evening }.
+ * `excludeAssignmentId` lets us ignore the assignment currently being edited.
+ */
+const getOccupiedPeriods = (
+  assignments: VehicleRouteAssignment[],
+  plate: string,
+  excludeAssignmentId?: number | null,
+): Set<'Morning' | 'Evening'> => {
+  const target = normalizePlate(plate)
+  const occupied = new Set<'Morning' | 'Evening'>()
+
+  for (const assignment of assignments) {
+    if (assignment.status !== 'Active') continue
+    if (excludeAssignmentId != null && assignment.id === excludeAssignmentId) continue
+    if (normalizePlate(assignment.vehiclePlate) !== target) continue
+
+    if (assignment.timePeriod === 'Both') {
+      occupied.add('Morning')
+      occupied.add('Evening')
+    } else {
+      occupied.add(assignment.timePeriod)
+    }
+  }
+
+  return occupied
+}
+
+/**
+ * True when the vehicle is fully booked: has "Both", OR has both Morning and Evening.
+ */
+const isVehicleFullyBooked = (occupied: Set<'Morning' | 'Evening'>) =>
+  occupied.has('Morning') && occupied.has('Evening')
+
 const VehicleAssignments: React.FC<Props> = ({ section }) => {
   const [assignments, setAssignments] = useState<VehicleRouteAssignment[]>([])
   const [vehicles, setVehicles] = useState<Vehicle[]>([])
@@ -138,18 +173,19 @@ const VehicleAssignments: React.FC<Props> = ({ section }) => {
   const [selectedPreset, setSelectedPreset] = useState<'manual' | 'term'>('manual')
   const [searchTerm, setSearchTerm] = useState('')
   const [currentPage, setCurrentPage] = useState(1)
-  
+
   // Modal states
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [modalMode, setModalMode] = useState<'add' | 'edit'>('add')
   const [selectedAssignment, setSelectedAssignment] = useState<VehicleRouteAssignment | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
-  
+  const [formError, setFormError] = useState<string | null>(null)
+
   // Form states
   const [formData, setFormData] = useState({
     vehiclePlate: '',
     routeId: '',
-    timePeriod: 'Both' as 'Morning' | 'Evening' | 'Both',
+    timePeriod: 'Both' as TimePeriod,
     driverUserId: '',
     assistantUserId: '',
     effectiveFrom: toDateInputValue(new Date()),
@@ -161,7 +197,7 @@ const VehicleAssignments: React.FC<Props> = ({ section }) => {
     try {
       setLoading(true)
       setError(null)
-      
+
       const [assignmentsRes, vehiclesRes, routesRes, staffRes, academicYearsRes] = await Promise.all([
         axiosInstance.get('/transport-manager/vehicle-assignments', { params: { date: selectedDate } }),
         axiosInstance.get('/number-plates/active'),
@@ -169,13 +205,14 @@ const VehicleAssignments: React.FC<Props> = ({ section }) => {
         axiosInstance.get('/transport-manager/staff'),
         axiosInstance.get('/transport-manager/academic-years')
       ])
-      
+
       const assignmentData: VehicleRouteAssignment[] = assignmentsRes.data?.data || []
       setAssignments(assignmentData.map(assignment => ({
         ...assignment,
         effectiveFrom: toDateInputValue(assignment.effectiveFrom),
         effectiveTo: toDateInputValue(assignment.effectiveTo) || null,
       })))
+
       const vehicleOptions: VehicleOptionResponse[] = Array.isArray(vehiclesRes.data)
         ? vehiclesRes.data
         : vehiclesRes.data?.vehicles || []
@@ -197,6 +234,7 @@ const VehicleAssignments: React.FC<Props> = ({ section }) => {
       const staff: StaffMember[] = staffRes.data?.staff || staffRes.data?.data?.staff || []
       setDrivers(staff.filter(member => member.role === 'Driver'))
       setAssistants(staff.filter(member => member.role === 'Bus Assistant'))
+
       const academicYearData: AcademicYear[] = academicYearsRes.data?.data || academicYearsRes.data || []
       setAcademicYears(academicYearData.map(year => ({
         ...year,
@@ -218,6 +256,7 @@ const VehicleAssignments: React.FC<Props> = ({ section }) => {
   const handleOpenAddModal = () => {
     setModalMode('add')
     setSelectedPreset('manual')
+    setFormError(null)
     setFormData({
       vehiclePlate: '',
       routeId: '',
@@ -234,6 +273,7 @@ const VehicleAssignments: React.FC<Props> = ({ section }) => {
   const handleOpenEditModal = (assignment: VehicleRouteAssignment) => {
     setModalMode('edit')
     setSelectedAssignment(assignment)
+    setFormError(null)
     setFormData({
       vehiclePlate: assignment.vehiclePlate,
       routeId: assignment.routeId.toString(),
@@ -250,7 +290,7 @@ const VehicleAssignments: React.FC<Props> = ({ section }) => {
   const handleCloseModal = () => {
     setIsModalOpen(false)
     setSelectedAssignment(null)
-    setError(null)
+    setFormError(null)
   }
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
@@ -271,9 +311,17 @@ const VehicleAssignments: React.FC<Props> = ({ section }) => {
           normalizePlate(assignment.vehiclePlate) !== selectedPlate
         )
       )
+
+      // If the user picks a vehicle while on a now-unavailable period, reset period.
+      const excludeId = modalMode === 'edit' ? selectedAssignment?.id ?? null : null
+      const occupied = getOccupiedPeriods(assignments, value, excludeId)
+      const periodStillValid =
+        formData.timePeriod !== 'Both' && !occupied.has(formData.timePeriod as 'Morning' | 'Evening')
+
       setFormData(prev => ({
         ...prev,
         vehiclePlate: value,
+        timePeriod: periodStillValid ? prev.timePeriod : 'Both',
         driverUserId: matchingDriver ? String(matchingDriver.id) : '',
         assistantUserId: matchingAssistant ? String(matchingAssistant.id) : '',
       }))
@@ -307,11 +355,62 @@ const VehicleAssignments: React.FC<Props> = ({ section }) => {
     }
   }
 
+  /**
+   * Periods already taken by the selected vehicle (excluding the one being edited).
+   * Used to filter/disable options in the Time Period dropdown.
+   */
+  const occupiedPeriodsForSelectedVehicle = useMemo(() => {
+    if (!formData.vehiclePlate) return new Set<'Morning' | 'Evening'>()
+    const excludeId = modalMode === 'edit' ? selectedAssignment?.id ?? null : null
+    return getOccupiedPeriods(assignments, formData.vehiclePlate, excludeId)
+  }, [assignments, formData.vehiclePlate, modalMode, selectedAssignment])
+
+  /**
+   * Which period options are valid given the vehicle's existing bookings.
+   * - "Morning" disabled if Morning already taken
+   * - "Evening" disabled if Evening already taken
+   * - "Both" disabled if either period is taken (or if the other is taken, since Both needs both free)
+   */
+  const periodOptionAvailability = useMemo(() => {
+    const morningTaken = occupiedPeriodsForSelectedVehicle.has('Morning')
+    const eveningTaken = occupiedPeriodsForSelectedVehicle.has('Evening')
+    return {
+      Morning: !morningTaken,
+      Evening: !eveningTaken,
+      Both: !morningTaken && !eveningTaken,
+    }
+  }, [occupiedPeriodsForSelectedVehicle])
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    setFormError(null)
+
+    // ---- Client-side duplicate-period guard ----
+    if (formData.vehiclePlate) {
+      const excludeId = modalMode === 'edit' ? selectedAssignment?.id ?? null : null
+      const occupied = getOccupiedPeriods(assignments, formData.vehiclePlate, excludeId)
+      const requested = formData.timePeriod
+
+      const conflicts: string[] = []
+      if (requested === 'Both') {
+        if (occupied.has('Morning')) conflicts.push('Morning')
+        if (occupied.has('Evening')) conflicts.push('Evening')
+      } else if (occupied.has(requested)) {
+        conflicts.push(requested)
+      }
+
+      if (conflicts.length > 0) {
+        setFormError(
+          `This vehicle already has an active assignment for: ${conflicts.join(', ')}. ` +
+          `Choose a different time period or vehicle.`
+        )
+        return
+      }
+    }
+    // ---- End guard ----
+
     setIsSubmitting(true)
-    setError(null)
-    
+
     try {
       const payload = {
         vehiclePlate: formData.vehiclePlate,
@@ -329,12 +428,12 @@ const VehicleAssignments: React.FC<Props> = ({ section }) => {
       } else if (modalMode === 'edit' && selectedAssignment) {
         await axiosInstance.patch(`/transport-manager/vehicle-assignments/${selectedAssignment.id}`, payload)
       }
-      
+
       await fetchData()
       handleCloseModal()
     } catch (err: unknown) {
       console.error(`Error ${modalMode} assignment:`, err)
-      setError(getRequestErrorMessage(err, `Failed to ${modalMode} assignment.`))
+      setFormError(getRequestErrorMessage(err, `Failed to ${modalMode} assignment.`))
     } finally {
       setIsSubmitting(false)
     }
@@ -342,7 +441,7 @@ const VehicleAssignments: React.FC<Props> = ({ section }) => {
 
   const handleDelete = async (assignment: VehicleRouteAssignment) => {
     if (!confirm(`Are you sure you want to delete this assignment?`)) return
-    
+
     try {
       await axiosInstance.delete(`/transport-manager/vehicle-assignments/${assignment.id}`)
       await fetchData()
@@ -394,12 +493,33 @@ const VehicleAssignments: React.FC<Props> = ({ section }) => {
       assignment.notes,
     ].some(value => value?.toLowerCase().includes(query))
   })
+
   const pageCount = Math.max(1, Math.ceil(filteredAssignments.length / LIST_PAGE_SIZE))
   const visiblePage = Math.min(currentPage, pageCount)
   const visibleAssignments = filteredAssignments.slice(
     (visiblePage - 1) * LIST_PAGE_SIZE,
     visiblePage * LIST_PAGE_SIZE
   )
+
+  /**
+   * Vehicles available in the dropdown:
+   * Excluded when fully booked ("Both" OR "Morning"+"Evening"), unless it's the
+   * vehicle currently being edited.
+   */
+  const selectableVehicles = useMemo(() => {
+    const excludeId = modalMode === 'edit' ? selectedAssignment?.id ?? null : null
+    const currentPlate =
+      modalMode === 'edit' && selectedAssignment
+        ? normalizePlate(selectedAssignment.vehiclePlate)
+        : null
+
+    return vehicles.filter(vehicle => {
+      const plate = normalizePlate(vehicle.plate_number)
+      const occupied = getOccupiedPeriods(assignments, plate, excludeId)
+      const isCurrentAssignmentVehicle = currentPlate != null && currentPlate === plate
+      return !isVehicleFullyBooked(occupied) || isCurrentAssignmentVehicle
+    })
+  }, [vehicles, assignments, modalMode, selectedAssignment])
 
   if (loading) {
     return <div className="va-loading">Loading vehicle assignments...</div>
@@ -469,13 +589,16 @@ const VehicleAssignments: React.FC<Props> = ({ section }) => {
               <div className="va-card-header">
                 <div className="va-vehicle-info">
                   <span className="va-plate">{assignment.vehiclePlate}</span>
-                  <span className="va-route">{assignment.routeName}</span>
+                  <span className="va-route">{assignment.routeName || 'Unspecified route'}</span>
+                  <span className="va-route-code">
+                    {assignment.routeCode || `Route ${assignment.routeId}`}
+                  </span>
                 </div>
                 <span className={`va-period va-period--${assignment.timePeriod.toLowerCase()}`}>
                   {assignment.timePeriod}
                 </span>
               </div>
-              
+
               <div className="va-card-body">
                 <div className="va-staff-info">
                   <div className="va-staff-item">
@@ -487,7 +610,7 @@ const VehicleAssignments: React.FC<Props> = ({ section }) => {
                     <span className="va-staff-value">{getAssistantName(assignment.assistantUserId)}</span>
                   </div>
                 </div>
-                
+
                 <div className="va-dates">
                   <span className="va-date-label">Effective:</span>
                   <span className="va-date-value">
@@ -495,7 +618,7 @@ const VehicleAssignments: React.FC<Props> = ({ section }) => {
                   </span>
                 </div>
               </div>
-              
+
               <div className="va-card-actions">
                 <button className="va-btn va-btn-secondary" onClick={() => handleOpenEditModal(assignment)}>
                   Edit
@@ -522,10 +645,10 @@ const VehicleAssignments: React.FC<Props> = ({ section }) => {
               <h2>{modalMode === 'add' ? 'Add Assignment' : 'Edit Assignment'}</h2>
               <button className="va-modal-close" onClick={handleCloseModal}>×</button>
             </div>
-            
+
             <form className="va-modal-body" onSubmit={handleSubmit}>
-              {error && <div className="va-error">{error}</div>}
-              
+              {formError && <div className="va-error">{formError}</div>}
+
               <div className="va-form-group">
                 <label>Duration Preset</label>
                 <div className="va-preset-buttons">
@@ -564,7 +687,7 @@ const VehicleAssignments: React.FC<Props> = ({ section }) => {
                   </select>
                 </div>
               )}
-              
+
               <div className="va-form-group">
                 <label>Vehicle *</label>
                 <select
@@ -575,14 +698,14 @@ const VehicleAssignments: React.FC<Props> = ({ section }) => {
                   className="va-form-input"
                 >
                   <option value="">Select vehicle</option>
-                  {vehicles.map(v => (
+                  {selectableVehicles.map(v => (
                     <option key={v.plate_number} value={v.plate_number}>
                       {v.plate_number}{v.model ? ` - ${v.model}` : ''}
                     </option>
                   ))}
                 </select>
               </div>
-              
+
               <div className="va-form-group">
                 <label>Route *</label>
                 <select
@@ -600,7 +723,7 @@ const VehicleAssignments: React.FC<Props> = ({ section }) => {
                   ))}
                 </select>
               </div>
-              
+
               <div className="va-form-group">
                 <label>Time Period *</label>
                 <select
@@ -610,12 +733,23 @@ const VehicleAssignments: React.FC<Props> = ({ section }) => {
                   required
                   className="va-form-input"
                 >
-                  <option value="Morning">Morning Only</option>
-                  <option value="Evening">Evening Only</option>
-                  <option value="Both">Both Morning & Evening</option>
+                  <option value="Morning" disabled={!periodOptionAvailability.Morning}>
+                    Morning Only{!periodOptionAvailability.Morning ? ' (already assigned)' : ''}
+                  </option>
+                  <option value="Evening" disabled={!periodOptionAvailability.Evening}>
+                    Evening Only{!periodOptionAvailability.Evening ? ' (already assigned)' : ''}
+                  </option>
+                  <option value="Both" disabled={!periodOptionAvailability.Both}>
+                    Both Morning & Evening{!periodOptionAvailability.Both ? ' (partially assigned)' : ''}
+                  </option>
                 </select>
+                {formData.vehiclePlate && isVehicleFullyBooked(occupiedPeriodsForSelectedVehicle) && (
+                  <small className="va-form-hint">
+                    This vehicle already has active coverage for both periods.
+                  </small>
+                )}
               </div>
-              
+
               <div className="va-form-group">
                 <label>Driver</label>
                 <select
@@ -632,7 +766,7 @@ const VehicleAssignments: React.FC<Props> = ({ section }) => {
                   ))}
                 </select>
               </div>
-              
+
               <div className="va-form-group">
                 <label>Bus Assistant</label>
                 <select
@@ -649,7 +783,7 @@ const VehicleAssignments: React.FC<Props> = ({ section }) => {
                   ))}
                 </select>
               </div>
-              
+
               <div className="va-form-group">
                 <label>Effective From *</label>
                 <input
@@ -661,7 +795,7 @@ const VehicleAssignments: React.FC<Props> = ({ section }) => {
                   className="va-form-input"
                 />
               </div>
-              
+
               <div className="va-form-group">
                 <label>Effective To</label>
                 <input
@@ -673,7 +807,7 @@ const VehicleAssignments: React.FC<Props> = ({ section }) => {
                 />
                 <small className="va-form-hint">Leave empty for ongoing assignment</small>
               </div>
-              
+
               <div className="va-form-group">
                 <label>Notes</label>
                 <textarea
@@ -685,7 +819,7 @@ const VehicleAssignments: React.FC<Props> = ({ section }) => {
                   placeholder="Optional notes..."
                 />
               </div>
-              
+
               <div className="va-modal-footer">
                 <button type="button" className="va-btn va-btn-secondary" onClick={handleCloseModal}>
                   Cancel

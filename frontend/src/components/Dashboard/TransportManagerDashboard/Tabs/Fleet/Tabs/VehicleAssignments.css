@@ -1,509 +1,681 @@
-/* VehicleAssignments.css */
+/* =========================================================
+   VehicleAssignments.css
+   Styles for the VehicleAssignments component.
+   Themed with the project palette.
+   ========================================================= */
 
 :root {
-  --color-primary: #670122;
-  --color-primary-dark: #4d001a;
-  --color-primary-light: #8a1a3d;
-  --color-secondary: #5d636b;
-  --color-border: #c7ccd2;
-  --color-bg-page: #f4f4f6;
-  --color-bg-card: #f6f6f8;
-  --color-bg-hover: #e8e8ec;
-  --color-text-primary: #1a202c;
-  --color-text-secondary: #4a5568;
-  --color-text-muted: #718096;
-  --color-success: #1a7a4a;
-  --color-warning: #b45309;
-  --color-danger: #c53030;
-  
-  --spacing-xs: 0.25rem;
-  --spacing-sm: 0.5rem;
-  --spacing-md: 1rem;
-  --spacing-lg: 1.5rem;
-  --spacing-xl: 2rem;
-  
-  --radius-md: 0.5rem;
-  --radius-lg: 0.75rem;
-  --radius-full: 9999px;
-  
-  --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
-  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
-  --transition-default: all 0.2s ease;
+  /* ----- Core surfaces ----- */
+  --va-color-bg: #f4f4f6;
+  --va-color-surface: #ffffff;
+  --va-color-surface-alt: #f4f4f6;
+  --va-color-border: #e2e6ea;        /* divider / soft */
+  --va-color-border-strong: #c7ccd2; /* border */
+  --va-color-text: #3f4650;
+  --va-color-text-muted: #5d636b;
+  --va-color-text-subtle: #8a9099;
+
+  /* ----- Primary (brand) ----- */
+  --va-color-primary: #670122;
+  --va-color-primary-hover: #4f001b;
+  --va-color-primary-soft: rgba(103, 1, 34, 0.08);
+  --va-color-primary-border: rgba(103, 1, 34, 0.35);
+
+  /* ----- Danger / error ----- */
+  --va-color-danger: #c53030;
+  --va-color-danger-hover: #a02121;
+  --va-color-danger-soft: #fee2e2;
+  --va-color-danger-soft-2: #fff1f2;
+  --va-color-danger-border: #fecaca;
+  --va-color-danger-border-hover: #fca5a5;
+
+  /* ----- Success ----- */
+  --va-color-success: #1a7a4a;
+  --va-color-success-soft: #eaf6ef;
+
+  /* ----- Warning ----- */
+  --va-color-warning: #b45309;
+  --va-color-warning-soft: #fef3c7;
+
+  /* ----- Info / teal (accent) ----- */
+  --va-color-info: #1d4ed8;
+  --va-color-info-soft: #eff6ff;
+  --va-color-teal: #0e9ecb;
+  --va-color-teal-text: #1b4a59;
+  --va-color-teal-soft: rgba(14, 158, 195, 0.08);
+  --va-color-teal-soft-hover: rgba(14, 158, 195, 0.16);
+  --va-color-teal-border: rgba(14, 158, 195, 0.35);
+
+  /* ----- Period pills ----- */
+  --va-color-period-morning-text: #b45309;
+  --va-color-period-morning-bg: #fef3c7;
+  --va-color-period-evening-text: #4f001b;
+  --va-color-period-evening-bg: rgba(103, 1, 34, 0.08);
+  --va-color-period-both-text: #1b4a59;
+  --va-color-period-both-bg: rgba(14, 158, 195, 0.12);
+
+  /* ----- Radii ----- */
+  --va-radius-sm: 6px;
+  --va-radius-md: 10px;
+  --va-radius-lg: 14px;
+  --va-radius-pill: 999px;
+
+  /* ----- Shadows (tinted to text color) ----- */
+  --va-shadow-sm: 0 1px 2px rgba(63, 70, 80, 0.06);
+  --va-shadow-md: 0 4px 12px rgba(63, 70, 80, 0.10);
+  --va-shadow-lg: 0 20px 50px rgba(63, 70, 80, 0.20);
+
+  /* ----- Spacing ----- */
+  --va-space-1: 4px;
+  --va-space-2: 8px;
+  --va-space-3: 12px;
+  --va-space-4: 16px;
+  --va-space-5: 20px;
+  --va-space-6: 24px;
+  --va-space-8: 32px;
+
+  /* ----- Font sizes ----- */
+  --va-font-sm: 0.8125rem;
+  --va-font-base: 0.9375rem;
+  --va-font-lg: 1.125rem;
+  --va-font-xl: 1.5rem;
 }
+
+/* ---------------------------------------------------------
+   Layout
+   --------------------------------------------------------- */
 
 .va-container {
-  width: 100%;
-  max-width: 100%;
-  margin: 0 auto;
-  padding: var(--spacing-xl);
-  background-color: var(--color-bg-page);
-  min-height: calc(100vh - 200px);
+  display: flex;
+  flex-direction: column;
+  gap: var(--va-space-5);
+  padding: var(--va-space-5);
+  color: var(--va-color-text);
+  font-size: var(--va-font-base);
 }
 
+.va-loading {
+  padding: var(--va-space-8);
+  text-align: center;
+  color: var(--va-color-text-muted);
+  font-size: var(--va-font-base);
+}
+
+/* ---------------------------------------------------------
+   Header
+   --------------------------------------------------------- */
+
 .va-header {
-  margin-bottom: var(--spacing-xl);
-  padding-bottom: var(--spacing-lg);
-  border-bottom: 2px solid var(--color-border);
   display: flex;
+  align-items: flex-start;
   justify-content: space-between;
-  align-items: flex-end;
+  gap: var(--va-space-4);
   flex-wrap: wrap;
-  gap: var(--spacing-md);
 }
 
 .va-header-text h1 {
-  color: var(--color-primary);
-  font-size: 1.875rem;
+  margin: 0 0 var(--va-space-1);
+  font-size: var(--va-font-xl);
   font-weight: 700;
-  margin-bottom: var(--spacing-sm);
-  letter-spacing: -0.025em;
+  letter-spacing: -0.01em;
+  color: var(--va-color-primary);
 }
 
 .va-header-text p {
-  color: var(--color-secondary);
-  font-size: 1rem;
   margin: 0;
+  color: var(--va-color-text-muted);
+  font-size: var(--va-font-sm);
 }
 
+/* ---------------------------------------------------------
+   Controls (search + date)
+   --------------------------------------------------------- */
+
 .va-controls {
-  margin-bottom: var(--spacing-xl);
   display: flex;
-  gap: var(--spacing-md);
-  align-items: center;
+  align-items: flex-end;
+  gap: var(--va-space-4);
   flex-wrap: wrap;
+  padding: var(--va-space-4);
+  background: var(--va-color-surface);
+  border: 1px solid var(--va-color-border);
+  border-radius: var(--va-radius-md);
+}
+
+.va-search,
+.va-date-picker {
+  display: flex;
+  flex-direction: column;
+  gap: var(--va-space-1);
 }
 
 .va-search {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-sm);
-  flex: 1;
-  min-width: 240px;
+  flex: 1 1 280px;
+  min-width: 200px;
 }
 
-.va-search label {
-  color: var(--color-text-secondary);
-  font-weight: 500;
+.va-search label,
+.va-date-picker label {
+  font-size: var(--va-font-sm);
+  font-weight: 600;
+  color: var(--va-color-text-muted);
+}
+
+.va-search input,
+.va-date-input {
+  width: 100%;
+  padding: 8px 12px;
+  font-size: var(--va-font-base);
+  color: var(--va-color-text);
+  background: var(--va-color-surface);
+  border: 1px solid var(--va-color-border-strong);
+  border-radius: var(--va-radius-sm);
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.va-search input:focus,
+.va-date-input:focus {
+  border-color: var(--va-color-primary);
+  box-shadow: 0 0 0 3px var(--va-color-primary-soft);
+}
+
+/* ---------------------------------------------------------
+   Buttons
+   --------------------------------------------------------- */
+
+.va-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--va-space-2);
+  padding: 9px 16px;
+  font-size: var(--va-font-sm);
+  font-weight: 600;
+  line-height: 1;
+  border: 1px solid transparent;
+  border-radius: var(--va-radius-sm);
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease,
+    color 0.15s ease, box-shadow 0.15s ease, transform 0.05s ease;
   white-space: nowrap;
 }
 
-.va-search input {
-  width: 100%;
-  max-width: 420px;
-  padding: var(--spacing-sm) var(--spacing-md);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  font: inherit;
+.va-btn:active:not(:disabled) {
+  transform: translateY(1px);
 }
 
-.va-search input:focus {
-  outline: 2px solid var(--color-primary-light);
-  outline-offset: 1px;
-}
-
-.va-date-picker {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-sm);
-}
-
-.va-date-picker label {
-  font-weight: 500;
-  color: var(--color-text-secondary);
-}
-
-.va-date-input {
-  padding: var(--spacing-sm) var(--spacing-md);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  font-size: 0.875rem;
-  background-color: white;
-  transition: var(--transition-default);
-}
-
-.va-date-input:focus {
-  outline: none;
-  border-color: var(--color-primary);
-  box-shadow: 0 0 0 3px rgba(103, 1, 34, 0.1);
-}
-
-.va-btn {
-  padding: 0.5rem 1rem;
-  border-radius: var(--radius-md);
-  font-weight: 500;
-  font-size: 0.875rem;
-  cursor: pointer;
-  transition: var(--transition-default);
-  display: inline-flex;
-  align-items: center;
-  gap: var(--spacing-sm);
-  border: none;
-}
-
-.va-btn-primary {
-  background-color: var(--color-primary);
-  color: white;
-}
-
-.va-btn-primary:hover {
-  background-color: var(--color-primary-dark);
-}
-
-.va-btn-primary:disabled {
-  opacity: 0.6;
+.va-btn:disabled {
+  opacity: 0.55;
   cursor: not-allowed;
 }
 
-.va-btn-secondary {
-  background-color: var(--color-bg-hover);
-  color: var(--color-text-primary);
+.va-btn-primary {
+  background: var(--va-color-primary);
+  color: #ffffff;
+  box-shadow: var(--va-shadow-sm);
 }
 
-.va-btn-secondary:hover {
-  background-color: var(--color-border);
+.va-btn-primary:hover:not(:disabled) {
+  background: var(--va-color-primary-hover);
+}
+
+.va-btn-secondary {
+  background: var(--va-color-surface);
+  color: var(--va-color-text);
+  border-color: var(--va-color-border-strong);
+}
+
+.va-btn-secondary:hover:not(:disabled) {
+  background: var(--va-color-surface-alt);
+  color: var(--va-color-primary);
+  border-color: var(--va-color-primary-border);
 }
 
 .va-btn-danger {
-  background-color: #fee2e2;
-  color: var(--color-danger);
+  background: var(--va-color-surface);
+  color: var(--va-color-danger);
+  border-color: var(--va-color-danger-border);
 }
 
-.va-btn-danger:hover {
-  background-color: #fecaca;
+.va-btn-danger:hover:not(:disabled) {
+  background: var(--va-color-danger-soft);
+  color: var(--va-color-danger-hover);
+  border-color: var(--va-color-danger-border-hover);
 }
 
-.va-loading,
-.va-error,
-.va-empty {
-  text-align: center;
-  padding: var(--spacing-xl);
-  color: var(--color-text-muted);
-  font-size: 1rem;
-}
+/* ---------------------------------------------------------
+   Error / empty states
+   --------------------------------------------------------- */
 
 .va-error {
-  color: var(--color-danger);
-  background-color: #fee2e2;
-  border-radius: var(--radius-md);
-  border-left: 4px solid var(--color-danger);
-  margin-bottom: var(--spacing-lg);
+  padding: 10px 14px;
+  font-size: var(--va-font-sm);
+  color: var(--va-color-danger);
+  background: var(--va-color-danger-soft-2);
+  border: 1px solid var(--va-color-danger-border);
+  border-radius: var(--va-radius-sm);
 }
 
 .va-empty {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--spacing-md);
+  justify-content: center;
+  gap: var(--va-space-2);
+  padding: var(--va-space-8) var(--va-space-4);
+  text-align: center;
+  background: var(--va-color-surface);
+  border: 1px dashed var(--va-color-border-strong);
+  border-radius: var(--va-radius-lg);
+  color: var(--va-color-text-muted);
 }
 
 .va-empty svg {
-  color: var(--color-border);
+  color: var(--va-color-text-subtle);
 }
 
 .va-empty h3 {
-  margin: 0;
-  color: var(--color-text-primary);
-  font-size: 1.125rem;
+  margin: var(--va-space-2) 0 0;
+  font-size: var(--va-font-lg);
+  font-weight: 600;
+  color: var(--va-color-text);
 }
 
 .va-empty p {
   margin: 0;
-  color: var(--color-text-secondary);
+  font-size: var(--va-font-sm);
 }
+
+/* ---------------------------------------------------------
+   Card grid
+   --------------------------------------------------------- */
 
 .va-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(400px, 1fr));
-  gap: var(--spacing-lg);
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: var(--va-space-4);
 }
 
 .va-card {
-  background-color: white;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  padding: var(--spacing-lg);
-  transition: var(--transition-default);
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-md);
+  background: var(--va-color-surface);
+  border: 1px solid var(--va-color-border);
+  border-radius: var(--va-radius-lg);
+  box-shadow: var(--va-shadow-sm);
+  overflow: hidden;
+  transition: box-shadow 0.15s ease, border-color 0.15s ease,
+    transform 0.15s ease;
 }
 
 .va-card:hover {
-  box-shadow: var(--shadow-md);
-  border-color: var(--color-primary-light);
-  transform: translateY(-2px);
+  box-shadow: var(--va-shadow-md);
+  border-color: var(--va-color-border-strong);
+  transform: translateY(-1px);
 }
 
 .va-card-header {
   display: flex;
+  align-items: flex-start;
   justify-content: space-between;
-  align-items: center;
-  gap: var(--spacing-md);
-  padding-bottom: var(--spacing-md);
-  border-bottom: 1px solid var(--color-border);
+  gap: var(--va-space-3);
+  padding: var(--va-space-4);
+  border-bottom: 1px solid var(--va-color-border);
+  background: var(--va-color-surface);
 }
 
 .va-vehicle-info {
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-xs);
+  gap: 2px;
+  min-width: 0;
 }
 
 .va-plate {
-  font-size: 1.125rem;
+  font-size: 1.05rem;
   font-weight: 700;
-  color: var(--color-text-primary);
-  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  color: var(--va-color-primary);
 }
 
 .va-route {
-  font-size: 0.875rem;
-  color: var(--color-text-secondary);
+  font-size: var(--va-font-sm);
+  color: var(--va-color-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.va-period {
+.va-route-code {
   font-size: 0.75rem;
-  font-weight: 600;
-  padding: 0.25rem 0.5rem;
-  border-radius: var(--radius-md);
+  color: var(--va-color-text-subtle);
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.04em;
+}
+
+/* Time-period pill */
+.va-period {
+  flex-shrink: 0;
+  padding: 4px 10px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  border-radius: var(--va-radius-pill);
+  white-space: nowrap;
 }
 
 .va-period--morning {
-  background-color: #dbeafe;
-  color: #1e40af;
+  color: var(--va-color-period-morning-text);
+  background: var(--va-color-period-morning-bg);
 }
 
 .va-period--evening {
-  background-color: #fef3c7;
-  color: #92400e;
+  color: var(--va-color-period-evening-text);
+  background: var(--va-color-period-evening-bg);
 }
 
 .va-period--both {
-  background-color: #d1fae5;
-  color: var(--color-success);
+  color: var(--va-color-period-both-text);
+  background: var(--va-color-period-both-bg);
 }
 
+/* Card body */
 .va-card-body {
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-md);
+  gap: var(--va-space-3);
+  padding: var(--va-space-4);
+  flex: 1;
 }
 
 .va-staff-info {
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-xs);
+  gap: var(--va-space-1);
 }
 
 .va-staff-item {
   display: flex;
   justify-content: space-between;
-  align-items: center;
-  font-size: 0.875rem;
+  gap: var(--va-space-3);
+  font-size: var(--va-font-sm);
 }
 
 .va-staff-label {
-  color: var(--color-text-muted);
-  font-weight: 500;
+  color: var(--va-color-text-muted);
 }
 
 .va-staff-value {
-  color: var(--color-text-primary);
-  font-weight: 600;
+  color: var(--va-color-text);
+  font-weight: 500;
+  text-align: right;
 }
 
 .va-dates {
   display: flex;
-  flex-direction: column;
-  gap: var(--spacing-xs);
-  background-color: var(--color-bg-page);
-  padding: var(--spacing-sm);
-  border-radius: var(--radius-md);
+  flex-wrap: wrap;
+  gap: var(--va-space-1) var(--va-space-2);
+  padding-top: var(--va-space-3);
+  border-top: 1px dashed var(--va-color-border);
+  font-size: var(--va-font-sm);
 }
 
 .va-date-label {
-  font-size: 0.75rem;
-  color: var(--color-text-muted);
-  font-weight: 500;
+  color: var(--va-color-text-muted);
 }
 
 .va-date-value {
-  font-size: 0.875rem;
-  color: var(--color-text-primary);
+  color: var(--va-color-text);
+  font-weight: 500;
 }
 
+/* Card actions */
 .va-card-actions {
   display: flex;
-  gap: var(--spacing-sm);
-  margin-top: var(--spacing-md);
-  padding-top: var(--spacing-md);
-  border-top: 1px solid var(--color-border);
+  gap: var(--va-space-2);
+  padding: var(--va-space-3) var(--va-space-4) var(--va-space-4);
+  border-top: 1px solid var(--va-color-border);
+  background: var(--va-color-surface);
 }
 
 .va-card-actions .va-btn {
   flex: 1;
-  justify-content: center;
 }
 
-/* Modal */
+/* ---------------------------------------------------------
+   Modal (rendered via portal into document.body)
+   --------------------------------------------------------- */
+
 .va-modal-overlay {
   position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background-color: rgba(0, 0, 0, 0.5);
+  inset: 0;
+  z-index: 1000;
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 1000;
+  padding: var(--va-space-4);
+  background: rgba(63, 70, 80, 0.55);
+  backdrop-filter: blur(2px);
+  animation: va-fade-in 0.15s ease-out;
 }
 
 .va-modal {
-  background-color: white;
-  border-radius: var(--radius-lg);
+  display: flex;
+  flex-direction: column;
   width: 100%;
-  max-width: 500px;
-  max-height: 90vh;
-  overflow-y: auto;
-  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
+  max-width: 560px;
+  max-height: calc(100vh - 2 * var(--va-space-4));
+  background: var(--va-color-surface);
+  border-radius: var(--va-radius-lg);
+  box-shadow: var(--va-shadow-lg);
+  overflow: hidden;
+  animation: va-modal-in 0.18s ease-out;
 }
 
 .va-modal-header {
-  padding: var(--spacing-lg);
-  border-bottom: 1px solid var(--color-border);
   display: flex;
-  justify-content: space-between;
   align-items: center;
+  justify-content: space-between;
+  gap: var(--va-space-3);
+  padding: var(--va-space-4) var(--va-space-5);
+  border-bottom: 1px solid var(--va-color-border);
 }
 
 .va-modal-header h2 {
   margin: 0;
-  font-size: 1.25rem;
-  color: var(--color-text-primary);
+  font-size: var(--va-font-lg);
+  font-weight: 700;
+  color: var(--va-color-primary);
 }
 
 .va-modal-close {
-  background: none;
-  border: none;
-  cursor: pointer;
-  color: var(--color-text-muted);
-  font-size: 1.5rem;
-  line-height: 1;
-  padding: 0;
-  width: 32px;
-  height: 32px;
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: var(--radius-md);
-  transition: var(--transition-default);
+  width: 32px;
+  height: 32px;
+  font-size: 1.4rem;
+  line-height: 1;
+  color: var(--va-color-text-muted);
+  background: transparent;
+  border: none;
+  border-radius: var(--va-radius-sm);
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .va-modal-close:hover {
-  background-color: var(--color-bg-hover);
+  background: var(--va-color-surface-alt);
+  color: var(--va-color-primary);
 }
 
 .va-modal-body {
-  padding: var(--spacing-lg);
-}
-
-.va-form-group {
-  margin-bottom: var(--spacing-md);
-}
-
-.va-form-group label {
-  display: block;
-  font-size: 0.875rem;
-  font-weight: 500;
-  color: var(--color-text-secondary);
-  margin-bottom: var(--spacing-xs);
-}
-
-.va-form-input,
-.va-form-textarea {
-  width: 100%;
-  padding: 0.5rem 0.75rem;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  font-size: 0.875rem;
-  font-family: inherit;
-  transition: var(--transition-default);
-}
-
-.va-form-input:focus,
-.va-form-textarea:focus {
-  outline: none;
-  border-color: var(--color-primary);
-  box-shadow: 0 0 0 3px rgba(103, 1, 34, 0.1);
-}
-
-.va-form-textarea {
-  resize: vertical;
-}
-
-.va-form-hint {
-  display: block;
-  font-size: 0.75rem;
-  color: var(--color-text-muted);
-  margin-top: var(--spacing-xs);
-}
-
-/* Preset Buttons */
-.va-preset-buttons {
   display: flex;
-  gap: var(--spacing-sm);
-  margin-bottom: var(--spacing-md);
-}
-
-.va-preset-btn {
-  flex: 1;
-  padding: 0.5rem 1rem;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background-color: white;
-  color: var(--color-text-secondary);
-  font-weight: 500;
-  font-size: 0.875rem;
-  cursor: pointer;
-  transition: var(--transition-default);
-}
-
-.va-preset-btn:hover {
-  background-color: var(--color-bg-hover);
-  border-color: var(--color-text-muted);
-}
-
-.va-preset-btn--active {
-  background-color: var(--color-primary);
-  color: white;
-  border-color: var(--color-primary);
-}
-
-.va-preset-btn--active:hover {
-  background-color: var(--color-primary-dark);
-  border-color: var(--color-primary-dark);
+  flex-direction: column;
+  gap: var(--va-space-4);
+  padding: var(--va-space-5);
+  overflow-y: auto;
 }
 
 .va-modal-footer {
-  padding: var(--spacing-lg);
-  border-top: 1px solid var(--color-border);
   display: flex;
   justify-content: flex-end;
-  gap: var(--spacing-md);
+  gap: var(--va-space-2);
+  padding-top: var(--va-space-3);
+  border-top: 1px solid var(--va-color-border);
+  margin-top: var(--va-space-2);
 }
 
-/* Responsive */
-@media (max-width: 768px) {
+/* ---------------------------------------------------------
+   Form
+   --------------------------------------------------------- */
+
+.va-form-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--va-space-1);
+}
+
+.va-form-group label {
+  font-size: var(--va-font-sm);
+  font-weight: 600;
+  color: var(--va-color-text);
+}
+
+.va-form-input {
+  width: 100%;
+  padding: 9px 12px;
+  font-size: var(--va-font-base);
+  color: var(--va-color-text);
+  background: var(--va-color-surface);
+  border: 1px solid var(--va-color-border-strong);
+  border-radius: var(--va-radius-sm);
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.va-form-input:focus {
+  border-color: var(--va-color-primary);
+  box-shadow: 0 0 0 3px var(--va-color-primary-soft);
+}
+
+.va-form-input:disabled {
+  color: var(--va-color-text-subtle);
+  background: var(--va-color-surface-alt);
+  cursor: not-allowed;
+}
+
+.va-form-textarea {
+  min-height: 72px;
+  resize: vertical;
+  font-family: inherit;
+}
+
+.va-form-hint {
+  font-size: 0.75rem;
+  color: var(--va-color-text-muted);
+}
+
+/* Preset buttons */
+.va-preset-buttons {
+  display: flex;
+  gap: var(--va-space-2);
+  flex-wrap: wrap;
+}
+
+.va-preset-btn {
+  flex: 1 1 180px;
+  padding: 9px 14px;
+  font-size: var(--va-font-sm);
+  font-weight: 600;
+  color: var(--va-color-text-muted);
+  background: var(--va-color-surface);
+  border: 1px solid var(--va-color-border-strong);
+  border-radius: var(--va-radius-sm);
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease,
+    color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.va-preset-btn:hover {
+  background: var(--va-color-teal-soft);
+  color: var(--va-color-teal-text);
+  border-color: var(--va-color-teal-border);
+}
+
+.va-preset-btn--active {
+  color: var(--va-color-primary-hover);
+  background: var(--va-color-primary-soft);
+  border-color: var(--va-color-primary-border);
+  box-shadow: 0 0 0 1px var(--va-color-primary);
+}
+
+/* Disabled <option> styling where supported */
+.va-form-input option:disabled {
+  color: var(--va-color-text-subtle);
+  background: var(--va-color-surface-alt);
+  font-style: italic;
+}
+
+/* ---------------------------------------------------------
+   Pagination wrapper (ListPagination is external,
+   but we add spacing between grid and pagination)
+   --------------------------------------------------------- */
+
+.va-container > .list-pagination,
+.va-container > [class*="pagination"] {
+  margin-top: var(--va-space-2);
+}
+
+/* ---------------------------------------------------------
+   Animations
+   --------------------------------------------------------- */
+
+@keyframes va-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes va-modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* ---------------------------------------------------------
+   Responsive tweaks
+   --------------------------------------------------------- */
+
+@media (max-width: 640px) {
   .va-container {
-    padding: var(--spacing-md);
+    padding: var(--va-space-3);
   }
 
   .va-header {
     flex-direction: column;
-    align-items: flex-start;
+    align-items: stretch;
+  }
+
+  .va-header .va-btn {
+    width: 100%;
+  }
+
+  .va-controls {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .va-search,
+  .va-date-picker {
+    flex: 1 1 auto;
   }
 
   .va-grid {
@@ -511,7 +683,42 @@
   }
 
   .va-modal {
-    margin: var(--spacing-md);
-    max-height: calc(100vh - 2rem);
+    max-height: calc(100vh - 2 * var(--va-space-3));
+  }
+
+  .va-modal-footer {
+    flex-direction: column-reverse;
+  }
+
+  .va-modal-footer .va-btn {
+    width: 100%;
+  }
+
+  .va-preset-buttons {
+    flex-direction: column;
+  }
+
+  .va-preset-btn {
+    flex: 1 1 auto;
+  }
+}
+
+/* ---------------------------------------------------------
+   Reduced motion
+   --------------------------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .va-modal-overlay,
+  .va-modal {
+    animation: none;
+  }
+
+  .va-card,
+  .va-btn {
+    transition: none;
+  }
+
+  .va-card:hover {
+    transform: none;
   }
 }
