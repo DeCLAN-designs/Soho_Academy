@@ -27,6 +27,19 @@ interface NumberPlate {
   updated_at: string;
 }
 
+interface VehicleDetails {
+  plateNumber: string;
+  model: string | null;
+  type: VehicleType | null;
+  year: number | null;
+  capacity: number | null;
+  color: string | null;
+  fuelType: FuelType | null;
+  status: VehicleStatus | null;
+  lastService: string | null;
+  mileage: number | null;
+}
+
 interface User {
   id: number;
   firstName: string;
@@ -108,6 +121,11 @@ const apiService = {
   // Number Plates
   getNumberPlates: async (): Promise<NumberPlate[]> => {
     const response = await axiosInstance.get('/number-plates');
+    return response.data;
+  },
+
+  getAllVehicleDetails: async (): Promise<VehicleDetails[]> => {
+    const response = await axiosInstance.get('/vehicle-details');
     return response.data;
   },
 
@@ -269,24 +287,34 @@ const Vehicles: React.FC = () => {
     setLoading(true);
     setError(null);
     try {
-      // Fetch number plates from backend
-      const plates = await apiService.getNumberPlates();
+      const [plates, vehicleDetails] = await Promise.all([
+        apiService.getNumberPlates(),
+        apiService.getAllVehicleDetails(),
+      ]);
       setNumberPlates(plates);
 
-      // Map number plates to vehicle format
-      const vehiclesData: Vehicle[] = plates.map(plate => ({
-        id: String(plate.id),
-        plateNumber: plate.plate_number,
-        model: 'Unknown',
-        type: 'School Bus',
-        year: new Date().getFullYear(),
-        capacity: 0,
-        color: '—',
-        fuelType: 'Diesel',
-        status: plate.status === 'active' ? 'Active' : 'Inactive',
-        lastService: '—',
-        mileage: 0,
-      }));
+      const detailsByPlate = new Map(
+        vehicleDetails.map(details => [
+          details.plateNumber.trim().toUpperCase(),
+          details,
+        ])
+      );
+      const vehiclesData: Vehicle[] = plates.map(plate => {
+        const details = detailsByPlate.get(plate.plate_number.trim().toUpperCase());
+        return {
+          id: String(plate.id),
+          plateNumber: plate.plate_number,
+          model: details?.model || 'Unknown',
+          type: details?.type || 'School Bus',
+          year: details?.year ?? new Date().getFullYear(),
+          capacity: details?.capacity ?? 0,
+          color: details?.color || '—',
+          fuelType: details?.fuelType || 'Diesel',
+          status: details?.status || (plate.status === 'active' ? 'Active' : 'Inactive'),
+          lastService: details?.lastService || '—',
+          mileage: details?.mileage ?? 0,
+        };
+      });
       setVehicles(vehiclesData);
     } catch (err) {
       console.error('Error fetching data:', err);
