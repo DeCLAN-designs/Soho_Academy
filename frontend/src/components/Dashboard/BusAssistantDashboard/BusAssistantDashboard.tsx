@@ -32,9 +32,9 @@ const BusAssistantDashboard = ({ activeSection }: BusAssistantDashboardProps) =>
     }
 
     return (
-        <>
+        <div className="busAssistantDashboardSectionPanel">
             {renderMenuItem()}
-        </>
+        </div>
     )
 }
 
