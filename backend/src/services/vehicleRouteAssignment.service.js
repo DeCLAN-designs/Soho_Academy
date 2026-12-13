@@ -28,6 +28,78 @@ const getRouteSelectColumns = async () => {
   };
 };
 
+const lockAndValidateStaffAssignments = async (
+  connection,
+  { vehiclePlate, driverUserId, assistantUserId, effectiveFrom, effectiveTo }
+) => {
+  const staffAssignments = [
+    { userId: driverUserId, role: "Driver" },
+    { userId: assistantUserId, role: "Bus Assistant" },
+  ].filter(({ userId }) => userId !== null && userId !== undefined && userId !== "");
+
+  if (!staffAssignments.length) return;
+
+  const userIds = [...new Set(staffAssignments.map(({ userId }) => Number(userId)))].sort((a, b) => a - b);
+  if (userIds.some((userId) => !Number.isInteger(userId) || userId <= 0)) {
+    const error = new Error("Selected staff member is invalid.");
+    error.code = "INVALID_ASSIGNMENT_STAFF";
+    throw error;
+  }
+
+  const [users] = await connection.query(
+    `SELECT id, role FROM users WHERE id IN (${userIds.map(() => "?").join(", ")}) ORDER BY id FOR UPDATE`,
+    userIds
+  );
+  for (const assignment of staffAssignments) {
+    const user = users.find(({ id }) => Number(id) === Number(assignment.userId));
+    if (!user || user.role !== assignment.role) {
+      const error = new Error(`Selected ${assignment.role.toLowerCase()} was not found.`);
+      error.code = "INVALID_ASSIGNMENT_STAFF";
+      throw error;
+    }
+  }
+
+  const placeholders = userIds.map(() => "?").join(", ");
+  const [conflicts] = await connection.query(
+    `
+      SELECT vehicle_plate, driver_user_id, assistant_user_id
+      FROM vehicle_route_assignments
+      WHERE vehicle_plate <> ?
+        AND status IN ('Active', 'Temporary')
+        AND (? IS NULL OR effective_from <= ?)
+        AND (effective_to IS NULL OR effective_to >= ?)
+        AND (
+          driver_user_id IN (${placeholders})
+          OR assistant_user_id IN (${placeholders})
+        )
+      LIMIT 1
+      FOR UPDATE
+    `,
+    [
+      vehiclePlate,
+      effectiveTo || null,
+      effectiveTo || null,
+      effectiveFrom,
+      ...userIds,
+      ...userIds,
+    ]
+  );
+
+  if (conflicts.length) {
+    const conflict = conflicts[0];
+    const conflictingUserId = staffAssignments.find(({ userId }) =>
+      Number(userId) === Number(conflict.driver_user_id) ||
+      Number(userId) === Number(conflict.assistant_user_id)
+    );
+    const role = conflictingUserId?.role || "Staff member";
+    const error = new Error(
+      `${role} is already assigned to vehicle ${conflict.vehicle_plate} during these dates.`
+    );
+    error.code = "STAFF_ALREADY_ASSIGNED";
+    throw error;
+  }
+};
+
 /**
  * Get active vehicle-route assignments for a specific date
  * Returns assignments that are effective on the given date
@@ -251,34 +323,53 @@ const createAssignment = async ({ payload, userId }) => {
 
   const registeredVehiclePlate = await ensureVehicleRegistered(vehiclePlate);
   const effectiveFromDate = effectiveFrom || new Date().toISOString().slice(0, 10);
+  const connection = await pool.getConnection();
+  let result;
 
-  const [result] = await pool.query(
-    `
-      INSERT INTO vehicle_route_assignments (
-        vehicle_plate,
-        route_id,
-        time_period,
-        driver_user_id,
-        assistant_user_id,
-        effective_from,
-        effective_to,
-        status,
-        notes,
-        created_by_user_id
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, 'Active', ?, ?)
-    `,
-    [
-      registeredVehiclePlate,
-      routeId,
-      timePeriod,
-      driverUserId || null,
-      assistantUserId || null,
-      effectiveFromDate,
-      effectiveTo || null,
-      notes || null,
-      userId,
-    ]
-  );
+  try {
+    await connection.beginTransaction();
+    await lockAndValidateStaffAssignments(connection, {
+      vehiclePlate: registeredVehiclePlate,
+      driverUserId: driverUserId || null,
+      assistantUserId: assistantUserId || null,
+      effectiveFrom: effectiveFromDate,
+      effectiveTo: effectiveTo || null,
+    });
+
+    [result] = await connection.query(
+      `
+        INSERT INTO vehicle_route_assignments (
+          vehicle_plate,
+          route_id,
+          time_period,
+          driver_user_id,
+          assistant_user_id,
+          effective_from,
+          effective_to,
+          status,
+          notes,
+          created_by_user_id
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, 'Active', ?, ?)
+      `,
+      [
+        registeredVehiclePlate,
+        routeId,
+        timePeriod,
+        driverUserId || null,
+        assistantUserId || null,
+        effectiveFromDate,
+        effectiveTo || null,
+        notes || null,
+        userId,
+      ]
+    );
+    await connection.commit();
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
 
   return {
     id: result.insertId,
@@ -298,67 +389,94 @@ const createAssignment = async ({ payload, userId }) => {
  * Update an existing vehicle-route assignment
  */
 const updateAssignment = async ({ id, payload, userId }) => {
-  const existing = await pool.query(
-    "SELECT * FROM vehicle_route_assignments WHERE id = ? LIMIT 1",
-    [id]
-  );
+  const connection = await pool.getConnection();
 
-  if (existing.length === 0) {
-    const error = new Error("Assignment not found.");
-    error.code = "ASSIGNMENT_NOT_FOUND";
+  try {
+    await connection.beginTransaction();
+    const [existing] = await connection.query(
+      "SELECT * FROM vehicle_route_assignments WHERE id = ? LIMIT 1 FOR UPDATE",
+      [id]
+    );
+
+    if (existing.length === 0) {
+      const error = new Error("Assignment not found.");
+      error.code = "ASSIGNMENT_NOT_FOUND";
+      throw error;
+    }
+
+    const current = existing[0];
+    const nextDriverUserId = payload.driverUserId !== undefined ? payload.driverUserId : current.driver_user_id;
+    const nextAssistantUserId = payload.assistantUserId !== undefined ? payload.assistantUserId : current.assistant_user_id;
+    const nextEffectiveFrom = payload.effectiveFrom !== undefined ? payload.effectiveFrom : current.effective_from;
+    const nextEffectiveTo = payload.effectiveTo !== undefined ? payload.effectiveTo : current.effective_to;
+    const nextStatus = payload.status !== undefined ? payload.status : current.status;
+
+    if (nextStatus !== "Inactive") {
+      await lockAndValidateStaffAssignments(connection, {
+        vehiclePlate: current.vehicle_plate,
+        driverUserId: nextDriverUserId,
+        assistantUserId: nextAssistantUserId,
+        effectiveFrom: nextEffectiveFrom,
+        effectiveTo: nextEffectiveTo,
+      });
+    }
+
+    const updates = [];
+    const values = [];
+
+    if (payload.driverUserId !== undefined) {
+      updates.push("driver_user_id = ?");
+      values.push(payload.driverUserId);
+    }
+
+    if (payload.assistantUserId !== undefined) {
+      updates.push("assistant_user_id = ?");
+      values.push(payload.assistantUserId);
+    }
+
+    if (payload.effectiveFrom !== undefined) {
+      updates.push("effective_from = ?");
+      values.push(payload.effectiveFrom);
+    }
+
+    if (payload.effectiveTo !== undefined) {
+      updates.push("effective_to = ?");
+      values.push(payload.effectiveTo);
+    }
+
+    if (payload.status !== undefined) {
+      updates.push("status = ?");
+      values.push(payload.status);
+    }
+
+    if (payload.notes !== undefined) {
+      updates.push("notes = ?");
+      values.push(payload.notes);
+    }
+
+    if (updates.length === 0) {
+      await connection.commit();
+      return current;
+    }
+
+    values.push(id);
+    await connection.query(
+      `UPDATE vehicle_route_assignments SET ${updates.join(", ")} WHERE id = ?`,
+      values
+    );
+
+    const [updated] = await connection.query(
+      "SELECT * FROM vehicle_route_assignments WHERE id = ? LIMIT 1",
+      [id]
+    );
+    await connection.commit();
+    return updated[0];
+  } catch (error) {
+    await connection.rollback();
     throw error;
+  } finally {
+    connection.release();
   }
-
-  const updates = [];
-  const values = [];
-
-  if (payload.driverUserId !== undefined) {
-    updates.push("driver_user_id = ?");
-    values.push(payload.driverUserId);
-  }
-
-  if (payload.assistantUserId !== undefined) {
-    updates.push("assistant_user_id = ?");
-    values.push(payload.assistantUserId);
-  }
-
-  if (payload.effectiveFrom !== undefined) {
-    updates.push("effective_from = ?");
-    values.push(payload.effectiveFrom);
-  }
-
-  if (payload.effectiveTo !== undefined) {
-    updates.push("effective_to = ?");
-    values.push(payload.effectiveTo);
-  }
-
-  if (payload.status !== undefined) {
-    updates.push("status = ?");
-    values.push(payload.status);
-  }
-
-  if (payload.notes !== undefined) {
-    updates.push("notes = ?");
-    values.push(payload.notes);
-  }
-
-  if (updates.length === 0) {
-    return existing[0];
-  }
-
-  values.push(id);
-
-  await pool.query(
-    `UPDATE vehicle_route_assignments SET ${updates.join(", ")} WHERE id = ?`,
-    values
-  );
-
-  const [updated] = await pool.query(
-    "SELECT * FROM vehicle_route_assignments WHERE id = ? LIMIT 1",
-    [id]
-  );
-
-  return updated[0];
 };
 
 /**

@@ -113,6 +113,20 @@ const postAssignment = async (req, res) => {
       });
     }
 
+    if (error && error.code === "INVALID_ASSIGNMENT_STAFF") {
+      return res.status(400).json({
+        success: false,
+        message: error.message,
+      });
+    }
+
+    if (error && error.code === "STAFF_ALREADY_ASSIGNED") {
+      return res.status(409).json({
+        success: false,
+        message: error.message,
+      });
+    }
+
     if (error && error.code === "VEHICLE_NOT_REGISTERED") {
       return res.status(400).json({
         success: false,
@@ -148,6 +162,20 @@ const patchAssignment = async (req, res) => {
       return res.status(404).json({
         success: false,
         message: "Assignment not found.",
+      });
+    }
+
+    if (error && error.code === "INVALID_ASSIGNMENT_STAFF") {
+      return res.status(400).json({
+        success: false,
+        message: error.message,
+      });
+    }
+
+    if (error && error.code === "STAFF_ALREADY_ASSIGNED") {
+      return res.status(409).json({
+        success: false,
+        message: error.message,
       });
     }
 

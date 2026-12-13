@@ -1,5 +1,6 @@
 jest.mock("../src/config/db.js", () => ({
   query: jest.fn(),
+  getConnection: jest.fn(),
 }));
 
 jest.mock("../src/services/vehicleRegistry.service.js", () => ({
@@ -10,6 +11,7 @@ let pool;
 let getAssignmentsForDate;
 let createAssignment;
 let ensureVehicleRegistered;
+let connection;
 
 describe("vehicleRouteAssignment.service", () => {
   beforeEach(() => {
@@ -18,7 +20,16 @@ describe("vehicleRouteAssignment.service", () => {
     ensureVehicleRegistered = require("../src/services/vehicleRegistry.service.js").ensureVehicleRegistered;
     ({ getAssignmentsForDate, createAssignment } = require("../src/services/vehicleRouteAssignment.service.js"));
     pool.query.mockReset();
+    pool.getConnection.mockReset();
     ensureVehicleRegistered.mockReset();
+    connection = {
+      beginTransaction: jest.fn(),
+      query: jest.fn(),
+      commit: jest.fn(),
+      rollback: jest.fn(),
+      release: jest.fn(),
+    };
+    pool.getConnection.mockResolvedValue(connection);
   });
 
   test.each([
@@ -72,7 +83,7 @@ describe("vehicleRouteAssignment.service", () => {
 
   test("registers the selected vehicle before creating its route assignment", async () => {
     ensureVehicleRegistered.mockResolvedValueOnce("KBZ 087G");
-    pool.query.mockResolvedValueOnce([{ insertId: 3 }, []]);
+    connection.query.mockResolvedValueOnce([{ insertId: 3 }, []]);
 
     await expect(
       createAssignment({
@@ -86,6 +97,35 @@ describe("vehicleRouteAssignment.service", () => {
     ).resolves.toMatchObject({ vehiclePlate: "KBZ 087G" });
 
     expect(ensureVehicleRegistered).toHaveBeenCalledWith("kbz 087g");
-    expect(pool.query.mock.calls[0][1][0]).toBe("KBZ 087G");
+    expect(connection.query.mock.calls[0][1][0]).toBe("KBZ 087G");
+    expect(connection.commit).toHaveBeenCalledTimes(1);
+  });
+
+  test("rejects a staff member already assigned to another vehicle during overlapping dates", async () => {
+    ensureVehicleRegistered.mockResolvedValueOnce("KBZ 087G");
+    connection.query
+      .mockResolvedValueOnce([[{ id: 7, role: "Driver" }], []])
+      .mockResolvedValueOnce([[
+        { vehicle_plate: "BUS-002", driver_user_id: 7, assistant_user_id: null },
+      ], []]);
+
+    await expect(
+      createAssignment({
+        payload: {
+          vehiclePlate: "KBZ 087G",
+          routeId: 4,
+          timePeriod: "Both",
+          driverUserId: 7,
+          effectiveFrom: "2026-01-10",
+        },
+        userId: 1,
+      })
+    ).rejects.toMatchObject({
+      code: "STAFF_ALREADY_ASSIGNED",
+      message: expect.stringContaining("BUS-002"),
+    });
+
+    expect(connection.rollback).toHaveBeenCalledTimes(1);
+    expect(connection.commit).not.toHaveBeenCalled();
   });
 });

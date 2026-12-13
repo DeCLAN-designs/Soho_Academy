@@ -331,6 +331,15 @@ const VehicleAssignments: React.FC<Props> = ({ section }) => {
     return assistant ? `${assistant.firstName} ${assistant.lastName}` : '—'
   }
 
+  const isStaffAvailableForVehicle = (userId: number, role: 'driver' | 'assistant') => {
+    const selectedPlate = formData.vehiclePlate.trim().toUpperCase()
+    return !assignments.some(assignment => {
+      const assignedUserId = role === 'driver' ? assignment.driverUserId : assignment.assistantUserId
+      return assignedUserId === userId &&
+        assignment.vehiclePlate.trim().toUpperCase() !== selectedPlate
+    })
+  }
+
   if (loading) {
     return <div className="va-loading">Loading vehicle assignments...</div>
   }
@@ -533,7 +542,7 @@ const VehicleAssignments: React.FC<Props> = ({ section }) => {
                   className="va-form-input"
                 >
                   <option value="">No driver assigned</option>
-                  {drivers.map(d => (
+                  {drivers.filter(d => isStaffAvailableForVehicle(d.id, 'driver')).map(d => (
                     <option key={d.id} value={d.id}>
                       {d.firstName} {d.lastName}
                     </option>
@@ -550,7 +559,7 @@ const VehicleAssignments: React.FC<Props> = ({ section }) => {
                   className="va-form-input"
                 >
                   <option value="">No assistant assigned</option>
-                  {assistants.map(a => (
+                  {assistants.filter(a => isStaffAvailableForVehicle(a.id, 'assistant')).map(a => (
                     <option key={a.id} value={a.id}>
                       {a.firstName} {a.lastName}
                     </option>
