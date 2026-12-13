@@ -55,12 +55,14 @@ interface Driver {
   id: number
   firstName: string
   lastName: string
+  numberPlate?: string | null
 }
 
 interface Assistant {
   id: number
   firstName: string
   lastName: string
+  numberPlate?: string | null
 }
 
 interface StaffMember {
@@ -68,6 +70,7 @@ interface StaffMember {
   firstName: string
   lastName: string
   role: string
+  numberPlate?: string | null
 }
 
 interface AcademicYear {
@@ -100,6 +103,9 @@ const getRequestErrorMessage = (error: unknown, fallback: string) =>
   axios.isAxiosError<{ message?: string }>(error)
     ? error.response?.data?.message || fallback
     : fallback
+
+const normalizePlate = (plate: string | null | undefined) =>
+  String(plate || '').replace(/\s+/g, '').toUpperCase()
 
 const toDateInputValue = (value: string | Date | null | undefined) => {
   if (!value) return ''
@@ -246,6 +252,30 @@ const VehicleAssignments: React.FC<Props> = ({ section }) => {
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target
+    if (name === 'vehiclePlate') {
+      const selectedPlate = normalizePlate(value)
+      const matchingDriver = drivers.find(driver =>
+        normalizePlate(driver.numberPlate) === selectedPlate &&
+        !assignments.some(assignment =>
+          assignment.driverUserId === driver.id &&
+          normalizePlate(assignment.vehiclePlate) !== selectedPlate
+        )
+      )
+      const matchingAssistant = assistants.find(assistant =>
+        normalizePlate(assistant.numberPlate) === selectedPlate &&
+        !assignments.some(assignment =>
+          assignment.assistantUserId === assistant.id &&
+          normalizePlate(assignment.vehiclePlate) !== selectedPlate
+        )
+      )
+      setFormData(prev => ({
+        ...prev,
+        vehiclePlate: value,
+        driverUserId: matchingDriver ? String(matchingDriver.id) : '',
+        assistantUserId: matchingAssistant ? String(matchingAssistant.id) : '',
+      }))
+      return
+    }
     setFormData(prev => ({ ...prev, [name]: value }))
   }
 
@@ -332,11 +362,18 @@ const VehicleAssignments: React.FC<Props> = ({ section }) => {
   }
 
   const isStaffAvailableForVehicle = (userId: number, role: 'driver' | 'assistant') => {
-    const selectedPlate = formData.vehiclePlate.trim().toUpperCase()
+    const selectedPlate = normalizePlate(formData.vehiclePlate)
+    const staffMember = role === 'driver'
+      ? drivers.find(member => member.id === userId)
+      : assistants.find(member => member.id === userId)
+    const profilePlate = normalizePlate(staffMember?.numberPlate)
+
+    if (profilePlate && profilePlate !== selectedPlate) return false
+
     return !assignments.some(assignment => {
       const assignedUserId = role === 'driver' ? assignment.driverUserId : assignment.assistantUserId
       return assignedUserId === userId &&
-        assignment.vehiclePlate.trim().toUpperCase() !== selectedPlate
+        normalizePlate(assignment.vehiclePlate) !== selectedPlate
     })
   }
 

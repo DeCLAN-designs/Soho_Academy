@@ -28,6 +28,8 @@ const getRouteSelectColumns = async () => {
   };
 };
 
+const normalizePlate = (plate) => String(plate || "").replace(/\s+/g, "").toUpperCase();
+
 const lockAndValidateStaffAssignments = async (
   connection,
   { vehiclePlate, driverUserId, assistantUserId, effectiveFrom, effectiveTo }
@@ -47,7 +49,7 @@ const lockAndValidateStaffAssignments = async (
   }
 
   const [users] = await connection.query(
-    `SELECT id, role FROM users WHERE id IN (${userIds.map(() => "?").join(", ")}) ORDER BY id FOR UPDATE`,
+    `SELECT id, role, numberPlate FROM users WHERE id IN (${userIds.map(() => "?").join(", ")}) ORDER BY id FOR UPDATE`,
     userIds
   );
   for (const assignment of staffAssignments) {
@@ -55,6 +57,14 @@ const lockAndValidateStaffAssignments = async (
     if (!user || user.role !== assignment.role) {
       const error = new Error(`Selected ${assignment.role.toLowerCase()} was not found.`);
       error.code = "INVALID_ASSIGNMENT_STAFF";
+      throw error;
+    }
+
+    if (user.numberPlate && normalizePlate(user.numberPlate) !== normalizePlate(vehiclePlate)) {
+      const error = new Error(
+        `${assignment.role} is already assigned to vehicle ${user.numberPlate}.`
+      );
+      error.code = "STAFF_ALREADY_ASSIGNED";
       throw error;
     }
   }

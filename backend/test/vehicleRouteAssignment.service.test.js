@@ -128,4 +128,30 @@ describe("vehicleRouteAssignment.service", () => {
     expect(connection.rollback).toHaveBeenCalledTimes(1);
     expect(connection.commit).not.toHaveBeenCalled();
   });
+
+  test("rejects a staff member whose profile is assigned to another plate", async () => {
+    ensureVehicleRegistered.mockResolvedValueOnce("KBZ 087G");
+    connection.query.mockResolvedValueOnce([[
+      { id: 7, role: "Driver", numberPlate: "BUS-002" },
+    ], []]);
+
+    await expect(
+      createAssignment({
+        payload: {
+          vehiclePlate: "KBZ 087G",
+          routeId: 4,
+          timePeriod: "Both",
+          driverUserId: 7,
+          effectiveFrom: "2026-01-10",
+        },
+        userId: 1,
+      })
+    ).rejects.toMatchObject({
+      code: "STAFF_ALREADY_ASSIGNED",
+      message: expect.stringContaining("BUS-002"),
+    });
+
+    expect(connection.rollback).toHaveBeenCalledTimes(1);
+    expect(connection.commit).not.toHaveBeenCalled();
+  });
 });
