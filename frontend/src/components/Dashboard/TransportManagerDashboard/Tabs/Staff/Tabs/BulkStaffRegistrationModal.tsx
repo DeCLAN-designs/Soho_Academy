@@ -161,6 +161,11 @@ const BulkStaffRegistrationModal: React.FC<BulkStaffRegistrationModalProps> = ({
           <div className="bulk-staff-body">
             {notice && <div className="bulk-staff-notice" role="status">{notice}</div>}
             {numberPlateError && <div className="bulk-staff-error" role="alert">{numberPlateError}</div>}
+            {!numberPlatesLoading && !numberPlateError && numberPlates.length === 0 && (
+              <div className="bulk-staff-error" role="status">
+                No unassigned active vehicles are available for {role.toLowerCase()}s.
+              </div>
+            )}
 
             {rows.map((row, index) => (
               <fieldset className="bulk-staff-row" key={row.id} disabled={isSubmitting}>

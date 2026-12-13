@@ -110,6 +110,13 @@ const registerUserRequest = async (req, res, mustChangePassword) => {
       });
     }
 
+    if (error && error.code === "NUMBER_PLATE_ALREADY_ASSIGNED") {
+      return res.status(409).json({
+        success: false,
+        message: "Selected vehicle already has a staff member with this role.",
+      });
+    }
+
     if (error && error.code === "INVALID_ROLE") {
       return res.status(400).json({
         success: false,
@@ -130,9 +137,11 @@ const register = (req, res) => registerUserRequest(req, res, false);
 
 const registerStaff = (req, res) => registerUserRequest(req, res, true);
 
-const getNumberPlates = async (_req, res) => {
+const getNumberPlates = async (req, res) => {
   try {
-    const numberPlates = await listNumberPlates();
+    const numberPlates = await listNumberPlates({
+      role: req.query?.role,
+    });
 
     return res.status(200).json({
       success: true,
@@ -142,6 +151,13 @@ const getNumberPlates = async (_req, res) => {
       },
     });
   } catch (error) {
+    if (error && error.code === "INVALID_STAFF_ROLE") {
+      return res.status(400).json({
+        success: false,
+        message: "Role must be Driver or Bus Assistant.",
+      });
+    }
+
     console.error("Get number plates error:", error);
 
     return res.status(500).json({

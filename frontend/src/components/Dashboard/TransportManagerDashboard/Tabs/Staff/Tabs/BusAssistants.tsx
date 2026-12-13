@@ -84,7 +84,9 @@ const BusAssistants: React.FC<BusAssistantsProps> = ({ section }) => {
 
   const fetchNumberPlates = async () => {
     try {
-      const response = await axiosInstance.get('/auth/number-plates')
+      const response = await axiosInstance.get('/auth/number-plates', {
+        params: { role: 'Bus Assistant' },
+      })
       setNumberPlates(response.data?.data?.numberPlates || [])
       setNumberPlateError(null)
     } catch (err) {
@@ -365,7 +367,7 @@ const BusAssistants: React.FC<BusAssistantsProps> = ({ section }) => {
                     <div className="bus-assistants-error">{numberPlateError}</div>
                   )}
                   {!numberPlatesLoading && !numberPlateError && selectableNumberPlates.length === 0 && (
-                    <div className="bus-assistants-error">No active vehicles are available.</div>
+                    <div className="bus-assistants-error">No unassigned active vehicles are available for bus assistants.</div>
                   )}
                 </div>
                 

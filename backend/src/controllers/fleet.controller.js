@@ -1,5 +1,6 @@
 const {
   createNumberPlate,
+  createVehicles,
   deleteNumberPlate,
   getVehicleDetails,
   listNumberPlates,
@@ -16,6 +17,18 @@ const handleFleetError = (res, error, defaultMessage) => {
 
   if (error && error.code === "PLATE_NUMBER_EXISTS") {
     return res.status(409).json({ message: "Plate number already exists." });
+  }
+
+  if (error && error.code === "DUPLICATE_PLATE_IN_BATCH") {
+    return res.status(400).json({ message: error.message });
+  }
+
+  if (error && error.code === "INVALID_VEHICLE_BATCH") {
+    return res.status(400).json({ message: error.message });
+  }
+
+  if (error && error.code === "INVALID_VEHICLE_DETAILS") {
+    return res.status(400).json({ message: error.message });
   }
 
   if (error && error.code === "NUMBER_PLATE_NOT_FOUND") {
@@ -64,6 +77,22 @@ const postNumberPlate = async (req, res) => {
     return res.status(201).json(numberPlate);
   } catch (error) {
     return handleFleetError(res, error, "Failed to create number plate.");
+  }
+};
+
+const postVehicles = async (req, res) => {
+  try {
+    const vehicles = await createVehicles({
+      vehicles: req.body?.vehicles,
+    });
+
+    return res.status(201).json({
+      success: true,
+      message: "Vehicles registered successfully.",
+      data: { vehicles },
+    });
+  } catch (error) {
+    return handleFleetError(res, error, "Failed to register vehicles.");
   }
 };
 
@@ -147,6 +176,7 @@ module.exports = {
   getVehicleDetailsByPlate,
   patchNumberPlateStatus,
   postNumberPlate,
+  postVehicles,
   putVehicleDetailsByPlate,
   removeNumberPlate,
 };

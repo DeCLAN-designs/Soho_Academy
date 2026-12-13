@@ -319,6 +319,25 @@ const registerUser = async (payload) => {
       notFoundError.code = "NUMBER_PLATE_NOT_FOUND";
       throw notFoundError;
     }
+
+    const [assignedUsers] = await pool.query(
+      `
+        SELECT id
+        FROM users
+        WHERE numberPlate = ?
+          AND role = ?
+        LIMIT 1
+      `,
+      [normalized.numberPlate, normalized.role]
+    );
+
+    if (assignedUsers.length > 0) {
+      const assignedPlateError = new Error(
+        "Selected vehicle already has a staff member with this role."
+      );
+      assignedPlateError.code = "NUMBER_PLATE_ALREADY_ASSIGNED";
+      throw assignedPlateError;
+    }
   }
 
   const passwordHash = await bcrypt.hash(normalized.password, SALT_ROUNDS);
@@ -355,16 +374,36 @@ const registerUser = async (payload) => {
   };
 };
 
-const listNumberPlates = async () => {
+const listNumberPlates = async ({ role } = {}) => {
   await ensureUsersTable();
 
+  if (role && !ROLES_REQUIRING_NUMBER_PLATE.has(role)) {
+    const invalidRoleError = new Error("Invalid staff role for vehicle selection.");
+    invalidRoleError.code = "INVALID_STAFF_ROLE";
+    throw invalidRoleError;
+  }
+
   const [rows] = await pool.query(
-    `
-      SELECT plate_number
-      FROM number_plates
-      WHERE status = 'active'
-      ORDER BY plate_number ASC
-    `
+    role
+      ? `
+          SELECT np.plate_number
+          FROM number_plates np
+          WHERE np.status = 'active'
+            AND NOT EXISTS (
+              SELECT 1
+              FROM users u
+              WHERE u.numberPlate = np.plate_number
+                AND u.role = ?
+            )
+          ORDER BY np.plate_number ASC
+        `
+      : `
+          SELECT plate_number
+          FROM number_plates
+          WHERE status = 'active'
+          ORDER BY plate_number ASC
+        `,
+    role ? [role] : []
   );
 
   return rows.map((row) => row.plate_number);

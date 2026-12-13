@@ -9,12 +9,13 @@ jest.mock("../src/services/r2.service.js", () => ({
 
 let pool;
 let registerUser;
+let listNumberPlates;
 
 describe("auth.service initial password requirements", () => {
   beforeEach(() => {
     jest.resetModules();
     pool = require("../src/config/db.js");
-    ({ registerUser } = require("../src/services/auth.service.js"));
+    ({ listNumberPlates, registerUser } = require("../src/services/auth.service.js"));
     pool.query.mockReset();
     pool.query
       .mockResolvedValueOnce([[], []])
@@ -46,6 +47,7 @@ describe("auth.service initial password requirements", () => {
       pool.query
         .mockResolvedValueOnce([[], []])
         .mockResolvedValueOnce([[{ plate_number: "KBZ 087G" }], []])
+        .mockResolvedValueOnce([[], []])
         .mockResolvedValueOnce([{ affectedRows: 1 }, []]);
 
       await registerUser({
@@ -73,6 +75,7 @@ describe("auth.service initial password requirements", () => {
     pool.query
       .mockResolvedValueOnce([[], []])
       .mockResolvedValueOnce([[{ plate_number: "KBZ 087G" }], []])
+      .mockResolvedValueOnce([[], []])
       .mockResolvedValueOnce([{ affectedRows: 1 }, []]);
 
     await registerUser({
@@ -91,4 +94,41 @@ describe("auth.service initial password requirements", () => {
     );
     expect(insertCall[1][7]).toBe(false);
   });
+
+  test("does not allow a second staff member of the same role on a vehicle", async () => {
+    pool.query
+      .mockResolvedValueOnce([[], []])
+      .mockResolvedValueOnce([[{ plate_number: "KBZ 087G" }], []])
+      .mockResolvedValueOnce([[{ id: 21 }], []]);
+
+    await expect(registerUser({
+      email: "another.driver@example.com",
+      firstName: "Another",
+      lastName: "Driver",
+      phoneNumber: "0711111111",
+      numberPlate: "KBZ 087G",
+      role: "Driver",
+      password: "temporary-password",
+      mustChangePassword: true,
+    })).rejects.toMatchObject({ code: "NUMBER_PLATE_ALREADY_ASSIGNED" });
+
+    expect(pool.query.mock.calls.some(([sql]) => sql.includes("INSERT INTO users"))).toBe(false);
+  });
+
+  test.each(["Driver", "Bus Assistant"])(
+    "filters vehicles already assigned to a %s",
+    async (role) => {
+      pool.query.mockResolvedValueOnce([[
+        { plate_number: "KEA 001A" },
+      ], []]);
+
+      const numberPlates = await listNumberPlates({ role });
+
+      expect(numberPlates).toEqual(["KEA 001A"]);
+      const [query, params] = pool.query.mock.calls.at(-1);
+      expect(query).toContain("NOT EXISTS");
+      expect(query).toContain("u.role = ?");
+      expect(params).toEqual([role]);
+    }
+  );
 });

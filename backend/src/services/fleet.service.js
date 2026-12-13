@@ -8,6 +8,9 @@ const USER_ROLES = new Set([
   "Transport Manager",
   "School Admin",
 ]);
+const VEHICLE_TYPES = new Set(["School Bus", "Mini Van", "Coaster"]);
+const VEHICLE_FUEL_TYPES = new Set(["Diesel", "Petrol", "Electric"]);
+const VEHICLE_STATUSES = new Set(["Active", "Maintenance", "Inactive"]);
 
 let ensureFleetTablesPromise;
 
@@ -160,6 +163,119 @@ const createNumberPlate = async ({ plateNumber }) => {
     }
 
     throw error;
+  }
+};
+
+const createVehicles = async ({ vehicles }) => {
+  if (!Array.isArray(vehicles) || vehicles.length < 1 || vehicles.length > 5) {
+    const invalidBatchError = new Error("Provide between one and five vehicles.");
+    invalidBatchError.code = "INVALID_VEHICLE_BATCH";
+    throw invalidBatchError;
+  }
+
+  const normalizedVehicles = vehicles.map((vehicle) => {
+    const normalized = {
+      plateNumber: normalizePlateNumber(vehicle?.plateNumber),
+      model: String(vehicle?.model || "").trim(),
+      type: String(vehicle?.type || "").trim(),
+      year: Number(vehicle?.year),
+      capacity: Number(vehicle?.capacity),
+      color: String(vehicle?.color || "").trim() || "—",
+      fuelType: String(vehicle?.fuelType || "").trim(),
+      status: String(vehicle?.status || "").trim(),
+    };
+
+    if (
+      !normalized.plateNumber
+      || normalized.plateNumber.length > 20
+      || !normalized.model
+      || normalized.model.length > 255
+      || !VEHICLE_TYPES.has(normalized.type)
+      || !Number.isInteger(normalized.year)
+      || normalized.year < 1990
+      || normalized.year > new Date().getFullYear() + 1
+      || !Number.isInteger(normalized.capacity)
+      || normalized.capacity < 1
+      || normalized.color.length > 100
+      || !VEHICLE_FUEL_TYPES.has(normalized.fuelType)
+      || !VEHICLE_STATUSES.has(normalized.status)
+    ) {
+      const invalidVehicleError = new Error("One or more vehicle details are invalid.");
+      invalidVehicleError.code = "INVALID_VEHICLE_DETAILS";
+      throw invalidVehicleError;
+    }
+
+    return normalized;
+  });
+
+  const normalizedPlates = normalizedVehicles.map((vehicle) =>
+    vehicle.plateNumber.replace(/\s+/g, "")
+  );
+  if (new Set(normalizedPlates).size !== normalizedPlates.length) {
+    const duplicateBatchError = new Error("Each vehicle must have a unique plate number.");
+    duplicateBatchError.code = "DUPLICATE_PLATE_IN_BATCH";
+    throw duplicateBatchError;
+  }
+
+  await ensureFleetTables();
+  const connection = await pool.getConnection();
+
+  try {
+    await connection.beginTransaction();
+
+    for (const vehicle of normalizedVehicles) {
+      await connection.query(
+        `
+          INSERT INTO number_plates (plate_number, status)
+          VALUES (?, ?)
+        `,
+        [
+          vehicle.plateNumber,
+          vehicle.status === "Inactive" ? "inactive" : "active",
+        ]
+      );
+
+      await connection.query(
+        `
+          INSERT INTO vehicle_details (
+            plate_number,
+            model,
+            type,
+            year,
+            capacity,
+            color,
+            fuelType,
+            status
+          )
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        `,
+        [
+          vehicle.plateNumber,
+          vehicle.model,
+          vehicle.type,
+          vehicle.year,
+          vehicle.capacity,
+          vehicle.color,
+          vehicle.fuelType,
+          vehicle.status,
+        ]
+      );
+    }
+
+    await connection.commit();
+    return normalizedVehicles;
+  } catch (error) {
+    await connection.rollback();
+
+    if (error && error.code === "ER_DUP_ENTRY") {
+      const duplicateError = new Error("A vehicle with one of those plate numbers already exists.");
+      duplicateError.code = "PLATE_NUMBER_EXISTS";
+      throw duplicateError;
+    }
+
+    throw error;
+  } finally {
+    connection.release();
   }
 };
 
@@ -941,6 +1057,7 @@ class FleetService {
 
 module.exports = { 
   FleetService,
+  createVehicles,
   createNumberPlate,
   deleteNumberPlate,
   getVehicleDetails,

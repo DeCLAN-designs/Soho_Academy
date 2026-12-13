@@ -7,6 +7,7 @@ const {
   getVehicleDetailsByPlate,
   patchNumberPlateStatus,
   postNumberPlate,
+  postVehicles,
   putVehicleDetailsByPlate,
   removeNumberPlate,
 } = require("../controllers/fleet.controller.js");
@@ -21,6 +22,7 @@ router.use(authenticate);
 router.get("/number-plates", getNumberPlates);
 router.get("/number-plates/active", getActiveNumberPlates);
 router.post("/number-plates", authorizeRoles("Transport Manager", "School Admin"), postNumberPlate);
+router.post("/vehicles/bulk", authorizeRoles("Transport Manager", "School Admin"), postVehicles);
 router.patch("/number-plates/:id", authorizeRoles("Transport Manager", "School Admin"), patchNumberPlateStatus);
 router.delete("/number-plates/:id", authorizeRoles("Transport Manager", "School Admin"), removeNumberPlate);
 

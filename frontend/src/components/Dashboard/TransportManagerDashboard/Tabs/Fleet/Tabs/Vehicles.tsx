@@ -2,6 +2,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import axios from 'axios';
 import { API_BASE_URL } from '../../../../../../lib/api';
+import BulkVehicleRegistrationModal, { type BulkVehicleInput } from './BulkVehicleRegistrationModal';
 import './Vehicles.css';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -139,6 +140,10 @@ const apiService = {
     return response.data;
   },
 
+  createVehicles: async (vehicles: BulkVehicleInput[]): Promise<void> => {
+    await axiosInstance.post('/vehicles/bulk', { vehicles });
+  },
+
   updateNumberPlateStatus: async (id: number, status: 'active' | 'inactive'): Promise<NumberPlate> => {
     const response = await axiosInstance.patch(`/number-plates/${id}`, { status });
     return response.data;
@@ -272,6 +277,7 @@ const Vehicles: React.FC = () => {
   const [typeFilter, setTypeFilter] = useState<VehicleType | 'All'>('All');
   const [statusFilter, setStatusFilter] = useState<VehicleStatus | 'All'>('All');
   const [modalType, setModalType] = useState<ModalType>(null);
+  const [isBulkModalOpen, setIsBulkModalOpen] = useState(false);
   const [selectedVehicle, setSelectedVehicle] = useState<Vehicle | null>(null);
   const [activeMenu, setActiveMenu] = useState<string | null>(null);
   const [formData, setFormData] = useState<VehicleFormData>(EMPTY_FORM);
@@ -929,9 +935,14 @@ const Vehicles: React.FC = () => {
             Manage your fleet of vehicles, including details, maintenance schedules, and more.
           </p>
         </div>
-        <button className="vp-btn vp-btn--primary" onClick={() => openModal('register')}>
-          + Register Vehicle
-        </button>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+          <button className="vp-btn vp-btn--secondary" onClick={() => setIsBulkModalOpen(true)}>
+            Register Multiple
+          </button>
+          <button className="vp-btn vp-btn--primary" onClick={() => openModal('register')}>
+            + Register Vehicle
+          </button>
+        </div>
       </div>
 
       {/* Vehicle List */}
@@ -951,6 +962,13 @@ const Vehicles: React.FC = () => {
             document.body
           )
         : null}
+      {isBulkModalOpen && (
+        <BulkVehicleRegistrationModal
+          onSubmit={apiService.createVehicles}
+          onCreated={fetchAllData}
+          onClose={() => setIsBulkModalOpen(false)}
+        />
+      )}
     </div>
   );
 };
