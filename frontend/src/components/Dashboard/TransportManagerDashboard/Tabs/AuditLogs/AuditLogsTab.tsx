@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import axios from 'axios';
 import { API_BASE_URL } from '../../../../../lib/api';
 import './AuditLogsTab.css';
@@ -11,19 +12,28 @@ interface AuditLog {
   email: string | null;
   domain: string;
   entityType: string;
-  entityId: number;
+  entityId: number | string;
   action: string;
   actionDetails: string | null;
   previousStateJson: string | null;
   newStateJson: string | null;
-  changesSummary: string | null;
+  changesSummary: string | Record<string, { from: unknown; to: unknown }> | null;
   severity: string;
   complianceRelevant: boolean;
   createdAt: string;
 }
 
+interface AuditUser {
+  id: number;
+  firstName: string;
+  lastName: string;
+  email: string;
+}
+
 const AuditLogsTab = () => {
   const [logs, setLogs] = useState<AuditLog[]>([]);
+  const [users, setUsers] = useState<AuditUser[]>([]);
+  const [selectedLog, setSelectedLog] = useState<AuditLog | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [page, setPage] = useState(1);
@@ -41,6 +51,30 @@ const AuditLogsTab = () => {
   useEffect(() => {
     fetchAuditLogs();
   }, [page, filters]);
+
+  useEffect(() => {
+    const fetchUsers = async () => {
+      try {
+        const token = localStorage.getItem('soho_auth_token');
+        const response = await axios.get(`${API_BASE_URL}/users`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        setUsers(response.data.data.users || []);
+      } catch {
+        setUsers([]);
+      }
+    };
+    fetchUsers();
+  }, []);
+
+  useEffect(() => {
+    if (!selectedLog) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setSelectedLog(null);
+    };
+    window.addEventListener('keydown', closeOnEscape);
+    return () => window.removeEventListener('keydown', closeOnEscape);
+  }, [selectedLog]);
 
   const fetchAuditLogs = async () => {
     try {
@@ -85,14 +119,55 @@ const AuditLogsTab = () => {
     }
   };
 
-  const formatJson = (jsonString: string | null) => {
-    if (!jsonString) return 'N/A';
+  const humanize = (value: string) => value
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replace(/[_-]+/g, ' ')
+    .replace(/\b\w/g, (letter) => letter.toUpperCase());
+
+  const readChanges = (changes: AuditLog['changesSummary']) => {
+    if (!changes) return [];
     try {
-      const parsed = JSON.parse(jsonString);
-      return JSON.stringify(parsed, null, 2);
+      const parsed = typeof changes === 'string' ? JSON.parse(changes) : changes;
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return [];
+      return Object.entries(parsed as Record<string, { from?: unknown; to?: unknown }>);
     } catch {
-      return jsonString;
+      return [];
     }
+  };
+
+  const describeValue = (value: unknown): string => {
+    if (value === null || value === undefined || value === '') return 'Not set';
+    if (typeof value === 'boolean') return value ? 'Yes' : 'No';
+    if (Array.isArray(value)) return value.map(describeValue).join(', ');
+    if (typeof value === 'object') {
+      return Object.entries(value as Record<string, unknown>)
+        .map(([key, nestedValue]) => `${humanize(key)}: ${describeValue(nestedValue)}`)
+        .join('; ');
+    }
+    return String(value);
+  };
+
+  const actorName = (log: AuditLog) =>
+    [log.firstName, log.lastName].filter(Boolean).join(' ') || log.email || 'System';
+
+  const formatDate = (date: string) => new Date(date).toLocaleString(undefined, {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  });
+
+  const actionSummary = (log: AuditLog) => {
+    const entity = `${humanize(log.entityType)}${log.entityId ? ` #${log.entityId}` : ''}`;
+    const actionName = log.action.toLowerCase().replace(/[_-]+/g, ' ');
+    const action = ({
+      create: 'created',
+      update: 'updated',
+      delete: 'deleted',
+      approve: 'approved',
+      reject: 'rejected',
+      assign: 'assigned',
+      status_change: 'changed the status of',
+    } as Record<string, string>)[actionName] || `performed ${actionName} on`;
+    return `${actorName(log)} ${action} ${entity}`;
   };
 
   if (loading) return <div className="loading">Loading audit logs...</div>;
@@ -103,14 +178,20 @@ const AuditLogsTab = () => {
       <div className="header">
         <h2>Audit Logs</h2>
         <div className="filters">
-          <input
-            type="text"
+          <select
             name="userId"
-            placeholder="User ID"
             value={filters.userId}
             onChange={handleFilterChange}
             className="filter-input"
-          />
+            aria-label="Filter by user name"
+          >
+            <option value="">All names</option>
+            {users.map((user) => (
+              <option key={user.id} value={user.id}>
+                {[user.firstName, user.lastName].filter(Boolean).join(' ') || user.email}
+              </option>
+            ))}
+          </select>
           <input
             type="text"
             name="domain"
@@ -163,47 +244,32 @@ const AuditLogsTab = () => {
           <thead>
             <tr>
               <th>Date</th>
-              <th>Actor</th>
-              <th>Domain</th>
-              <th>Entity</th>
-              <th>Action</th>
+              <th>Name</th>
+              <th>Activity</th>
               <th>Severity</th>
-              <th>Compliance</th>
+              <th><span className="visually-hidden">Details</span></th>
             </tr>
           </thead>
           <tbody>
             {logs.length === 0 ? (
               <tr>
-                <td colSpan={7} className="no-data">No audit logs found</td>
+                <td colSpan={5} className="no-data">No audit logs found</td>
               </tr>
             ) : (
               logs.map((log) => (
                 <tr key={log.id}>
-                  <td>{new Date(log.createdAt).toLocaleString()}</td>
-                  <td>
-                    {log.firstName && log.lastName 
-                      ? `${log.firstName} ${log.lastName}`
-                      : log.email || 'System'
-                    }
-                  </td>
-                  <td>{log.domain}</td>
-                  <td>{log.entityType} #{log.entityId}</td>
-                  <td>{log.action}</td>
+                  <td>{formatDate(log.createdAt)}</td>
+                  <td>{actorName(log)}</td>
+                  <td>{actionSummary(log)}</td>
                   <td>
                     <span 
                       className="severity-badge"
                       style={{ backgroundColor: getSeverityColor(log.severity) }}
                     >
-                      {log.severity}
+                      {humanize(log.severity)}
                     </span>
                   </td>
-                  <td>
-                    {log.complianceRelevant ? (
-                      <span className="compliance-badge">Yes</span>
-                    ) : (
-                      <span className="compliance-badge no">No</span>
-                    )}
-                  </td>
+                  <td><button type="button" className="btn-view-log" onClick={() => setSelectedLog(log)}>View</button></td>
                 </tr>
               ))
             )}
@@ -231,60 +297,44 @@ const AuditLogsTab = () => {
         </div>
       )}
 
-      {logs.length > 0 && (
-        <div className="logs-details">
-          <h3>Log Details</h3>
-          {logs.map((log) => (
-            <div key={log.id} className="log-detail-card">
-              <div className="detail-header">
-                <h4>Log #{log.id}</h4>
-                <span className="timestamp">{new Date(log.createdAt).toLocaleString()}</span>
+      {selectedLog && createPortal(
+        <div className="audit-modal-backdrop" onMouseDown={(event) => {
+          if (event.target === event.currentTarget) setSelectedLog(null);
+        }}>
+          <section className="audit-modal" role="dialog" aria-modal="true" aria-labelledby="audit-modal-title">
+            <div className="audit-modal__header">
+              <div>
+                <p className="audit-modal__eyebrow">{humanize(selectedLog.domain)} · {formatDate(selectedLog.createdAt)}</p>
+                <h3 id="audit-modal-title">{actionSummary(selectedLog)}</h3>
               </div>
-              <div className="detail-body">
-                <div className="detail-row">
-                  <label>Actor:</label>
-                  <span>{log.firstName && log.lastName ? `${log.firstName} ${log.lastName}` : log.email || 'System'}</span>
+              <button type="button" className="audit-modal__close" onClick={() => setSelectedLog(null)} aria-label="Close audit log details">×</button>
+            </div>
+            <div className="audit-modal__content">
+              <p><strong>By:</strong> {actorName(selectedLog)}</p>
+              {selectedLog.actionDetails && (
+                <p><strong>Details:</strong> {selectedLog.actionDetails.replace(/\s*->\s*/g, ' changed to ')}</p>
+              )}
+              {readChanges(selectedLog.changesSummary).length > 0 && (
+                <div>
+                  <strong>Changes</strong>
+                  <ul className="change-summary">
+                    {readChanges(selectedLog.changesSummary).map(([field, change]) => (
+                      <li key={field}><strong>{humanize(field)}:</strong> {describeValue(change.from)} → {describeValue(change.to)}</li>
+                    ))}
+                  </ul>
                 </div>
-                <div className="detail-row">
-                  <label>Domain:</label>
-                  <span>{log.domain}</span>
-                </div>
-                <div className="detail-row">
-                  <label>Entity:</label>
-                  <span>{log.entityType} #{log.entityId}</span>
-                </div>
-                <div className="detail-row">
-                  <label>Action:</label>
-                  <span>{log.action}</span>
-                </div>
-                {log.actionDetails && (
-                  <div className="detail-row">
-                    <label>Details:</label>
-                    <span>{log.actionDetails}</span>
-                  </div>
-                )}
-                {log.changesSummary && (
-                  <div className="detail-row">
-                    <label>Changes:</label>
-                    <span>{log.changesSummary}</span>
-                  </div>
-                )}
-                {log.previousStateJson && (
-                  <div className="detail-row json-view">
-                    <label>Previous State:</label>
-                    <pre>{formatJson(log.previousStateJson)}</pre>
-                  </div>
-                )}
-                {log.newStateJson && (
-                  <div className="detail-row json-view">
-                    <label>New State:</label>
-                    <pre>{formatJson(log.newStateJson)}</pre>
-                  </div>
-                )}
+              )}
+              {!selectedLog.actionDetails && readChanges(selectedLog.changesSummary).length === 0 && (
+                <p>{actionSummary(selectedLog)}.</p>
+              )}
+              <div className="audit-modal__meta">
+                <span className="severity-badge" style={{ backgroundColor: getSeverityColor(selectedLog.severity) }}>{humanize(selectedLog.severity)}</span>
+                <span>{selectedLog.complianceRelevant ? 'Compliance relevant' : 'General activity'}</span>
               </div>
             </div>
-          ))}
-        </div>
+          </section>
+        </div>,
+        document.body,
       )}
     </div>
   );

@@ -25,7 +25,8 @@ const listUsers = async ({ role } = {}) => {
       email,
       phoneNumber,
       numberPlate,
-      role
+      role,
+      status
     FROM users
     ${normalizedRole ? "WHERE role = ?" : ""}
     ORDER BY firstName ASC, lastName ASC
@@ -43,11 +44,12 @@ const listUsers = async ({ role } = {}) => {
     phoneNumber: row.phoneNumber,
     numberPlate: row.numberPlate || null,
     role: row.role,
+    status: row.status,
   }));
 };
 
 const updateUser = async (id, payload) => {
-  const { firstName, lastName, email, phoneNumber, numberPlate, role } = payload;
+  const { firstName, lastName, email, phoneNumber, numberPlate, role, status } = payload;
   const query = `
     UPDATE users
     SET 
@@ -55,8 +57,9 @@ const updateUser = async (id, payload) => {
       lastName = COALESCE(?, lastName),
       email = COALESCE(?, email),
       phoneNumber = COALESCE(?, phoneNumber),
-      numberPlate = ?,
-      role = COALESCE(?, role)
+      numberPlate = CASE WHEN ? = 1 THEN ? ELSE numberPlate END,
+      role = COALESCE(?, role),
+      status = COALESCE(?, status)
     WHERE id = ?
   `;
   const [result] = await pool.query(query, [
@@ -64,8 +67,10 @@ const updateUser = async (id, payload) => {
     lastName, 
     email, 
     phoneNumber, 
-    numberPlate || null, 
-    role, 
+    Object.prototype.hasOwnProperty.call(payload, "numberPlate") ? 1 : 0,
+    numberPlate || null,
+    role,
+    status,
     id
   ]);
 

@@ -20,7 +20,7 @@ interface User {
   lastName: string;
   email: string;
   role: string;
-  status: string;
+  status?: string | null;
 }
 
 const SettingsTab = () => {
@@ -87,9 +87,9 @@ const SettingsTab = () => {
   const handleToggleUserStatus = async (userId: number, currentStatus: string) => {
     try {
       const token = localStorage.getItem('soho_auth_token');
-      const newStatus = currentStatus === 'Active' ? 'Inactive' : 'Active';
+      const newStatus = currentStatus.toLowerCase() === 'active' ? 'inactive' : 'active';
       
-      await axios.patch(`${API_BASE_URL}/users/${userId}`, { status: newStatus }, {
+      await axios.put(`${API_BASE_URL}/users/${userId}`, { status: newStatus }, {
         headers: { Authorization: `Bearer ${token}` },
       });
       
@@ -166,7 +166,7 @@ const SettingsTab = () => {
       </div>
 
       {activeTab === 'system' && (
-        <div className="system-settings">
+      <div className="system-settings">
           {hasChanges && (
             <div className="save-bar">
               <span className="unsaved-changes">You have unsaved changes</span>
@@ -182,6 +182,7 @@ const SettingsTab = () => {
             </div>
           )}
           
+          {settings.length === 0 && <p className="no-data">No system settings have been configured.</p>}
           {Object.entries(groupedSettings).map(([category, categorySettings]) => (
             <div key={category} className="settings-category">
               <h3>{category.charAt(0).toUpperCase() + category.slice(1)}</h3>
@@ -230,16 +231,16 @@ const SettingsTab = () => {
                       <td>{user.email}</td>
                       <td>{user.role}</td>
                       <td>
-                        <span className={`status-badge ${user.status.toLowerCase()}`}>
-                          {user.status}
+                        <span className={`status-badge ${(user.status || 'active').toLowerCase()}`}>
+                          {user.status || 'active'}
                         </span>
                       </td>
                       <td>
                         <button 
                           className="btn-toggle"
-                          onClick={() => handleToggleUserStatus(user.id, user.status)}
+                          onClick={() => handleToggleUserStatus(user.id, user.status || 'active')}
                         >
-                          {user.status === 'Active' ? 'Deactivate' : 'Activate'}
+                          {(user.status || 'active').toLowerCase() === 'active' ? 'Deactivate' : 'Activate'}
                         </button>
                       </td>
                     </tr>
