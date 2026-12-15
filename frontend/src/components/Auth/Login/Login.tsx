@@ -23,6 +23,7 @@ const Login = () => {
 
     const handleChange = (event: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
         const { name, value } = event.target
+        setErrorMessage('')
         setFormData((currentData) => ({
             ...currentData,
             [name]: value,
@@ -66,6 +67,7 @@ const Login = () => {
                             value={formData.email}
                             onChange={handleChange}
                             placeholder="Enter your email"
+                            autoComplete="email"
                             disabled={isSubmitting}
                             required
                         />
@@ -80,6 +82,7 @@ const Login = () => {
                                 value={formData.password}
                                 onChange={handleChange}
                                 placeholder="Enter password"
+                                autoComplete="current-password"
                                 disabled={isSubmitting}
                                 required
                             />
@@ -107,7 +110,7 @@ const Login = () => {
                     </Link>
                 </p>
 
-                {errorMessage ? <p className={styles.error}>{errorMessage}</p> : null}
+                {errorMessage ? <p className={styles.error} role="alert" aria-live="polite">{errorMessage}</p> : null}
                 {successMessage ? <p className={styles.success}>{successMessage}</p> : null}
             </section>
         </main>

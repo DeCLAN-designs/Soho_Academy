@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { formatDateInAppTimeZone } from '../../../../../../utils/dateTime';
 import { createPortal } from 'react-dom';
 import axios from 'axios';
+import { apiUrl } from '../../../../../../lib/api';
 import ListPagination, { LIST_PAGE_SIZE } from '../../../../shared/ListPagination';
 import './Announcements.css';
 
@@ -42,7 +43,7 @@ const Announcements = () => {
     try {
       setLoading(true);
       const token = localStorage.getItem('soho_auth_token');
-      const response = await axios.get('/api/transport-manager/announcements', {
+      const response = await axios.get(apiUrl('/transport-manager/announcements'), {
         headers: { Authorization: `Bearer ${token}` },
         params: filter !== 'All' ? { status: filter } : {},
       });
@@ -76,7 +77,7 @@ const Announcements = () => {
     
     try {
       const token = localStorage.getItem('soho_auth_token');
-      await axios.delete(`/api/transport-manager/announcements/${id}`, {
+      await axios.delete(apiUrl(`/transport-manager/announcements/${id}`), {
         headers: { Authorization: `Bearer ${token}` },
       });
       fetchAnnouncements();
@@ -96,11 +97,11 @@ const Announcements = () => {
       };
 
       if (editingAnnouncement) {
-        await axios.patch(`/api/transport-manager/announcements/${editingAnnouncement.id}`, payload, {
+        await axios.patch(apiUrl(`/transport-manager/announcements/${editingAnnouncement.id}`), payload, {
           headers: { Authorization: `Bearer ${token}` },
         });
       } else {
-        await axios.post('/api/transport-manager/announcements', payload, {
+        await axios.post(apiUrl('/transport-manager/announcements'), payload, {
           headers: { Authorization: `Bearer ${token}` },
         });
       }

@@ -287,6 +287,27 @@ const AuthProviderComponent: React.FC<AuthProviderProps> = ({ children }) => {
       }
     } catch (error) {
       console.error('Login error:', error)
+
+      const status =
+        error && typeof error === 'object' && 'status' in error
+          ? Number((error as { status?: unknown }).status)
+          : null
+
+      if (status === 401) {
+        throw new Error('Invalid email or password.')
+      }
+
+      if (status === 400) {
+        throw new Error('Enter a valid email address and password.')
+      }
+
+      if (status === 429) {
+        throw new Error('Too many sign-in attempts. Please wait a moment and try again.')
+      }
+
+      if (status !== null && status >= 500) {
+        throw new Error('Sign-in is temporarily unavailable. Please try again shortly.')
+      }
       
       // Handle connection errors during login
       if (isConnectionError(error)) {

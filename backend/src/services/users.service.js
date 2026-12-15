@@ -5,6 +5,7 @@ const USER_ROLES = new Set([
   "Driver",
   "Bus Assistant",
   "Transport Manager",
+  "Fuel Manager",
   "School Admin",
 ]);
 

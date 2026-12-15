@@ -47,6 +47,17 @@ interface MessagingViewProps {
   initialTab?: 'messages' | 'announcements';
 }
 
+const getRequestErrorMessage = (error: unknown, fallback: string) => {
+  if (axios.isAxiosError(error)) {
+    if (error.response?.status === 401) return 'Your session has expired. Sign in again.';
+    if (error.response?.status === 403) return 'You do not have permission to view this information.';
+    const responseMessage = error.response?.data?.message;
+    if (typeof responseMessage === 'string' && responseMessage.trim()) return responseMessage;
+  }
+
+  return fallback;
+};
+
 const MessagingView = ({ allowedRecipients = ['Transport Manager', 'School Admin'], initialTab = 'messages' }: MessagingViewProps) => {
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedTab = searchParams.get('tab');
@@ -57,7 +68,8 @@ const MessagingView = ({ allowedRecipients = ['Transport Manager', 'School Admin
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const [loadErrors, setLoadErrors] = useState({ messages: '', announcements: '', recipients: '' });
+  const [actionError, setActionError] = useState('');
   const [filter, setFilter] = useState<'All' | 'Sent' | 'Read' | 'Archived'>('All');
   const [messageSearch, setMessageSearch] = useState('');
   const [announcementSearch, setAnnouncementSearch] = useState('');
@@ -94,33 +106,34 @@ const MessagingView = ({ allowedRecipients = ['Transport Manager', 'School Admin
   };
 
   const fetchData = async () => {
-    try {
-      setLoading(true);
-      const token = localStorage.getItem('soho_auth_token');
-      
-      const [messagesRes, announcementsRes, usersRes] = await Promise.all([
-        axios.get(apiUrl('/messages'), {
-          headers: { Authorization: `Bearer ${token}` }
-        }),
-        axios.get(apiUrl('/announcements/public'), {
-          headers: { Authorization: `Bearer ${token}` },
-          params: { status: 'Published' }
-        }),
-        axios.get(apiUrl('/users/transport-team'), {
-          headers: { Authorization: `Bearer ${token}` }
-        })
-      ]);
+    setLoading(true);
+    const token = localStorage.getItem('soho_auth_token');
+    const headers = { Authorization: `Bearer ${token}` };
+    const [messagesResult, announcementsResult, usersResult] = await Promise.allSettled([
+      axios.get(apiUrl('/messages'), { headers }),
+      axios.get(apiUrl('/announcements/public'), { headers, params: { status: 'Published' } }),
+      axios.get(apiUrl('/users/transport-team'), { headers }),
+    ]);
 
-      setMessages(messagesRes.data?.data?.messages || []);
-      setAnnouncements(announcementsRes.data?.data?.announcements || []);
-      setUsers(usersRes.data?.data?.users || []);
-      setError('');
-    } catch (err) {
-      setError('Failed to load data');
-      console.error('Error fetching data:', err);
-    } finally {
-      setLoading(false);
+    const nextErrors = { messages: '', announcements: '', recipients: '' };
+    if (messagesResult.status === 'fulfilled') {
+      setMessages(messagesResult.value.data?.data?.messages || []);
+    } else {
+      nextErrors.messages = getRequestErrorMessage(messagesResult.reason, 'Messages could not be loaded.');
     }
+    if (announcementsResult.status === 'fulfilled') {
+      setAnnouncements(announcementsResult.value.data?.data?.announcements || []);
+    } else {
+      nextErrors.announcements = getRequestErrorMessage(announcementsResult.reason, 'Announcements could not be loaded.');
+    }
+    if (usersResult.status === 'fulfilled') {
+      setUsers(usersResult.value.data?.data?.users || []);
+    } else {
+      nextErrors.recipients = getRequestErrorMessage(usersResult.reason, 'Recipient list could not be loaded.');
+    }
+
+    setLoadErrors(nextErrors);
+    setLoading(false);
   };
 
   const handleSendMessage = async (e: React.FormEvent) => {
@@ -140,8 +153,7 @@ const MessagingView = ({ allowedRecipients = ['Transport Manager', 'School Admin
       setFormData({ receiverId: '', subject: '', content: '' });
       fetchData();
     } catch (err) {
-      setError('Failed to send message');
-      console.error('Error sending message:', err);
+      setActionError(getRequestErrorMessage(err, 'Your message could not be sent. Please try again.'));
     }
   };
 
@@ -155,8 +167,7 @@ const MessagingView = ({ allowedRecipients = ['Transport Manager', 'School Admin
 
       fetchData();
     } catch (err) {
-      setError('Failed to mark message as read');
-      console.error('Error marking message as read:', err);
+      setActionError(getRequestErrorMessage(err, 'The message could not be marked as read.'));
     }
   };
 
@@ -230,7 +241,7 @@ const MessagingView = ({ allowedRecipients = ['Transport Manager', 'School Admin
         <h2>Messages & Announcements</h2>
       </div>
 
-      {error && <div className="messaging-view-error">{error}</div>}
+      {actionError && <div className="messaging-view-error" role="alert">{actionError}</div>}
 
       <div className="messaging-view-tabs">
         <button 
@@ -309,8 +320,17 @@ const MessagingView = ({ allowedRecipients = ['Transport Manager', 'School Admin
           />
 
           <div className="messaging-view-list">
-            {filteredMessages.length === 0 ? (
-              <div className="messaging-view-empty">No messages found</div>
+            {loadErrors.messages ? (
+              <div className="messaging-view-error" role="alert">
+                <p>{loadErrors.messages}</p>
+                <button type="button" onClick={() => void fetchData()}>Retry</button>
+              </div>
+            ) : filteredMessages.length === 0 ? (
+              <div className="messaging-view-empty">
+                {messageSearch.trim() || filter !== 'All'
+                  ? 'No messages match your current search or filter.'
+                  : 'No messages yet. Use Compose Message to start a conversation.'}
+              </div>
             ) : (
               visibleMessages.map(message => (
                 <div 
@@ -365,8 +385,15 @@ const MessagingView = ({ allowedRecipients = ['Transport Manager', 'School Admin
           }}
         />
         <div className="messaging-view-list">
-          {filteredAnnouncements.length === 0 ? (
-            <div className="messaging-view-empty">No announcements found</div>
+          {loadErrors.announcements ? (
+            <div className="messaging-view-error" role="alert">
+              <p>{loadErrors.announcements}</p>
+              <button type="button" onClick={() => void fetchData()}>Retry</button>
+            </div>
+          ) : filteredAnnouncements.length === 0 ? (
+            <div className="messaging-view-empty">
+              {announcementSearch.trim() ? 'No announcements match your search.' : 'There are no announcements for you yet.'}
+            </div>
           ) : (
             visibleAnnouncements.map(announcement => (
               <div 
@@ -419,6 +446,7 @@ const MessagingView = ({ allowedRecipients = ['Transport Manager', 'School Admin
                   value={formData.receiverId}
                   onChange={e => setFormData({...formData, receiverId: e.target.value})}
                   required
+                  disabled={transportTeamUsers.length === 0 || Boolean(loadErrors.recipients)}
                 >
                   <option value="">Select recipient</option>
                   {transportTeamUsers.map(user => (
@@ -427,6 +455,14 @@ const MessagingView = ({ allowedRecipients = ['Transport Manager', 'School Admin
                     </option>
                   ))}
                 </select>
+                {loadErrors.recipients ? (
+                  <div className="messaging-view-error" role="alert">
+                    <p>{loadErrors.recipients}</p>
+                    <button type="button" onClick={() => void fetchData()}>Retry</button>
+                  </div>
+                ) : transportTeamUsers.length === 0 ? (
+                  <p className="messaging-view-empty">No eligible recipients are available for your role.</p>
+                ) : null}
               </div>
               <div className="messaging-view-form-group">
                 <label>Subject:</label>
@@ -450,7 +486,7 @@ const MessagingView = ({ allowedRecipients = ['Transport Manager', 'School Admin
                 <button type="button" onClick={() => setShowComposeModal(false)}>
                   Cancel
                 </button>
-                <button type="submit">Send Message</button>
+                <button type="submit" disabled={transportTeamUsers.length === 0 || Boolean(loadErrors.recipients)}>Send Message</button>
               </div>
             </form>
           </div>
