@@ -13,6 +13,7 @@ interface AuditLog {
   domain: string;
   entityType: string;
   entityId: number | string;
+  relatedEntityName?: string | null;
   action: string;
   actionDetails: string | null;
   previousStateJson: string | null;
@@ -156,8 +157,15 @@ const AuditLogsTab = () => {
   });
 
   const actionSummary = (log: AuditLog) => {
-    const entity = `${humanize(log.entityType)}${log.entityId ? ` #${log.entityId}` : ''}`;
     const actionName = log.action.toLowerCase().replace(/[_-]+/g, ' ');
+    if (log.entityType === 'student_attendance' && log.relatedEntityName) {
+      const attendanceAction = actionName === 'attendance update' ? 'updated attendance for' : 'changed attendance for';
+      return `${actorName(log)} ${attendanceAction} ${log.relatedEntityName}`;
+    }
+
+    const entityLabel = log.relatedEntityName
+      ? `${humanize(log.entityType)} ${log.relatedEntityName}`
+      : humanize(log.entityType);
     const action = ({
       create: 'created',
       update: 'updated',
@@ -167,7 +175,7 @@ const AuditLogsTab = () => {
       assign: 'assigned',
       status_change: 'changed the status of',
     } as Record<string, string>)[actionName] || `performed ${actionName} on`;
-    return `${actorName(log)} ${action} ${entity}`;
+    return `${actorName(log)} ${action} ${entityLabel}`;
   };
 
   if (loading) return <div className="loading">Loading audit logs...</div>;

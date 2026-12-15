@@ -23,7 +23,36 @@ const getAuditLogs = async (req, res) => {
         al.changesSummary,
         al.severity,
         al.complianceRelevant,
-        al.createdAt
+        al.createdAt,
+        CASE
+          WHEN al.entityType = 'student_attendance' THEN (
+            SELECT NULLIF(TRIM(CONCAT_WS(' ', s.firstName, s.lastName)), '')
+            FROM student_attendance sa
+            JOIN students s ON s.id = sa.student_id
+            WHERE sa.id = CAST(al.entityId AS UNSIGNED)
+            LIMIT 1
+          )
+          WHEN al.entityType = 'vehicle' THEN al.entityId
+          WHEN al.entityType = 'route' THEN (
+            SELECT COALESCE(NULLIF(r.routeName, ''), r.routeCode)
+            FROM routes r
+            WHERE r.id = CAST(al.entityId AS UNSIGNED)
+            LIMIT 1
+          )
+          WHEN al.entityType = 'trip' THEN (
+            SELECT tm.trip_id
+            FROM trip_monitoring tm
+            WHERE tm.id = CAST(al.entityId AS UNSIGNED)
+            LIMIT 1
+          )
+          WHEN al.entityType = 'staff_member' THEN (
+            SELECT NULLIF(TRIM(CONCAT_WS(' ', staff.firstName, staff.lastName)), '')
+            FROM users staff
+            WHERE staff.id = CAST(al.entityId AS UNSIGNED)
+            LIMIT 1
+          )
+          ELSE NULL
+        END AS relatedEntityName
       FROM audit_logs al
       LEFT JOIN users u ON al.actorUserId = u.id
       WHERE 1=1
