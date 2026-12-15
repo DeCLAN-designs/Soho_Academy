@@ -40,6 +40,7 @@ interface TripOption {
   departure_time: string;
   status: 'On Time' | 'Delayed' | 'Completed' | 'Not Started' | 'Overdue';
   trip_type: 'Morning' | 'Evening';
+  trip_wave: 1 | 2 | 3;
   stops_completed: number;
   total_stops: number;
 }
@@ -765,6 +766,10 @@ const StudentAttendance: React.FC<Props> = ({ section }) => {
                       <span>{trip.vehicle_plate}</span>
                       <span>{trip.driver_name}</span>
                       <span>{formatTime(trip.departure_time)}</span>
+                      <span>{trip.trip_type === 'Morning'
+                        ? (trip.trip_wave === 1 ? 'Grades 6–9' : trip.trip_wave === 2 ? 'Grades 3–5' : 'Playgroup–Grade 2')
+                        : (trip.trip_wave === 1 ? 'Playgroup–Grade 2' : trip.trip_wave === 2 ? 'Grades 3–5' : 'Grades 6–9')}
+                      </span>
                     </div>
                     <div className="sa-trip-card__progress">
                       <div className="sa-progress-bar">

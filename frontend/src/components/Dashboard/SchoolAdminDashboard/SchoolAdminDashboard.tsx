@@ -19,7 +19,7 @@ type SchoolAdminDashboardProps = {
     activeSection: string
 }
 
-const gradeOptions = ['1', '2', '3', '4', '5', '6', '7', '8', '9'] as const
+const gradeOptions = ['Playgroup', 'PP1', 'PP2', '1', '2', '3', '4', '5', '6', '7', '8', '9'] as const
 const streamOptions = ['Peace', 'Joy', 'Hope', 'Grace', 'Humble'] as const
 
 const initialAdmissionForm: CreateStudentAdmissionPayload = {

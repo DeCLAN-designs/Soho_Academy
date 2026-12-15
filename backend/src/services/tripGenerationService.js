@@ -4,6 +4,7 @@ const { buildTripCode } = require("../utils/tripId.js");
 const { getAssignmentsForDate } = require('./vehicleRouteAssignment.service.js');
 const transportCalendarService = require('./transportCalendar.service.js');
 const { normalizeDate, getTodayDateInTimezone } = require('../utils/date.js');
+const { TRIP_WAVES, getTripWaveForGrade } = require('../utils/tripWaves.js');
 
 /**
  * Centralized Trip Generation Service
@@ -89,71 +90,75 @@ const generateTripsForDate = async ({ date, force = false, userId = null, genera
         : [assignment.timePeriod];
       
       for (const period of timePeriods) {
-        const departureTime = period === 'Morning' ? '04:30:00' : '14:00:00';
         const returnTime = period === 'Morning' ? '09:00:00' : '19:30:00';
-        const tripDateTime = `${targetDate} ${departureTime}`;
-        
-        // Check for existing trip (idempotency check)
-        const [existingTrip] = await connection.query(
-          `SELECT id FROM trip_monitoring
-           WHERE route_id = ? AND DATE(departure_time) = ? AND session = ?
-           LIMIT 1`,
-          [assignment.routeId, targetDate, period]
-        );
-        
-        if (existingTrip.length > 0 && !force) {
-          tripsSkipped++;
-          duplicatePreventions.push({
-            routeId: assignment.routeId,
-            routeName: assignment.routeName,
-            period,
-            reason: 'existing_trip',
-            existingTripId: existingTrip[0].id
-          });
-          continue;
-        }
-        
-        // If force and trip exists, delete old trip and attendance first
-        if (existingTrip.length > 0 && force) {
-          await connection.query(
-            `DELETE FROM student_attendance WHERE trip_id = ?`,
-            [existingTrip[0].id]
-          );
-          await connection.query(
-            `DELETE FROM trip_monitoring WHERE id = ?`,
-            [existingTrip[0].id]
-          );
-        }
-        
-        // Step 4: Get student assignments for this route
-        const [studentAssignments] = await connection.query(
-          `SELECT student_id, stop_id, trip_type
-           FROM student_route_assignment
-           WHERE route_id = ?
-             AND status = 'Active'
-             AND effective_from <= ?
-             AND (effective_to IS NULL OR effective_to >= ?)
-             AND (trip_type = ? OR trip_type = 'Both')`,
+        const [assignmentsForPeriod] = await connection.query(
+          `SELECT sra.student_id, sra.stop_id, sra.trip_type, s.grade
+           FROM student_route_assignment sra
+           JOIN students s ON s.id = sra.student_id
+           WHERE sra.route_id = ?
+             AND sra.status = 'Active'
+             AND sra.effective_from <= ?
+             AND (sra.effective_to IS NULL OR sra.effective_to >= ?)
+             AND (sra.trip_type = ? OR sra.trip_type = 'Both')`,
           [assignment.routeId, targetDate, targetDate, period]
         );
-        
-        // Step 5: Create trip with attendance atomically
-        const tripId = await createTripWithAttendance(connection, {
-          routeId: assignment.routeId,
-          vehiclePlate: assignment.vehiclePlate,
-          driverName: assignment.driverName || '',
-          assistantName: assignment.assistantName || null,
-          departureTime: tripDateTime,
-          expectedReturnTime: `${targetDate} ${returnTime}`,
-          period,
-          studentAssignments,
-          userId,
-          generationSource,
-          targetDate
-        });
-        
-        tripsCreated++;
-        attendanceCreated += studentAssignments.length;
+
+        for (const waveConfig of TRIP_WAVES[period]) {
+          const { wave } = waveConfig;
+          const studentAssignments = assignmentsForPeriod.filter(
+            (studentAssignment) => getTripWaveForGrade(studentAssignment.grade, period) === wave,
+          );
+          const [existingTrips] = await connection.query(
+            `SELECT id FROM trip_monitoring
+             WHERE route_id = ? AND departure_date = ? AND session = ? AND trip_wave = ?
+             LIMIT 1`,
+            [assignment.routeId, targetDate, period, wave]
+          );
+
+          if (existingTrips.length > 0 && !force) {
+            tripsSkipped++;
+            duplicatePreventions.push({
+              routeId: assignment.routeId,
+              routeName: assignment.routeName,
+              period,
+              wave,
+              reason: 'existing_trip',
+              existingTripId: existingTrips[0].id
+            });
+            continue;
+          }
+
+          if (existingTrips.length > 0 && force) {
+            await connection.query(
+              `DELETE FROM student_attendance WHERE trip_id = ?`,
+              [existingTrips[0].id]
+            );
+            await connection.query(
+              `DELETE FROM trip_monitoring WHERE id = ?`,
+              [existingTrips[0].id]
+            );
+          }
+
+          if (studentAssignments.length === 0) continue;
+
+          const tripId = await createTripWithAttendance(connection, {
+            routeId: assignment.routeId,
+            vehiclePlate: assignment.vehiclePlate,
+            driverName: assignment.driverName || '',
+            assistantName: assignment.assistantName || null,
+            departureTime: `${targetDate} ${waveConfig.departureTime}`,
+            expectedReturnTime: `${targetDate} ${returnTime}`,
+            period,
+            wave,
+            studentAssignments,
+            userId,
+            generationSource,
+            targetDate
+          });
+
+          tripsCreated++;
+          attendanceCreated += studentAssignments.length;
+        }
       }
     }
     
@@ -197,6 +202,7 @@ const createTripWithAttendance = async (connection, {
   departureTime,
   expectedReturnTime,
   period,
+  wave,
   studentAssignments,
   userId,
   generationSource = 'cli',
@@ -220,11 +226,13 @@ const createTripWithAttendance = async (connection, {
   // Create trip record
   const tripUuid = randomUUID();
   const tripCode = buildTripCode(targetDate, tripUuid);
+  const waveConfig = TRIP_WAVES[period].find((candidate) => candidate.wave === wave);
   const insertValues = [
     tripCode,
     tripUuid,
     route.id,
     period,
+    wave,
     departureTime,
     expectedReturnTime,
     vehiclePlate,
@@ -232,7 +240,7 @@ const createTripWithAttendance = async (connection, {
     assistantName,
     "Not Started",
     route.total_stops || 0,
-    `Automated ${period} Trip`,
+    `Automated ${period} trip - wave ${wave} (${waveConfig.gradeLabel})`,
     JSON.stringify({
       id: route.id,
       route_code: route.route_id ?? route.routeCode,
@@ -256,6 +264,7 @@ const createTripWithAttendance = async (connection, {
       trip_uuid,
       route_id,
       session,
+      trip_wave,
       departure_time,
       expected_return_time,
       vehicle_plate,
@@ -269,7 +278,7 @@ const createTripWithAttendance = async (connection, {
       version,
       created_by_user_id,
       generation_source
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     insertValues
   );
   

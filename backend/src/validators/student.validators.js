@@ -1,7 +1,20 @@
 const { body, param, validationResult } = require("express-validator");
 
 const NUMERIC_ONLY_REGEX = /^\d+$/;
-const ALLOWED_GRADES = Object.freeze(["1", "2", "3", "4", "5", "6", "7", "8", "9"]);
+const ALLOWED_GRADES = Object.freeze([
+  "Playgroup",
+  "PP1",
+  "PP2",
+  "1",
+  "2",
+  "3",
+  "4",
+  "5",
+  "6",
+  "7",
+  "8",
+  "9",
+]);
 const ALLOWED_STREAMS = Object.freeze([
   "Peace",
   "Joy",
@@ -52,7 +65,7 @@ const createStudentAdmissionValidator = [
     .isString()
     .trim()
     .isIn(ALLOWED_GRADES)
-    .withMessage("grade must be between 1 and 9."),
+    .withMessage("grade must be Playgroup, PP1, PP2, or between 1 and 9."),
   body("stream")
     .exists({ checkFalsy: true })
     .withMessage("stream is required.")
@@ -139,7 +152,7 @@ const updateStudentMasterDataValidator = [
     .isString()
     .trim()
     .isIn(ALLOWED_GRADES)
-    .withMessage("grade must be between 1 and 9."),
+    .withMessage("grade must be Playgroup, PP1, PP2, or between 1 and 9."),
   body("stream")
     .optional({ checkFalsy: true })
     .isString()

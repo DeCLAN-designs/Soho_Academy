@@ -55,7 +55,7 @@ const generateDailyTripsRange = async ({ startDate, endDate }) => {
 };
 
 const initCronJobs = () => {
-  // Schedule morning trips at 4:30 AM every day.
+  // Generate the morning waves ahead of their first 5:00 AM departure.
   cron.schedule("30 4 * * *", () => generateDailyTrips({
     date: getTodayDateInTimezone(),
     period: 'Morning'
@@ -64,7 +64,7 @@ const initCronJobs = () => {
     timezone: "Africa/Nairobi"
   });
 
-  // Schedule evening trips at 2:00 PM every day.
+  // Generate the evening waves ahead of their first 3:00 PM departure.
   cron.schedule("0 14 * * *", () => generateDailyTrips({
     date: getTodayDateInTimezone(),
     period: 'Evening'
@@ -73,7 +73,7 @@ const initCronJobs = () => {
     timezone: "Africa/Nairobi"
   });
 
-  console.log("✅ Scheduled dailyTrips cron jobs (Morning: 4:30 AM, Evening: 2:00 PM)");
+  console.log("✅ Scheduled daily trip generation (Morning waves: 5:00, 6:00, 7:00 AM; Evening waves: 3:00, 4:00, 5:00 PM)");
 };
 
 module.exports = {

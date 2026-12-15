@@ -541,6 +541,7 @@ CREATE TABLE trip_monitoring (
     trip_uuid CHAR(36) NULL UNIQUE,
     route_id INT NOT NULL,
     session ENUM('Morning', 'Evening') NOT NULL,
+    trip_wave TINYINT UNSIGNED NOT NULL DEFAULT 1 COMMENT 'Scheduled grade band wave within the session',
     route_snapshot JSON NULL,
     students_snapshot JSON NULL,
     vehicle_snapshot JSON NULL,
@@ -585,7 +586,7 @@ CREATE TABLE trip_monitoring (
     INDEX idx_trip_vehicle (vehicle_plate),
     INDEX idx_trip_trip_id (trip_id),
     INDEX idx_trip_created_by (created_by_user_id),
-    UNIQUE KEY uk_trip_route_date_session (route_id, departure_date, session),
+    UNIQUE KEY uk_trip_route_date_session_wave (route_id, departure_date, session, trip_wave),
     
     -- Foreign keys
     CONSTRAINT fk_trip_route 

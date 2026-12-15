@@ -17,12 +17,14 @@ Apply database migrations
 mysql -h $DB_HOST -u $DB_USER -p$DB_PASSWORD $DB_NAME < backend/src/migration/schema_part1_core.sql
 mysql -h $DB_HOST -u $DB_USER -p$DB_PASSWORD $DB_NAME < backend/src/migration/schema_part2_routes.sql
 mysql -h $DB_HOST -u $DB_USER -p$DB_PASSWORD $DB_NAME < backend/src/migration/20260806_trip_snapshots.sql
+mysql -h $DB_HOST -u $DB_USER -p$DB_PASSWORD $DB_NAME < backend/src/migration/20261215_trip_waves.sql
 ```
 
 3. Verify uniqueness constraints and new columns:
 - `trip_monitoring.trip_uuid` exists
 - JSON snapshot columns present (route_snapshot_json, student_snapshot_json, vehicle_snapshot_json)
-- Unique index `uk_trip_route_date_session` enforced
+- `trip_wave` exists and ranges from 1 to 3
+- Unique index `uk_trip_route_date_session_wave` enforced
 
 Start services
 - Recommended Docker Compose (dev/prod variants under `deploy/docker/`):
@@ -54,7 +56,7 @@ Troubleshooting
   - Verify DB connectivity and permissions for the scheduler process.
 
 - Duplicate trip creation observed:
-  - Verify unique index `uk_trip_route_date_session` exists in DB.
+  - Verify unique index `uk_trip_route_date_session_wave` exists in DB.
   - Confirm no manual scripts are inserting conflicting rows.
 
 - Realtime updates not arriving:

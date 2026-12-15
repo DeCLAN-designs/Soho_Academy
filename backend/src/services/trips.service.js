@@ -1,13 +1,17 @@
 const pool = require("../config/db.js");
 const { randomUUID } = require('crypto');
 const { buildTripCode } = require("../utils/tripId.js");
-const { getTodayDateInTimezone } = require("../utils/date.js");
+const { getTodayDateInTimezone, normalizeDate } = require("../utils/date.js");
+const { getTripWaveForGrade, getTripWaveForDeparture } = require("../utils/tripWaves.js");
 const uuidv4 = randomUUID;
 
 const mapTripRow = (row) => ({
   id: row.id,
   tripId: row.trip_id,
   routeId: row.route_id,
+  tripWave: row.trip_wave || 1,
+  trip_type: row.session,
+  trip_wave: row.trip_wave || 1,
   routeName: row.route_name || "",
   routeCode: row.route_code || "",
   vehiclePlate: row.vehicle_plate,
@@ -215,7 +219,7 @@ const createTrip = async ({ payload }) => {
   try {
     // Check transport availability for the trip date
     const { isTransportDay } = require('./transportCalendar.service');
-    const tripDateStr = departureDate.toISOString().slice(0, 10);
+    const tripDateStr = normalizeDate(departureDate);
     const transportCheck = await isTransportDay(tripDateStr);
     if (!transportCheck.transportEnabled) {
       const error = new Error('Transport not enabled for the selected date.');
@@ -244,12 +248,13 @@ const createTrip = async ({ payload }) => {
     // Pre-fetch student route assignments so we can snapshot students for immutability
     const [allAssignments] = await connection.query(
       `
-        SELECT student_id, stop_id, trip_type
-        FROM student_route_assignment
-        WHERE route_id = ?
-          AND status = 'Active'
-          AND effective_from <= DATE(?)
-          AND (effective_to IS NULL OR effective_to >= DATE(?))
+        SELECT sra.student_id, sra.stop_id, sra.trip_type, s.grade
+        FROM student_route_assignment sra
+        JOIN students s ON s.id = sra.student_id
+        WHERE sra.route_id = ?
+          AND sra.status = 'Active'
+          AND sra.effective_from <= DATE(?)
+          AND (sra.effective_to IS NULL OR sra.effective_to >= DATE(?))
       `,
       [route.id, departureDate, departureDate]
     );
@@ -257,9 +262,17 @@ const createTrip = async ({ payload }) => {
     // Determine trip session and filter assignments matching this trip
     const tripHoursLocal = departureDate.getHours();
     const tripSession = tripHoursLocal < 12 ? 'Morning' : 'Evening';
+    const tripWave = Number(payload.tripWave) || getTripWaveForDeparture(tripSession, departureDate);
+    if (!Number.isInteger(tripWave) || tripWave < 1 || tripWave > 3) {
+      const error = new Error("Trip wave must be 1, 2, or 3.");
+      error.code = "INVALID_TRIP_WAVE";
+      throw error;
+    }
     const matchingAssignmentsPre = allAssignments.filter((asg) => {
-      if (tripSession === 'Morning') return asg.trip_type === 'Morning' || asg.trip_type === 'Both';
-      return asg.trip_type === 'Evening' || asg.trip_type === 'Both';
+      const matchesPeriod = tripSession === 'Morning'
+        ? asg.trip_type === 'Morning' || asg.trip_type === 'Both'
+        : asg.trip_type === 'Evening' || asg.trip_type === 'Both';
+      return matchesPeriod && getTripWaveForGrade(asg.grade, tripSession) === tripWave;
     });
 
     const studentsSnapshot = matchingAssignmentsPre.map((asg) => ({ studentId: asg.student_id, stopId: asg.stop_id, tripType: asg.trip_type }));
@@ -278,17 +291,12 @@ const createTrip = async ({ payload }) => {
 
 
     // 2. Prevent duplicate trip generation: check by route + date + session
-    const tripHours = departureDate.getHours();
-    const tripType = tripHours < 12 ? "Morning" : "Evening";
-    const dateOnly = departureDate.toISOString().slice(0, 10);
-
-    const timeCondition = tripType === 'Morning'
-      ? "TIME(departure_time) < '12:00:00'"
-      : "TIME(departure_time) >= '12:00:00'";
+    const tripType = tripSession;
+    const dateOnly = normalizeDate(departureDate);
 
     const [existing] = await connection.query(
-      `SELECT id FROM trip_monitoring WHERE route_id = ? AND DATE(departure_time) = ? AND ${timeCondition} LIMIT 1`,
-      [route.id, dateOnly]
+      `SELECT id FROM trip_monitoring WHERE route_id = ? AND departure_date = ? AND session = ? AND trip_wave = ? LIMIT 1`,
+      [route.id, dateOnly, tripType, tripWave]
     );
 
     if (existing.length > 0) {
@@ -302,7 +310,7 @@ const createTrip = async ({ payload }) => {
       try {
         await connection.query(
           `INSERT INTO audit_logs (actorUserId, domain, entityType, entityId, action, previousStateJson, newStateJson) VALUES (?, 'transport', 'trip', ?, ?, NULL, ?)`,
-          [null, existing[0].id, 'trip_generation_skipped', JSON.stringify({ reason: 'duplicate_detected', routeId: route.id, date: dateOnly, session: tripType })]
+          [null, existing[0].id, 'trip_generation_skipped', JSON.stringify({ reason: 'duplicate_detected', routeId: route.id, date: dateOnly, session: tripType, tripWave })]
         );
       } catch (err) {
         // non-fatal logging failure
@@ -323,6 +331,7 @@ const createTrip = async ({ payload }) => {
           trip_uuid,
           route_id,
           session,
+          trip_wave,
           departure_time,
           expected_return_time,
           vehicle_plate,
@@ -337,13 +346,14 @@ const createTrip = async ({ payload }) => {
           driver_snapshot,
           assistant_snapshot,
           version
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `,
       [
         tripCode,
         tripUuid,
         route.id,
         tripType,
+        tripWave,
         departureDate,
         expectedReturnDate,
         payload.vehiclePlate || route.vehicle_plate,
@@ -363,34 +373,11 @@ const createTrip = async ({ payload }) => {
 
     const tripId = tripResult.insertId;
 
-    // 4. Retrieve student route assignments
-    const [assignments] = await connection.query(
-      `
-        SELECT student_id, stop_id, trip_type
-        FROM student_route_assignment
-        WHERE route_id = ?
-          AND status = 'Active'
-          AND effective_from <= DATE(?)
-          AND (effective_to IS NULL OR effective_to >= DATE(?))
-      `,
-      [route.id, departureDate, departureDate]
-    );
-
-    // attendanceDate (for snapshots)
-    const attendanceDate = departureDate.toISOString().slice(0, 10);
-
-    // Filter assignments that match the trip's direction
-    const matchingAssignments = assignments.filter((asg) => {
-      if (tripType === "Morning") {
-        return asg.trip_type === "Morning" || asg.trip_type === "Both";
-      } else {
-        return asg.trip_type === "Evening" || asg.trip_type === "Both";
-      }
-    });
+    const attendanceDate = dateOnly;
 
     // 4. Batch insert student attendance snapshots
-    if (matchingAssignments.length > 0) {
-      const attendanceValues = matchingAssignments.map((asg) => [
+    if (matchingAssignmentsPre.length > 0) {
+      const attendanceValues = matchingAssignmentsPre.map((asg) => [
         tripId,
         asg.student_id,
         asg.stop_id,

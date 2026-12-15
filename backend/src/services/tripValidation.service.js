@@ -10,6 +10,7 @@ const pool = require('../config/db');
  * - Unique constraint by route/date/session (duplicate detection)
  */
 const transportCalendarService = require('./transportCalendar.service');
+const { normalizeDate } = require('../utils/date.js');
 
 const validateTripById = async (tripId) => {
   const report = { valid: true, issues: [] };
@@ -46,7 +47,7 @@ const validateTripById = async (tripId) => {
 
   // Transport calendar check (date/session)
   try {
-    const tripDate = new Date(trip.departure_time).toISOString().slice(0,10);
+    const tripDate = normalizeDate(trip.departure_time);
     const cal = await transportCalendarService.isTransportDay(tripDate);
     if (!cal.transportEnabled) {
       report.valid = false;
@@ -63,12 +64,16 @@ const validateTripById = async (tripId) => {
 
   // Duplicate detection via session/date/route
   try {
-    const dateOnly = new Date(trip.departure_time).toISOString().slice(0,10);
-    const timeCondition = trip.session === 'Morning' ? "TIME(departure_time) < '12:00:00'" : "TIME(departure_time) >= '12:00:00'";
-    const [dups] = await pool.query(`SELECT id FROM trip_monitoring WHERE route_id = ? AND DATE(departure_time) = ? AND ${timeCondition} AND id <> ? LIMIT 1`, [trip.route_id, dateOnly, trip.id]);
+    const dateOnly = normalizeDate(trip.departure_time);
+    const [dups] = await pool.query(
+      `SELECT id FROM trip_monitoring
+       WHERE route_id = ? AND departure_date = ? AND session = ? AND trip_wave = ? AND id <> ?
+       LIMIT 1`,
+      [trip.route_id, dateOnly, trip.session, trip.trip_wave || 1, trip.id]
+    );
     if (dups && dups.length > 0) {
       report.valid = false;
-      report.issues.push('Duplicate trip detected for same route/date/session');
+      report.issues.push('Duplicate trip detected for same route/date/session/wave');
     }
   } catch (err) {
     report.issues.push('Duplicate check failed: ' + String(err));

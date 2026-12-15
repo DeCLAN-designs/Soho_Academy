@@ -630,6 +630,7 @@ CREATE TABLE IF NOT EXISTS trip_monitoring (
     trip_uuid CHAR(36) NULL UNIQUE,
     route_id INT NOT NULL,
     session ENUM('Morning', 'Evening') NOT NULL DEFAULT 'Morning',
+    trip_wave TINYINT UNSIGNED NOT NULL DEFAULT 1 COMMENT 'Scheduled grade band wave within the session',
     route_snapshot JSON NULL,
     students_snapshot JSON NULL,
     vehicle_snapshot JSON NULL,
@@ -660,7 +661,7 @@ CREATE TABLE IF NOT EXISTS trip_monitoring (
         REFERENCES number_plates(plate_number) ON UPDATE CASCADE ON DELETE RESTRICT,
     CONSTRAINT fk_trip_monitoring_created_by FOREIGN KEY (created_by_user_id)
         REFERENCES users(id) ON UPDATE CASCADE ON DELETE SET NULL,
-    CONSTRAINT uk_trip_route_date_session UNIQUE (route_id, departure_date, session),
+    CONSTRAINT uk_trip_route_date_session_wave UNIQUE (route_id, departure_date, session, trip_wave),
     INDEX idx_trip_monitoring_date (departure_time),
     INDEX idx_trip_monitoring_status (status),
     INDEX idx_trip_monitoring_route (route_id),
