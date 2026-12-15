@@ -22,14 +22,18 @@ const normalizeDate = (value) => {
 
 const formatDateRange = (value) => normalizeDate(value) || null;
 
-const listTripsForDate = async ({ date, tripType } = {}) => {
+const listTripsForDate = async ({ date, tripType, routeId } = {}) => {
   const targetDate = formatDateRange(date) || getTodayDateInTimezone();
   const params = [targetDate];
   const tripTypeFilter = tripType
     ? `AND CASE WHEN TIME(${localDepartureTime}) < '12:00:00' THEN 'Morning' ELSE 'Evening' END = ?`
     : "";
+  const routeFilter = routeId
+    ? "AND (CAST(tm.route_id AS CHAR) = ? OR r.route_id = ? OR r.routeCode = ?)"
+    : "";
 
   if (tripType) params.push(tripType);
+  if (routeId) params.push(String(routeId), String(routeId), String(routeId));
 
   const [rows] = await pool.query(
     `
@@ -42,6 +46,7 @@ const listTripsForDate = async ({ date, tripType } = {}) => {
         tm.driver_name,
         tm.assistant_name,
         tm.departure_time,
+        tm.trip_wave,
         tm.status,
         tm.stops_completed,
         tm.total_stops,
@@ -50,6 +55,7 @@ const listTripsForDate = async ({ date, tripType } = {}) => {
       INNER JOIN routes r ON r.id = tm.route_id
       WHERE DATE(${localDepartureTime}) = ?
       ${tripTypeFilter}
+      ${routeFilter}
       ORDER BY tm.departure_time ASC
     `,
     params
@@ -64,6 +70,7 @@ const listTripsForDate = async ({ date, tripType } = {}) => {
     driver_name: row.driver_name,
     assistant_name: row.assistant_name,
     departure_time: row.departure_time,
+    trip_wave: row.trip_wave || 1,
     status: row.status,
     trip_type: row.trip_type,
     stops_completed: row.stops_completed,

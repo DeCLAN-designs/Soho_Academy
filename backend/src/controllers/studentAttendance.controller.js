@@ -32,7 +32,7 @@ const handleAttendanceError = (res, error, defaultMessage) => {
 
 const getTripsForDate = async (req, res) => {
   try {
-    const trips = await listTripsForDate({ date: req.query.date, tripType: req.query.trip_type });
+    const trips = await listTripsForDate({ date: req.query.date, tripType: req.query.trip_type, routeId: req.query.route_id });
 
     return res.status(200).json({ success: true, data: trips });
   } catch (error) {
@@ -42,7 +42,7 @@ const getTripsForDate = async (req, res) => {
 
 const getAllTrips = async (req, res) => {
   try {
-    const trips = await listTripsForDate({ date: req.query.date, tripType: req.query.trip_type });
+    const trips = await listTripsForDate({ date: req.query.date, tripType: req.query.trip_type, routeId: req.query.route_id });
 
     return res.status(200).json({ success: true, data: trips });
   } catch (error) {

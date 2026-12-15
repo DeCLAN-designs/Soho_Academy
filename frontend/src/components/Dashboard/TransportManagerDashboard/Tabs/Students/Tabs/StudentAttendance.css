@@ -367,6 +367,52 @@
   box-shadow: var(--shadow-lg);
 }
 
+.sa-trip-card--all {
+  border-style: dashed;
+  border-color: var(--color-primary);
+  background: linear-gradient(145deg, #fff8fa, #fff);
+}
+
+.sa-wave-group {
+  display: grid;
+  gap: 0.75rem;
+  margin: 1rem 0;
+}
+
+.sa-wave-group__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem 1rem;
+  padding: 0.8rem 1rem;
+  border-left: 4px solid var(--color-primary);
+  border-radius: 8px;
+  background: #fff5f8;
+  color: var(--color-primary);
+}
+
+.sa-wave-group__header span {
+  color: var(--color-text-muted);
+  font-size: 0.82rem;
+}
+
+.sa-wave-group__header span:last-child {
+  margin-left: auto;
+  font-weight: 600;
+}
+
+.sa-wave-mismatch {
+  display: block;
+  width: fit-content;
+  margin-top: 0.25rem;
+  padding: 0.15rem 0.4rem;
+  border-radius: 999px;
+  background: #fef2f2;
+  color: #b91c1c;
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
 .sa-trip-card__top {
   display: flex;
   justify-content: space-between;

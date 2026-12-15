@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
-import { staffApi, type StaffTodayOverview } from '../../../lib/api'
+import { staffApi, type StaffAttendanceRecord, type StaffTodayOverview } from '../../../lib/api'
+import { formatTimeInAppTimeZone } from '../../../utils/dateTime'
+import { getTripWaveForGrade, getTripWaveGradeLabel, getTripWavePickupLabel } from '../../../utils/tripWaves'
 import Loader from '../../Loader/Loader'
 import './StaffTripOverview.css'
 
@@ -11,6 +13,42 @@ const StaffTripOverview = ({ roleLabel }: StaffTripOverviewProps) => {
     const [overview, setOverview] = useState<StaffTodayOverview | null>(null)
     const [isLoading, setIsLoading] = useState(true)
     const [errorMessage, setErrorMessage] = useState('')
+    const [selectedSession, setSelectedSession] = useState<'Morning' | 'Evening'>('Morning')
+    const [selectedWave, setSelectedWave] = useState<number | 'All'>('All')
+    const [showAllStudents, setShowAllStudents] = useState(false)
+    const [rosters, setRosters] = useState<Record<number, StaffAttendanceRecord[]>>({})
+    const [loadingRosters, setLoadingRosters] = useState(false)
+    const [rosterError, setRosterError] = useState('')
+
+    const getWaveLabel = (tripType: 'Morning' | 'Evening', tripWave: number) =>
+        getTripWaveGradeLabel(tripType, tripWave)
+
+    const visibleTrips = (overview?.trips || []).filter((trip) =>
+        trip.tripType === selectedSession && (selectedWave === 'All' || trip.tripWave === selectedWave)
+    )
+
+    const loadVisibleRosters = async () => {
+        if (!overview || loadingRosters) return
+        setLoadingRosters(true)
+        setRosterError('')
+        try {
+            const tripsToLoad = visibleTrips
+            const results = await Promise.all(tripsToLoad.map(async (trip) => {
+                const response = await staffApi.getTripAttendance(trip.id)
+                return [trip.id, response.data.attendance || []] as const
+            }))
+            const rosterUpdates: Record<number, StaffAttendanceRecord[]> = {}
+            results.forEach(([tripId, attendance]) => {
+                rosterUpdates[tripId] = attendance
+            })
+            setRosters((current) => ({ ...current, ...rosterUpdates }))
+            setShowAllStudents(true)
+        } catch (error) {
+            setRosterError(error instanceof Error ? error.message : 'Unable to load trip students.')
+        } finally {
+            setLoadingRosters(false)
+        }
+    }
 
     useEffect(() => {
         const loadOverview = async () => {
@@ -49,6 +87,12 @@ const StaffTripOverview = ({ roleLabel }: StaffTripOverviewProps) => {
         )
     }
 
+    const sessionTrips = overview.trips.filter((trip) => trip.tripType === selectedSession)
+    const waveOptions = [1, 2, 3].map((wave) => ({
+        wave,
+        label: `${getWaveLabel(selectedSession, wave)} · ${getTripWavePickupLabel(selectedSession, wave)}`,
+    }))
+
     return (
         <div className="staffTripOverview">
             <div className="staffTripOverview__header">
@@ -75,8 +119,56 @@ const StaffTripOverview = ({ roleLabel }: StaffTripOverviewProps) => {
                 </article>
             </div>
 
+            <div className="staffTripOverview__waveControls" aria-label="Filter trips by session and wave">
+                {(['Morning', 'Evening'] as const).map((session) => (
+                    <button
+                        key={session}
+                        type="button"
+                        className={`staffTripOverview__filter${selectedSession === session && selectedWave === 'All' ? ' is-active' : ''}`}
+                        onClick={() => {
+                            setSelectedSession(session)
+                            setSelectedWave('All')
+                            setShowAllStudents(false)
+                        }}
+                    >
+                        All {session} · {overview.trips.filter((trip) => trip.tripType === session).length}
+                    </button>
+                ))}
+                {waveOptions.map(({ wave, label }) => (
+                    <button
+                        key={`${selectedSession}-${wave}`}
+                        type="button"
+                        className={`staffTripOverview__filter${selectedWave === wave ? ' is-active' : ''}`}
+                        onClick={() => {
+                            setSelectedWave(wave)
+                            setShowAllStudents(false)
+                        }}
+                    >
+                        {label}
+                    </button>
+                ))}
+            </div>
+
+            {visibleTrips.length > 0 && (
+                <button
+                    type="button"
+                    className="staffTripOverview__showAll"
+                    onClick={() => showAllStudents ? setShowAllStudents(false) : void loadVisibleRosters()}
+                    disabled={loadingRosters}
+                >
+                    {loadingRosters
+                        ? 'Loading students…'
+                        : showAllStudents
+                            ? 'Hide student names'
+                            : selectedWave === 'All'
+                                ? `Show all ${selectedSession.toLowerCase()} students`
+                                : `Show ${getWaveLabel(selectedSession, selectedWave)} students`}
+                </button>
+            )}
+            {rosterError && <p className="staffTripOverview__error">{rosterError}</p>}
+
             <ul className="staffTripOverview__list">
-                {overview.trips.map((trip) => (
+                {visibleTrips.map((trip) => (
                     <li key={trip.id}>
                         <strong>
                             {trip.tripType} · {trip.routeCode} - {trip.routeName}
@@ -84,9 +176,32 @@ const StaffTripOverview = ({ roleLabel }: StaffTripOverviewProps) => {
                         <span>
                             {trip.vehiclePlate} · {trip.status}
                         </span>
+                        <span className="staffTripOverview__wave">
+                            Wave {trip.tripWave} · {getWaveLabel(trip.tripType, trip.tripWave)} · Pickup {formatTimeInAppTimeZone(trip.departureTime)}
+                        </span>
+                        {showAllStudents && rosters[trip.id] && (
+                            <div className="staffTripOverview__roster">
+                                <strong>{rosters[trip.id].length} assigned students</strong>
+                                {rosters[trip.id].length === 0 ? (
+                                    <span>No students are assigned to this trip.</span>
+                                ) : (
+                                    <ul>
+                                        {rosters[trip.id].map((student) => (
+                                            <li key={student.id}>
+                                                {student.student_name} <span>{student.grade}{student.stream ? ` · ${student.stream}` : ''}</span>
+                                                {getTripWaveForGrade(student.grade, trip.tripType) !== trip.tripWave && (
+                                                    <em className="staffTripOverview__mismatch">Grade does not match this wave</em>
+                                                )}
+                                            </li>
+                                        ))}
+                                    </ul>
+                                )}
+                            </div>
+                        )}
                     </li>
                 ))}
             </ul>
+            {visibleTrips.length === 0 && <p className="staffTripOverview__empty">No {selectedSession.toLowerCase()} trips are assigned today.</p>}
         </div>
     )
 }

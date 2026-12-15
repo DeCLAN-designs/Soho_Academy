@@ -195,8 +195,9 @@ export type StaffTripRecord = {
   driverName: string;
   assistantName: string;
   departureTime: string;
+  tripWave: 1 | 2 | 3;
   status: string;
-  trip_type: "Morning" | "Evening";
+  tripType: "Morning" | "Evening";
   stopsCompleted: number;
   totalStops: number;
 };

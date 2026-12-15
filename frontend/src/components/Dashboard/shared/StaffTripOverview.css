@@ -83,6 +83,97 @@
     font-size: 0.85rem;
 }
 
+.staffTripOverview__list .staffTripOverview__wave {
+    color: #670122;
+    font-size: 0.82rem;
+    font-weight: 600;
+}
+
+.staffTripOverview__waveControls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.staffTripOverview__filter,
+.staffTripOverview__showAll {
+    border: 1px solid #e2e8f0;
+    border-radius: 999px;
+    background: #fff;
+    color: #475569;
+    padding: 0.5rem 0.8rem;
+    font: inherit;
+    font-size: 0.82rem;
+    cursor: pointer;
+}
+
+.staffTripOverview__filter.is-active {
+    color: #670122;
+    border-color: #670122;
+    background: #fff5f8;
+    font-weight: 700;
+}
+
+.staffTripOverview__showAll {
+    justify-self: start;
+    border-radius: 8px;
+    color: #670122;
+    font-weight: 600;
+}
+
+.staffTripOverview__showAll:disabled {
+    cursor: wait;
+    opacity: 0.65;
+}
+
+.staffTripOverview__roster {
+    display: grid;
+    gap: 0.45rem;
+    margin-top: 0.45rem;
+    padding-top: 0.6rem;
+    border-top: 1px solid #e2e8f0;
+}
+
+.staffTripOverview__roster > strong {
+    color: #3f4650;
+    font-size: 0.82rem;
+}
+
+.staffTripOverview__roster ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 0.35rem 0.8rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.staffTripOverview__roster li {
+    padding: 0;
+    border: 0;
+    color: #475569;
+    font-size: 0.8rem;
+}
+
+.staffTripOverview__roster li span {
+    display: inline;
+    font-size: inherit;
+}
+
+.staffTripOverview__roster .staffTripOverview__mismatch {
+    display: block;
+    color: #b91c1c;
+    font-size: 0.72rem;
+    font-style: normal;
+    font-weight: 600;
+}
+
+.staffTripOverview__empty {
+    margin: 0;
+    color: #718096;
+    font-size: 0.85rem;
+}
+
 @media (max-width: 640px) {
     .staffTripOverview__stats {
         grid-template-columns: repeat(2, minmax(0, 1fr));

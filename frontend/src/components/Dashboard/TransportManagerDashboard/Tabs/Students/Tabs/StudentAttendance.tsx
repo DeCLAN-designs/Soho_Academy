@@ -4,6 +4,7 @@ import ReactDOM from 'react-dom';
 import axios from 'axios';
 import { API_BASE_URL } from '../../../../../../lib/api';
 import { formatDateInAppTimeZone, formatTimeInAppTimeZone, getTodayInAppTimeZone } from '../../../../../../utils/dateTime';
+import { getTripWaveForGrade, getTripWaveGradeLabel, getTripWavePickupLabel, type TripSession } from '../../../../../../utils/tripWaves';
 import ListPagination, { LIST_PAGE_SIZE } from '../../../../shared/ListPagination';
 import './StudentAttendance.css';
 
@@ -19,6 +20,9 @@ interface AttendanceRecord {
   stop_name: string;
   stop_id: number;
   trip_id: number;
+  trip_wave?: 1 | 2 | 3;
+  route_name?: string;
+  departure_time?: string;
   trip_type: 'Morning' | 'Evening';
   boarding_status: 'Boarded' | 'Absent' | 'Missed Pickup' | 'Parent Pickup';
   dropoff_status: 'Dropped Off' | 'Not Dropped' | 'Parent Pickup' | 'Pending';
@@ -328,15 +332,19 @@ const UpdateModal: React.FC<UpdateModalProps> = ({ record, onClose, onSave }) =>
 interface TableProps {
   records: AttendanceRecord[];
   onEdit: (r: AttendanceRecord) => void;
+  showRoute?: boolean;
+  session?: TripSession;
+  showWaveMismatch?: boolean;
 }
 
-const AttendanceTable: React.FC<TableProps> = ({ records, onEdit }) => (
+const AttendanceTable: React.FC<TableProps> = ({ records, onEdit, showRoute = false, session, showWaveMismatch = false }) => (
   <div className="sa-table-wrap">
     <table className="sa-table">
       <thead>
         <tr>
           <th>Student</th>
           <th>Grade</th>
+          {showRoute && <th>Route</th>}
           <th>Boarding</th>
           <th>Boarded At</th>
           <th>Drop-off</th>
@@ -358,7 +366,13 @@ const AttendanceTable: React.FC<TableProps> = ({ records, onEdit }) => (
                 </div>
               </div>
             </td>
-            <td><span className="sa-grade-tag">{r.grade} {r.stream}</span></td>
+            <td>
+              <span className="sa-grade-tag">{r.grade} {r.stream}</span>
+              {showWaveMismatch && session && getTripWaveForGrade(r.grade, session) !== Number(r.trip_wave || 1) && (
+                <span className="sa-wave-mismatch">Wave mismatch</span>
+              )}
+            </td>
+            {showRoute && <td>{r.route_name || '—'}</td>}
             <td><BoardingBadge status={r.boarding_status} /></td>
             <td className="sa-time-cell">{formatTime(r.boarded_at)}</td>
             <td><DropoffBadge status={r.dropoff_status} /></td>
@@ -430,6 +444,7 @@ const StudentAttendance: React.FC<Props> = ({ section }) => {
 
   const [trips, setTrips] = useState<TripOption[]>([]);
   const [selectedTrip, setSelectedTrip] = useState<TripOption | null>(null);
+  const [showAllWaves, setShowAllWaves] = useState(true);
   const [attendance, setAttendance] = useState<AttendanceRecord[]>([]);
   const [loading, setLoading] = useState(false);
   const [tripsLoading, setTripsLoading] = useState(false);
@@ -440,6 +455,7 @@ const StudentAttendance: React.FC<Props> = ({ section }) => {
 
   // ── NEW: Grade filter state ───────────────────────────────────────────────
   const [filterGrade, setFilterGrade] = useState<string>('All');
+  const [filterWave, setFilterWave] = useState<string>('All');
 
   const [groupByStop, setGroupByStop] = useState(true);
   const [currentPage, setCurrentPage] = useState(1);
@@ -459,6 +475,7 @@ const StudentAttendance: React.FC<Props> = ({ section }) => {
     filterBoarding,
     filterStop,
     filterGrade,
+    filterWave,
     searchQuery,
   ]);
 
@@ -495,6 +512,7 @@ const StudentAttendance: React.FC<Props> = ({ section }) => {
       const data = await apiService.getTrips(date, tripType, routeId !== 'All' ? routeId : undefined);
       if (!isMounted.current) return;
       setTrips(data);
+      setShowAllWaves(true);
       setSelectedTrip(current => {
         if (data.length > 0 && (!current || current.trip_type !== tripType)) return data[0];
         if (data.length === 0) return null;
@@ -507,6 +525,7 @@ const StudentAttendance: React.FC<Props> = ({ section }) => {
         ? err.response?.data?.message || 'Failed to load trips'
         : 'Network error. Please check your connection.');
       setTrips([]);
+      setShowAllWaves(true);
       setSelectedTrip(null);
     } finally {
       if (isMounted.current) setTripsLoading(false);
@@ -521,7 +540,13 @@ const StudentAttendance: React.FC<Props> = ({ section }) => {
     try {
       const data = await apiService.getAttendance(tripId);
       if (!isMounted.current) return;
-      setAttendance(data);
+      const trip = trips.find(item => item.id === tripId);
+      setAttendance(data.map(record => ({
+        ...record,
+        trip_wave: trip?.trip_wave,
+        route_name: trip?.route_name,
+        departure_time: trip?.departure_time,
+      })));
       // Reset grade filter when trip changes (new data may have different grades)
       setFilterGrade('All');
     } catch (err) {
@@ -535,7 +560,39 @@ const StudentAttendance: React.FC<Props> = ({ section }) => {
     } finally {
       if (isMounted.current) setLoading(false);
     }
-  }, []);
+  }, [trips]);
+
+  const fetchAllWaveAttendance = useCallback(async () => {
+    if (trips.length === 0) {
+      setAttendance([]);
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    setApiError(null);
+    try {
+      const recordsByTrip = await Promise.all(trips.map(async trip => {
+        const records = await apiService.getAttendance(trip.id);
+        return records.map(record => ({
+          ...record,
+          trip_wave: trip.trip_wave,
+          route_name: trip.route_name,
+          departure_time: trip.departure_time,
+        }));
+      }));
+      if (!isMounted.current) return;
+      setAttendance(recordsByTrip.flat());
+      setFilterGrade('All');
+    } catch (err) {
+      if (!isMounted.current) return;
+      setApiError(isApiError(err)
+        ? err.response?.data?.message || 'Failed to load attendance across all waves'
+        : 'Failed to load attendance records');
+      setAttendance([]);
+    } finally {
+      if (isMounted.current) setLoading(false);
+    }
+  }, [trips]);
 
   useEffect(() => {
     isMounted.current = true;
@@ -549,18 +606,25 @@ const StudentAttendance: React.FC<Props> = ({ section }) => {
   }, [selectedDate, selectedTripType, filterRoute, fetchTrips, isFirstPaint]);
 
   useEffect(() => {
-    if (selectedTrip) {
+    if (showAllWaves) {
+      void fetchAllWaveAttendance();
+    } else if (selectedTrip) {
       void fetchAttendance(selectedTrip.id);
     } else {
       setAttendance([]);
     }
-  }, [selectedTrip, fetchAttendance]);
+  }, [selectedTrip, showAllWaves, fetchAttendance, fetchAllWaveAttendance]);
 
   // ── Update handler ───────────────────────────────────────────────────────
   const handleUpdate = async (id: number, payload: UpdatePayload) => {
     try {
       const updated = await apiService.updateAttendance(id, payload);
-      setAttendance(prev => prev.map(r => r.id === id ? updated : r));
+      setAttendance(prev => prev.map(r => r.id === id ? {
+        ...updated,
+        trip_wave: r.trip_wave,
+        route_name: r.route_name,
+        departure_time: r.departure_time,
+      } : r));
     } catch (err) {
       console.error('Update error:', err);
       throw err;
@@ -589,7 +653,8 @@ const StudentAttendance: React.FC<Props> = ({ section }) => {
     const matchBoarding = filterBoarding === 'All' || r.boarding_status === filterBoarding;
     const matchStop = filterStop === 'All' || r.stop_name === filterStop;
     const matchGrade = filterGrade === 'All' || r.grade === filterGrade;
-    return matchSearch && matchBoarding && matchStop && matchGrade;
+    const matchWave = filterWave === 'All' || String(r.trip_wave || 1) === filterWave;
+    return matchSearch && matchBoarding && matchStop && matchGrade && matchWave;
   });
   const pageCount = Math.max(1, Math.ceil(filtered.length / LIST_PAGE_SIZE));
   const visiblePage = Math.min(currentPage, pageCount);
@@ -616,8 +681,16 @@ const StudentAttendance: React.FC<Props> = ({ section }) => {
     visibleLogPage * LIST_PAGE_SIZE
   );
 
-  const summary = computeSummary(attendance);
+  const summary = computeSummary(showAllWaves && filterWave !== 'All'
+    ? attendance.filter(record => String(record.trip_wave || 1) === filterWave)
+    : attendance);
   const boardingPct = summary.total ? Math.round((summary.boarded / summary.total) * 100) : 0;
+  const waveGroups = [1, 2, 3].map(wave => ({
+    wave,
+    label: getTripWaveGradeLabel(selectedTripType, wave),
+    time: getTripWavePickupLabel(selectedTripType, wave),
+    records: visibleFiltered.filter(record => Number(record.trip_wave || 1) === wave),
+  })).filter(group => group.records.length > 0);
 
   // ── Active filter count badge ────────────────────────────────────────────
   const activeFilterCount = [
@@ -625,6 +698,7 @@ const StudentAttendance: React.FC<Props> = ({ section }) => {
     filterBoarding !== 'All',
     filterStop !== 'All',
     filterGrade !== 'All',
+    filterWave !== 'All',
     searchQuery.trim() !== '',
   ].filter(Boolean).length;
 
@@ -633,6 +707,7 @@ const StudentAttendance: React.FC<Props> = ({ section }) => {
     setFilterBoarding('All');
     setFilterStop('All');
     setFilterGrade('All');
+    setFilterWave('All');
     setSearchQuery('');
   };
 
@@ -676,7 +751,11 @@ const StudentAttendance: React.FC<Props> = ({ section }) => {
                     <button
                       key={t}
                       className={`sa-toggle-btn${selectedTripType === t ? ' sa-toggle-btn--active' : ''}`}
-                      onClick={() => setSelectedTripType(t)}
+                      onClick={() => {
+                        setSelectedTripType(t);
+                        setFilterWave('All');
+                        setShowAllWaves(true);
+                      }}
                     >
                       {t === 'Morning' ? (
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -751,11 +830,29 @@ const StudentAttendance: React.FC<Props> = ({ section }) => {
               />
             ) : (
               <div className="sa-trip-grid">
+                <button
+                  type="button"
+                  className={`sa-trip-card sa-trip-card--all${showAllWaves ? ' sa-trip-card--active' : ''}`}
+                  onClick={() => setShowAllWaves(true)}
+                >
+                  <div className="sa-trip-card__top">
+                    <span className="sa-trip-card__id">ALL WAVES</span>
+                    <span className="sa-trip-badge">{trips.length} trips</span>
+                  </div>
+                  <div className="sa-trip-card__name">All {selectedTripType} Students</div>
+                  <div className="sa-trip-card__meta">
+                    <span>View students grouped by grade wave across {filterRoute === 'All' ? 'all routes' : (routes.find(route => route.route_id === filterRoute)?.route_name || 'this route')}</span>
+                  </div>
+                </button>
                 {trips.map(trip => (
                   <button
                     key={trip.id}
-                    className={`sa-trip-card${selectedTrip?.id === trip.id ? ' sa-trip-card--active' : ''}`}
-                    onClick={() => setSelectedTrip(trip)}
+                    className={`sa-trip-card${!showAllWaves && selectedTrip?.id === trip.id ? ' sa-trip-card--active' : ''}`}
+                    onClick={() => {
+                      setShowAllWaves(false);
+                      setFilterWave('All');
+                      setSelectedTrip(trip);
+                    }}
                   >
                     <div className="sa-trip-card__top">
                       <span className="sa-trip-card__id">{trip.trip_id}</span>
@@ -787,7 +884,7 @@ const StudentAttendance: React.FC<Props> = ({ section }) => {
           </div>
 
           {/* Attendance Section */}
-          {selectedTrip && (
+          {(showAllWaves || selectedTrip) && (
             <>
               {/* Summary Cards */}
               <div className="sa-summary-row">
@@ -880,6 +977,21 @@ const StudentAttendance: React.FC<Props> = ({ section }) => {
                       {grades.map(g => <option key={g} value={g}>{g}</option>)}
                     </select>
 
+                    {showAllWaves && (
+                      <select className="sa-select" value={filterWave} onChange={e => setFilterWave(e.target.value)}>
+                        <option value="All">All Waves</option>
+                        {[1, 2, 3].map(wave => {
+                          const label = selectedTripType === 'Morning'
+                            ? (wave === 1 ? 'Grades 6–9' : wave === 2 ? 'Grades 3–5' : 'Playgroup–Grade 2')
+                            : (wave === 1 ? 'Playgroup–Grade 2' : wave === 2 ? 'Grades 3–5' : 'Grades 6–9');
+                          const time = selectedTripType === 'Morning'
+                            ? (wave === 1 ? '5:00 AM' : wave === 2 ? '6:00 AM' : '7:00 AM')
+                            : (wave === 1 ? '3:00 PM' : wave === 2 ? '4:00 PM' : '5:00 PM');
+                          return <option key={wave} value={wave}>{label} · {time}</option>;
+                        })}
+                      </select>
+                    )}
+
                     <button
                       className={`sa-btn sa-btn--ghost sa-btn--sm${groupByStop ? ' sa-btn--active' : ''}`}
                       onClick={() => setGroupByStop(v => !v)}
@@ -930,6 +1042,12 @@ const StudentAttendance: React.FC<Props> = ({ section }) => {
                           <button onClick={() => setFilterGrade('All')}>×</button>
                         </span>
                       )}
+                      {filterWave !== 'All' && (
+                        <span className="sa-filter-pill">
+                          Wave: {waveGroups.find(group => String(group.wave) === filterWave)?.label || `Wave ${filterWave}`}
+                          <button onClick={() => setFilterWave('All')}>×</button>
+                        </span>
+                      )}
                       {searchQuery && (
                         <span className="sa-filter-pill">
                           Search: "{searchQuery}"
@@ -946,6 +1064,36 @@ const StudentAttendance: React.FC<Props> = ({ section }) => {
                     <div className="sa-loading">Loading attendance records...</div>
                   ) : filtered.length === 0 ? (
                     <EmptyState message="No records found" sub="Try adjusting your filters" />
+                  ) : showAllWaves ? (
+                    waveGroups.map(group => {
+                      const waveStopGroups: Record<string, AttendanceRecord[]> = {};
+                      if (groupByStop) {
+                        group.records.forEach(record => {
+                          if (!waveStopGroups[record.stop_name]) waveStopGroups[record.stop_name] = [];
+                          waveStopGroups[record.stop_name].push(record);
+                        });
+                      }
+                      return (
+                        <div className="sa-wave-group" key={group.wave}>
+                          <div className="sa-wave-group__header">
+                            <strong>{group.label}</strong>
+                            <span>{selectedTripType} · {group.time} · Wave {group.wave}</span>
+                            <span>{group.records.length} student{group.records.length !== 1 ? 's' : ''}</span>
+                          </div>
+                          {groupByStop ? Object.entries(waveStopGroups).map(([stopName, records]) => (
+                            <div key={stopName} className="sa-stop-group">
+                              <div className="sa-stop-group__header">
+                                <span>{stopName}</span>
+                                <span className="sa-stop-group__count">{records.length} student{records.length !== 1 ? 's' : ''}</span>
+                              </div>
+                              <AttendanceTable records={records} onEdit={setEditingRecord} showRoute={filterRoute === 'All'} session={selectedTripType} showWaveMismatch />
+                            </div>
+                          )) : (
+                            <AttendanceTable records={group.records} onEdit={setEditingRecord} showRoute={filterRoute === 'All'} session={selectedTripType} showWaveMismatch />
+                          )}
+                        </div>
+                      );
+                    })
                   ) : groupByStop ? (
                     Object.entries(grouped).map(([stopName, records]) => (
                       <div key={stopName} className="sa-stop-group">
@@ -956,11 +1104,11 @@ const StudentAttendance: React.FC<Props> = ({ section }) => {
                           <span>{stopName}</span>
                           <span className="sa-stop-group__count">{records.length} student{records.length !== 1 ? 's' : ''}</span>
                         </div>
-                        <AttendanceTable records={records} onEdit={setEditingRecord} />
+                        <AttendanceTable records={records} onEdit={setEditingRecord} session={selectedTripType} showWaveMismatch />
                       </div>
                     ))
                   ) : (
-                    <AttendanceTable records={visibleFiltered} onEdit={setEditingRecord} />
+                    <AttendanceTable records={visibleFiltered} onEdit={setEditingRecord} session={selectedTripType} showWaveMismatch />
                   )}
                   {!loading && filtered.length > 0 && (
                     <ListPagination
