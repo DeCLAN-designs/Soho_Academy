@@ -158,14 +158,18 @@ const AuditLogsTab = () => {
 
   const actionSummary = (log: AuditLog) => {
     const actionName = log.action.toLowerCase().replace(/[_-]+/g, ' ');
+    const numericId = String(log.entityId).trim();
+    const recordReference = numericId && !Number.isNaN(Number(numericId))
+      ? ` (Record #${numericId})`
+      : '';
     if (log.entityType === 'student_attendance' && log.relatedEntityName) {
       const attendanceAction = actionName === 'attendance update' ? 'updated attendance for' : 'changed attendance for';
-      return `${actorName(log)} ${attendanceAction} ${log.relatedEntityName}`;
+      return `${actorName(log)} ${attendanceAction} ${log.relatedEntityName}${recordReference}`;
     }
 
     const entityLabel = log.relatedEntityName
-      ? `${humanize(log.entityType)} ${log.relatedEntityName}`
-      : humanize(log.entityType);
+      ? `${humanize(log.entityType)} ${log.relatedEntityName}${recordReference}`
+      : `${humanize(log.entityType)}${recordReference}`;
     const action = ({
       create: 'created',
       update: 'updated',

@@ -38,7 +38,7 @@ router.get(
 
 router.post(
   "/",
-  authorizeRoles("Driver", "Bus Assistant", "Fuel Manager"),
+  authorizeRoles("Driver", "Bus Assistant", "Transport Manager", "Fuel Manager"),
   createFuelMaintenanceRequestValidator,
   validate,
   createRequest
