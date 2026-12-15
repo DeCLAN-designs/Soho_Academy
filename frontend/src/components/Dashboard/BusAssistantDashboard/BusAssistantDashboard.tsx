@@ -5,6 +5,7 @@ import BusAssistantAccidentsReportsMenuItem from './BusAssistantMenuItems/Accide
 import BusAssistantComplaintsIncidentsMenuItem from './BusAssistantMenuItems/ComplaintsIncidents/ComplaintsIncidents'
 import DriverFuelMaintenanceMenuItem from '../DriverDashboard/DriverMenuItems/Fuel & Maintenance/Fuel&Maintence'
 import BusAssistantProfileMenuItem from './BusAssistantMenuItems/Profile/Profile'
+import BusAssistantMessaging from './BusAssistantMenuItems/Messaging/Messaging'
 import './BusAssistantDashboard.css'
 
 type BusAssistantDashboardProps = {
@@ -26,6 +27,8 @@ const BusAssistantDashboard = ({ activeSection }: BusAssistantDashboardProps) =>
                 return <BusAssistantComplaintsIncidentsMenuItem />
             case 'profile':
                 return <BusAssistantProfileMenuItem />
+            case 'messages':
+                return <BusAssistantMessaging />
             default:
                 return <BusAssistantDashboardMenuItem />
         }
@@ -49,6 +52,7 @@ export const busAssistantDashboardConfig: DashboardRoleConfig = {
         { id: 'fuelMaintenance', label: 'Fuel & Maintenance' },
         { id: 'accidents-reports', label: 'Accidents and Reports' },
         { id: 'complaints-incidents', label: 'Complaints and Incidents' },
+        { id: 'messages', label: 'Messages' },
         { id: 'profile', label: 'Profile' },
     ],
     sections: {
@@ -80,6 +84,11 @@ export const busAssistantDashboardConfig: DashboardRoleConfig = {
         profile: {
             heading: 'Profile',
             description: 'Manage your bus assistant profile and settings.',
+            cards: [],
+        },
+        messages: {
+            heading: 'Messages',
+            description: 'Message the transport team and review your conversations.',
             cards: [],
         },
     },

@@ -11,6 +11,7 @@ import type {
 import type { DashboardRoleConfig } from '../dashboard.types'
 import Loader from '../../Loader/Loader'
 import ListPagination, { LIST_PAGE_SIZE } from '../shared/ListPagination'
+import MessagingView from '../shared/MessagingView'
 import './SchoolAdminDashboard.css'
 
 type SchoolAdminDashboardProps = {
@@ -70,6 +71,7 @@ export const schoolAdminDashboardConfig: DashboardRoleConfig = {
         { id: 'contactChanges', label: 'Contact Changes' },
         { id: 'withdrawals', label: 'Withdrawals' },
         { id: 'masterData', label: 'Master Data' },
+        { id: 'messages', label: 'Messages' },
     ],
     sections: {
         overview: {
@@ -116,6 +118,11 @@ export const schoolAdminDashboardConfig: DashboardRoleConfig = {
                 'Correct admission profile fields',
                 'Keep student directory current',
             ],
+        },
+        messages: {
+            heading: 'Messages',
+            description: 'Message school transport users and review conversations.',
+            cards: [],
         },
     },
 }
@@ -1074,6 +1081,8 @@ const SchoolAdminDashboard = ({ activeSection }: SchoolAdminDashboardProps) => {
                 return renderWithdrawalsContent()
             case 'masterData':
                 return renderMasterDataContent()
+            case 'messages':
+                return <MessagingView allowedRecipients={['Transport Manager', 'Fuel Manager', 'Driver', 'Bus Assistant', 'Parent']} />
             case 'overview':
             default:
                 return renderOverviewContent()

@@ -14,6 +14,7 @@ import {
 } from '../../../lib/api'
 import Loader from '../../Loader/Loader'
 import ListPagination, { LIST_PAGE_SIZE } from '../shared/ListPagination'
+import MessagingView from '../shared/MessagingView'
 import './ParentDashboard.css'
 
 type ParentDashboardProps = {
@@ -84,6 +85,7 @@ export const parentDashboardConfig: DashboardRoleConfig = {
         { id: 'trips', label: 'Trips' },
         { id: 'requests', label: 'Request' },
         { id: 'alerts', label: 'Alerts' },
+        { id: 'messages', label: 'Messages' },
     ],
     sections: {
         overview: {
@@ -130,6 +132,11 @@ export const parentDashboardConfig: DashboardRoleConfig = {
                 'Manager review notes',
                 'Audit trail visibility',
             ],
+        },
+        messages: {
+            heading: 'Messages',
+            description: 'Contact the school transport team and review your conversations.',
+            cards: [],
         },
     },
 }
@@ -1067,6 +1074,8 @@ const ParentDashboard = ({ activeSection }: ParentDashboardProps) => {
                 return renderRequestsContent()
             case 'alerts':
                 return renderAlertsContent()
+            case 'messages':
+                return <MessagingView allowedRecipients={['Transport Manager', 'School Admin']} />
             case 'overview':
             default:
                 return renderOverviewContent()

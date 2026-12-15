@@ -29,6 +29,10 @@ export const fuelManagerDashboardConfig: DashboardRoleConfig = {
       id: 'mileage-anomalies',
       label: 'Mileage Anomalies',
     },
+    {
+      id: 'messages',
+      label: 'Messages',
+    },
   ],
   sections: {
     dashboard: {
@@ -60,6 +64,11 @@ export const fuelManagerDashboardConfig: DashboardRoleConfig = {
       heading: 'Mileage Anomalies',
       description: 'Monitor vehicles with unusual fuel consumption patterns.',
       cards: ['High risk', 'Medium risk', 'Low risk'],
+    },
+    messages: {
+      heading: 'Messages',
+      description: 'Message the transport team and review your conversations.',
+      cards: [],
     },
   },
   role: 'Fuel Manager',

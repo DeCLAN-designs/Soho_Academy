@@ -21,6 +21,7 @@ import RequestsTab from './Tabs/Requests/RequestsTab'
 import ReportsTab from './Tabs/Reports/ReportsTab'
 import AuditLogsTab from './Tabs/AuditLogs/AuditLogsTab'
 import SettingsTab from './Tabs/Settings/SettingsTab'
+import { CommunicationTab } from './Tabs'
 
 import './TransportManagerDashboard.css'
 
@@ -36,6 +37,7 @@ export interface TabComponentProps {
 const TAB_COMPONENTS: Record<string, React.ComponentType<TabComponentProps>> = {
     dashboard: DashboardTab,
     'audit-logs': AuditLogsTab,
+    'internal-messaging': CommunicationTab,
     settings: SettingsTab,
 }
 

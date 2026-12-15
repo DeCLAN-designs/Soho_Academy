@@ -6,6 +6,7 @@ import DriverDashboardMenuItem from './DriverMenuItems/Dashboard/Dashboard'
 import DriverFuelMaintenanceMenuItem from './DriverMenuItems/Fuel & Maintenance/Fuel&Maintence'
 import DriverIncidentsAndAccidentsMenuItem from './DriverMenuItems/IncidentsAndAccidents/IncidentsAndAccidents'
 import DriverMyActivityMenuItem from './DriverMenuItems/MyActivity/MyActivity'
+import DriverMessaging from './DriverMenuItems/Messaging/Messaging'
 import DriverProfileMenuItem from './DriverMenuItems/Profile/Profile'
 import './DriverDashboard.css'
 
@@ -26,6 +27,7 @@ export const driverDashboardConfig: DashboardRoleConfig = {
         { id: 'incidents', label: 'Incidents & Accidents' },
         { id: 'compliantsReports', label: 'Compliants & Reports' },
         { id: 'myActivity', label: 'My Activity' },
+        { id: 'messages', label: 'Messages' },
         { id: 'profile', label: 'Profile' },
     ],
     sections: {
@@ -64,6 +66,11 @@ export const driverDashboardConfig: DashboardRoleConfig = {
             description: 'Review your latest driver records and reporting history.',
             cards: [],
         },
+        messages: {
+            heading: 'Messages',
+            description: 'Message the transport team and review your conversations.',
+            cards: [],
+        },
         profile: {
             heading: 'Profile',
             description: 'Review your current account and assigned vehicle details.',
@@ -93,6 +100,8 @@ const DriverDashboard = ({ activeSection }: DriverDashboardProps) => {
                 return <DriverCompliantsReportsMenuItem />
             case 'myActivity':
                 return <DriverMyActivityMenuItem />
+            case 'messages':
+                return <DriverMessaging />
             case 'profile':
                 return <DriverProfileMenuItem />
             default:

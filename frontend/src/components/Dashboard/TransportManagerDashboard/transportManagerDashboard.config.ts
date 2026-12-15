@@ -73,6 +73,7 @@ const transportManagerNavigation: DashboardRoleConfig['navigation'] = [
         ],
     },
     { id: 'audit-logs', label: 'Audit Logs' },
+    { id: 'internal-messaging', label: 'Messages' },
     { id: 'settings', label: 'Settings' },
 ]
 
@@ -271,6 +272,11 @@ export const transportManagerDashboardConfig: DashboardRoleConfig = {
             heading: 'Audit Logs',
             description: 'Review transport manager activity and system changes.',
             cards: ['Recent activity', 'Changed records', 'Export audit trail'],
+        },
+        'internal-messaging': {
+            heading: 'Messages',
+            description: 'Send and review messages with school staff.',
+            cards: ['Inbox', 'Sent messages', 'Conversations'],
         },
         settings: {
             heading: 'Settings',
