@@ -1,6 +1,7 @@
 const pool = require("../config/db.js");
 const { randomUUID } = require('crypto');
 const { buildTripCode } = require("../utils/tripId.js");
+const { getTodayDateInTimezone } = require("../utils/date.js");
 const uuidv4 = randomUUID;
 
 const mapTripRow = (row) => ({
@@ -54,7 +55,7 @@ const ensureSchedulerLogsTable = async () => {
 };
 
 const listTripsForDate = async (date) => {
-  const targetDate = date || new Date().toISOString().slice(0, 10);
+  const targetDate = date || getTodayDateInTimezone();
 
   // Check transport availability for the date
   try {
@@ -86,14 +87,14 @@ const listTripsForDate = async (date) => {
 
 // Self-healing: if today's trips are requested and none exist, attempt automatic generation
 const listOrRecoverTripsForDate = async (date) => {
-  const targetDate = date || new Date().toISOString().slice(0, 10);
+  const targetDate = date || getTodayDateInTimezone();
 
   // First attempt to list existing trips
   const trips = await listTripsForDate(targetDate);
   if (trips.length > 0) return trips;
 
   // Only auto-recover for today's date
-  const todayStr = new Date().toISOString().slice(0, 10);
+  const todayStr = getTodayDateInTimezone();
   if (targetDate !== todayStr) return trips;
 
   // Attempt recovery using generator

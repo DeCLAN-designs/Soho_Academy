@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { formatDateTimeInAppTimeZone, formatTimeInAppTimeZone, getTodayInAppTimeZone } from '../../../utils/dateTime'
 import {
     staffApi,
     type StaffAttendanceRecord,
@@ -20,18 +21,14 @@ const formatTime = (value: string | null) => {
     const parsed = new Date(value)
     if (Number.isNaN(parsed.getTime())) return value
 
-    return parsed.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    return formatTimeInAppTimeZone(parsed)
 }
 
 const formatDeparture = (value: string) => {
     const parsed = new Date(value)
     if (Number.isNaN(parsed.getTime())) return value
 
-    return parsed.toLocaleString([], {
-        weekday: 'short',
-        hour: '2-digit',
-        minute: '2-digit',
-    })
+    return formatDateTimeInAppTimeZone(parsed, { weekday: 'short', hour: '2-digit', minute: '2-digit' })
 }
 
 export const StaffAttendancePanel = ({ roleLabel }: StaffAttendancePanelProps) => {
@@ -83,7 +80,7 @@ export const StaffAttendancePanel = ({ roleLabel }: StaffAttendancePanelProps) =
 
         try {
             // Check transport availability before loading trips
-            const todayStr = new Date().toISOString().slice(0,10)
+            const todayStr = getTodayInAppTimeZone()
             const availRes = await fetch(`/api/transport-manager/transport/availability/${todayStr}`)
             if (availRes.ok) {
                 const availJson = await availRes.json()

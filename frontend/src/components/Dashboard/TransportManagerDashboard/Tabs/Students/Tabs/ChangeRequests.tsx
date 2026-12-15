@@ -1,4 +1,5 @@
 import { type FormEvent, useEffect, useMemo, useState } from 'react'
+import { formatDateTimeInAppTimeZone } from '../../../../../../utils/dateTime'
 import {
     transportManagerApi,
     type ParentTransportRequestDetailRecord,
@@ -22,7 +23,7 @@ const formatTimestamp = (value: string | null) => {
     const parsed = new Date(value)
     if (Number.isNaN(parsed.getTime())) return value
 
-    return parsed.toLocaleString()
+    return formatDateTimeInAppTimeZone(parsed)
 }
 
 const getStatusBadgeClass = (status: ParentTransportRequestStatus) => {

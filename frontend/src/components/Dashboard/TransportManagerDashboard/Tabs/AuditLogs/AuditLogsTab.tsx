@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import axios from 'axios';
 import { API_BASE_URL } from '../../../../../lib/api';
+import { formatDateTimeInAppTimeZone } from '../../../../../utils/dateTime';
 import './AuditLogsTab.css';
 
 interface AuditLog {
@@ -151,10 +152,7 @@ const AuditLogsTab = () => {
   const actorName = (log: AuditLog) =>
     [log.firstName, log.lastName].filter(Boolean).join(' ') || log.email || 'System';
 
-  const formatDate = (date: string) => new Date(date).toLocaleString(undefined, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  });
+  const formatDate = (date: string) => formatDateTimeInAppTimeZone(date);
 
   const actionSummary = (log: AuditLog) => {
     const actionName = log.action.toLowerCase().replace(/[_-]+/g, ' ');

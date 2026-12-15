@@ -3,6 +3,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import ReactDOM from 'react-dom';
 import axios from 'axios';
 import { API_BASE_URL } from '../../../../../../lib/api';
+import { formatDateInAppTimeZone, formatTimeInAppTimeZone, getTodayInAppTimeZone } from '../../../../../../utils/dateTime';
 import ListPagination, { LIST_PAGE_SIZE } from '../../../../shared/ListPagination';
 import './StudentAttendance.css';
 
@@ -169,11 +170,11 @@ function computeSummary(records: AttendanceRecord[]): AttendanceSummary {
 
 function formatTime(dt: string | null): string {
   if (!dt) return '—';
-  return new Date(dt).toLocaleTimeString('en-KE', { hour: '2-digit', minute: '2-digit' });
+  return formatTimeInAppTimeZone(dt);
 }
 
 function formatDate(d: string): string {
-  return new Date(d).toLocaleDateString('en-KE', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+  return formatDateInAppTimeZone(d, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
@@ -418,7 +419,7 @@ const MissedLog: React.FC<{ records: AttendanceRecord[] }> = ({ records }) => {
 
 const StudentAttendance: React.FC<Props> = ({ section }) => {
   const [isFirstPaint, setIsFirstPaint] = useState(true);
-  const [selectedDate, setSelectedDate] = useState<string>(new Date().toISOString().slice(0, 10));
+  const [selectedDate, setSelectedDate] = useState<string>(getTodayInAppTimeZone());
   const [selectedTripType, setSelectedTripType] = useState<'Morning' | 'Evening'>('Morning');
 
   // ── NEW: Route filter state ───────────────────────────────────────────────

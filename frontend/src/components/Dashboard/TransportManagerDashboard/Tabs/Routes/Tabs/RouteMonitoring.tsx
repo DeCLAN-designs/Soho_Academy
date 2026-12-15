@@ -2,6 +2,7 @@ import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react'
 import ReactDOM from 'react-dom';
 import axios from 'axios';
 import { API_BASE_URL } from '../../../../../../lib/api';
+import { formatDateInAppTimeZone, formatDateTimeInAppTimeZone, formatTimeInAppTimeZone, getTodayInAppTimeZone } from '../../../../../../utils/dateTime';
 import type { RoleSection } from '../../../../dashboard.types';
 import ListPagination, { LIST_PAGE_SIZE } from '../../../../shared/ListPagination';
 import './RouteMonitoring.css';
@@ -155,28 +156,17 @@ const apiService = {
 
 const formatTime = (datetime: string): string => {
   if (!datetime) return '—';
-  const date = new Date(datetime);
-  return date.toLocaleTimeString('en-KE', {
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: true,
-  });
+  return formatTimeInAppTimeZone(datetime, { hour: '2-digit', minute: '2-digit', hour12: true });
 };
 
 const formatDate = (datetime: string): string => {
   if (!datetime) return '—';
-  const date = new Date(datetime);
-  return date.toLocaleDateString('en-KE', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-  });
+  return formatDateInAppTimeZone(datetime, { day: '2-digit', month: 'short', year: 'numeric' });
 };
 
 const formatDateTime = (datetime: string): string => {
   if (!datetime) return '—';
-  const date = new Date(datetime);
-  return date.toLocaleString('en-KE', {
+  return formatDateTimeInAppTimeZone(datetime, {
     day: '2-digit',
     month: 'short',
     hour: '2-digit',
@@ -193,7 +183,7 @@ const RouteMonitoring: React.FC<RouteMonitoringProps> = ({ section }) => {
   const [apiError, setApiError] = useState<string | null>(null);
 
   const [selectedDate, setSelectedDate] = useState<string>(
-    new Date().toISOString().split('T')[0]
+    getTodayInAppTimeZone()
   );
   const [generationPeriod, setGenerationPeriod] = useState<TripPeriod>('Morning');
   const [generatingTrips, setGeneratingTrips] = useState(false);
@@ -812,7 +802,7 @@ const EmptyState: React.FC = () => (
   <div className="rm-empty">
     <p className="rm-empty-title">No trips found</p>
     <p className="rm-empty-sub">
-      {new Date().toISOString().split('T')[0] === new Date().toLocaleDateString('en-CA')
+      {getTodayInAppTimeZone() === new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Nairobi' })
         ? 'No trips scheduled for today.'
         : 'Try selecting a different date or adjust your filters.'}
     </p>

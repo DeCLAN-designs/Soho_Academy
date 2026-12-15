@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { ChangeEvent, FormEvent } from 'react'
+import { formatDateInAppTimeZone, formatDateTimeInAppTimeZone, getTodayInAppTimeZone } from '../../../../../utils/dateTime'
 import {
     fuelMaintenanceApi,
     type CreateFuelMaintenanceRequestPayload,
@@ -44,7 +45,7 @@ const CATEGORIES: FuelMaintenanceCategory[] = [
     'Inspection / Speed Governors',
 ]
 
-const today = () => new Date().toISOString().slice(0, 10)
+const today = () => getTodayInAppTimeZone()
 
 const currentTime = () => {
     const now = new Date()
@@ -72,7 +73,7 @@ const formatDate = (value: string) => {
         return value
     }
 
-    return date.toLocaleDateString()
+    return formatDateInAppTimeZone(date)
 }
 
 const formatDisplayTime = (value: string) => {
@@ -96,7 +97,7 @@ const formatDecisionAt = (value: string | null) => {
     }
 
     const date = new Date(value)
-    return Number.isNaN(date.getTime()) ? value : date.toLocaleString()
+    return Number.isNaN(date.getTime()) ? value : formatDateTimeInAppTimeZone(date)
 }
 
 const DriverFuelMaintenanceMenuItem = () => {

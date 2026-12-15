@@ -1,6 +1,7 @@
 const cron = require("node-cron");
 const { generateTripsForDate, generateTripsForRange } = require("../services/tripGenerationService.js");
 const { schedulerRuns, schedulerErrors } = require('../utils/metrics');
+const { getTodayDateInTimezone } = require('../utils/date.js');
 
 /**
  * Generate automated daily trips based on vehicle-route assignments.
@@ -56,7 +57,7 @@ const generateDailyTripsRange = async ({ startDate, endDate }) => {
 const initCronJobs = () => {
   // Schedule morning trips at 4:30 AM every day.
   cron.schedule("30 4 * * *", () => generateDailyTrips({
-    date: new Date().toISOString().split('T')[0],
+    date: getTodayDateInTimezone(),
     period: 'Morning'
   }), {
     scheduled: true,
@@ -65,7 +66,7 @@ const initCronJobs = () => {
 
   // Schedule evening trips at 2:00 PM every day.
   cron.schedule("0 14 * * *", () => generateDailyTrips({
-    date: new Date().toISOString().split('T')[0],
+    date: getTodayDateInTimezone(),
     period: 'Evening'
   }), {
     scheduled: true,

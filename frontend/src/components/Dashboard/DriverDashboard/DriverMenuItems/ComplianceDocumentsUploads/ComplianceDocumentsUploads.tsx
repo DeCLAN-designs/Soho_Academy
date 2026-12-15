@@ -1,4 +1,5 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react'
+import { formatDateInAppTimeZone, formatDateTimeInAppTimeZone } from '../../../../../utils/dateTime'
 import {
     driverComplianceDocumentApi,
     type ComplianceDocumentType,
@@ -46,7 +47,7 @@ const formatDate = (value: string) => {
         return value
     }
 
-    return date.toLocaleDateString()
+    return formatDateInAppTimeZone(date)
 }
 
 const formatTimestamp = (value: string) => {
@@ -56,7 +57,7 @@ const formatTimestamp = (value: string) => {
         return value
     }
 
-    return date.toLocaleString()
+    return formatDateTimeInAppTimeZone(date)
 }
 
 const buildUploadedByName = (firstName?: string, lastName?: string) => {

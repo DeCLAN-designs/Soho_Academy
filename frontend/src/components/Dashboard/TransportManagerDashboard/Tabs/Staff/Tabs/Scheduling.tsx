@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import axios from 'axios'
 import { API_BASE_URL } from '../../../../../../lib/api'
+import { formatDateInAppTimeZone, formatTimeInAppTimeZone, getTodayInAppTimeZone } from '../../../../../../utils/dateTime'
 import type { RoleSection } from '../../../../dashboard.types'
 import ListPagination, { LIST_PAGE_SIZE } from '../../../../shared/ListPagination'
 import './Scheduling.css'
@@ -49,7 +50,7 @@ axiosInstance.interceptors.request.use((config) => {
 });
 
 const Scheduling: React.FC<SchedulingProps> = ({ section }) => {
-  const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split('T')[0])
+  const [selectedDate, setSelectedDate] = useState(getTodayInAppTimeZone())
   const [trips, setTrips] = useState<Trip[]>([])
   const [routes, setRoutes] = useState<Route[]>([])
   const [drivers, setDrivers] = useState<User[]>([])
@@ -151,12 +152,12 @@ const Scheduling: React.FC<SchedulingProps> = ({ section }) => {
 
   const formatTime = (timeString: string) => {
     const date = new Date(timeString)
-    return date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
+    return formatTimeInAppTimeZone(date)
   }
 
   const formatDate = (dateString: string) => {
     const date = new Date(dateString)
-    return date.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
+    return formatDateInAppTimeZone(date, { weekday: 'short', month: 'short', day: 'numeric' })
   }
 
   const filteredTrips = trips.filter(trip => {

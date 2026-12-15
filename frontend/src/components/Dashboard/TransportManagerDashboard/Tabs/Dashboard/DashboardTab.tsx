@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { DashboardRoleConfig } from '../../../dashboard.types'
 import { transportManagerApi, fuelMaintenanceApi, driverIncidentApi, type VehicleMaintenanceRecord } from '../../../../../lib/api'
+import { formatTimeAgoInAppTimeZone } from '../../../../../utils/dateTime'
 import './DashboardTab.css'
 
 interface DashboardTabProps {
@@ -147,7 +148,7 @@ const DashboardTab = ({ section }: DashboardTabProps) => {
                     id: incident.id,
                     type: 'incident',
                     title: `Incident reported on ${incident.incidentDate || incident.date || 'N/A'}`,
-                    time: formatTimeAgo(incident.createdAt)
+                    time: formatTimeAgoInAppTimeZone(incident.createdAt)
                 })
             })
 
@@ -157,7 +158,7 @@ const DashboardTab = ({ section }: DashboardTabProps) => {
                     id: request.id,
                     type: 'student',
                     title: `${request.requestType}: ${request.requestTitle}`,
-                    time: formatTimeAgo(request.createdAt)
+                    time: formatTimeAgoInAppTimeZone(request.createdAt)
                 })
             })
 
@@ -167,7 +168,7 @@ const DashboardTab = ({ section }: DashboardTabProps) => {
                     id: request.id,
                     type: request.requestType === 'Fuel' ? 'fuel' : 'vehicle',
                     title: `${request.requestType} request for ${request.numberPlate}`,
-                    time: formatTimeAgo(request.createdAt)
+                    time: formatTimeAgoInAppTimeZone(request.createdAt)
                 })
             })
 
@@ -179,19 +180,6 @@ const DashboardTab = ({ section }: DashboardTabProps) => {
         } finally {
             setLoading(false)
         }
-    }
-
-    const formatTimeAgo = (dateString: string) => {
-        const date = new Date(dateString)
-        const now = new Date()
-        const diffMs = now.getTime() - date.getTime()
-        const diffMins = Math.floor(diffMs / 60000)
-        const diffHours = Math.floor(diffMs / 3600000)
-        const diffDays = Math.floor(diffMs / 86400000)
-
-        if (diffMins < 60) return `${diffMins} minutes ago`
-        if (diffHours < 24) return `${diffHours} hours ago`
-        return `${diffDays} days ago`
     }
 
     const handleQuickAction = (action: string) => {

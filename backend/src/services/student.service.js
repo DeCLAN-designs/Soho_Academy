@@ -2,6 +2,7 @@ const fs = require("fs");
 const path = require("path");
 const pool = require("../config/db.js");
 const { ensureUsersTable } = require("./auth.service.js");
+const { getTodayDateInTimezone } = require("../utils/date.js");
 
 const SCHEMA_PATH = path.join(__dirname, "../migration/schema.sql");
 const rawSchemaSql = fs.readFileSync(SCHEMA_PATH, "utf8");
@@ -64,7 +65,7 @@ const parentContactChangesTableSql =
     )
   `;
 
-const todayAsIsoDate = () => new Date().toISOString().slice(0, 10);
+const todayAsIsoDate = () => getTodayDateInTimezone();
 
 const migrateStudentsTableColumns = async () => {
   const [rows] = await pool.query(

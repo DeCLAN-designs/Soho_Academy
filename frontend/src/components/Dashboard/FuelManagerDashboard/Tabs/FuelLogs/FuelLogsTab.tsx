@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react';
+import { formatDateInAppTimeZone, getTodayInAppTimeZone } from '../../../../../utils/dateTime';
 import { createPortal } from 'react-dom';
 import { useFuelManagement } from '../FuelManagement/FuelManagementContext';
 import ListPagination, { LIST_PAGE_SIZE } from '../../../shared/ListPagination';
@@ -11,7 +12,7 @@ const FuelLogsTab = () => {
   const [showLogModal, setShowLogModal] = useState(false);
   const [logForm, setLogForm] = useState({
     numberPlate: '',
-    date: new Date().toISOString().split('T')[0],
+    date: getTodayInAppTimeZone(),
     litresFilled: '',
     costPerLitre: '180',
     odometerBefore: '',
@@ -33,7 +34,7 @@ const FuelLogsTab = () => {
   const fmtDate = (d: string): string => {
     if (!d) return 'N/A';
     try {
-      return new Date(d).toLocaleDateString('en-KE', { day: '2-digit', month: 'short', year: 'numeric' });
+      return formatDateInAppTimeZone(d, { day: '2-digit', month: 'short', year: 'numeric' });
     } catch {
       return 'Invalid date';
     }
@@ -93,7 +94,7 @@ const FuelLogsTab = () => {
       });
       setLogForm({
         numberPlate: '',
-        date: new Date().toISOString().split('T')[0],
+        date: getTodayInAppTimeZone(),
         litresFilled: '',
         costPerLitre: '180',
         odometerBefore: '',

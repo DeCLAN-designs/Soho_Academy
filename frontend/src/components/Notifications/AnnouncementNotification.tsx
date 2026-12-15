@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { formatDateTimeInAppTimeZone } from '../../utils/dateTime';
 import { useWebSocket } from '../../contexts/WebSocketContext';
 import './AnnouncementNotification.css';
 
@@ -67,7 +68,7 @@ const AnnouncementNotification = () => {
                 Target: {announcement.target_audience}
               </span>
               <span className="announcement-time">
-                {new Date(announcement.published_at).toLocaleString()}
+                {formatDateTimeInAppTimeZone(announcement.published_at)}
               </span>
             </div>
           </div>

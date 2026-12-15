@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
+import { formatDateInAppTimeZone, formatDateTimeInAppTimeZone } from '../../../../../../utils/dateTime';
 import axios from 'axios';
 import ListPagination, { LIST_PAGE_SIZE } from '../../../../shared/ListPagination';
 import './IncidentReports.css';
@@ -160,7 +161,7 @@ const IncidentReports = () => {
                     <strong>Location:</strong> {report.location}
                   </span>
                   <span className="detail">
-                    <strong>Date:</strong> {new Date(report.date).toLocaleDateString()}
+                    <strong>Date:</strong> {formatDateInAppTimeZone(report.date)}
                   </span>
                   {report.vehiclePlate && (
                     <span className="detail">
@@ -228,7 +229,7 @@ const IncidentReports = () => {
               </div>
               <div className="detail-row">
                 <label>Date:</label>
-                <span>{new Date(selectedReport.date).toLocaleString()}</span>
+                <span>{formatDateTimeInAppTimeZone(selectedReport.date)}</span>
               </div>
               {selectedReport.vehiclePlate && (
                 <div className="detail-row">

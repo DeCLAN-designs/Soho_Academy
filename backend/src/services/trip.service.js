@@ -7,6 +7,7 @@
 const pool = require("../config/db.js");
 const { EventPublisher } = require("../utils/eventPublisher.js");
 const { AuditLogger } = require("../utils/auditLogger.js");
+const { getTodayDateInTimezone, addDaysToDateInTimezone } = require("../utils/date.js");
 
 class TripService {
   constructor() {
@@ -512,8 +513,8 @@ class TripService {
    * Get upcoming trips for a driver
    */
   async getDriverTrips(driverUserId, fromDate = null, toDate = null) {
-    const startDate = fromDate || new Date().toISOString().split('T')[0];
-    const endDate = toDate || new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+    const startDate = fromDate || getTodayDateInTimezone();
+    const endDate = toDate || addDaysToDateInTimezone(7);
 
     const [trips] = await pool.query(
       `SELECT 

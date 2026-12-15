@@ -103,6 +103,8 @@ if (!host || !user || !database || !password) {
 }
 
 // 6. Create MySQL/TiDB connection pool
+const dbTimezone = process.env.DB_TIMEZONE || "+03:00";
+
 const pool = mysql.createPool({
   host,
   port,
@@ -110,7 +112,7 @@ const pool = mysql.createPool({
   password,
   database,
 
-  timezone: process.env.DB_TIMEZONE || "+03:00",
+  timezone: dbTimezone,
 
   waitForConnections: true,
   connectionLimit: Number(process.env.DB_CONNECTION_LIMIT || 5),
@@ -124,6 +126,17 @@ const pool = mysql.createPool({
   keepAliveInitialDelay: 10000,
 
   ssl,
+});
+
+// mysql2's timezone option controls Date conversion in Node, but it does not
+// set MySQL's session timezone. Set both so CURRENT_TIMESTAMP values are
+// returned and parsed in the same timezone.
+pool.on("connection", (connection) => {
+  connection.query("SET time_zone = ?", [dbTimezone], (error) => {
+    if (error) {
+      console.error("Unable to set database session timezone:", error.message);
+    }
+  });
 });
 
 // 7. Export connection pool

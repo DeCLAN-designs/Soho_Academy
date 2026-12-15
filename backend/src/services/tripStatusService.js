@@ -1,4 +1,5 @@
 const pool = require("../config/db.js");
+const { getTodayDateInTimezone } = require("../utils/date.js");
 
 /**
  * Trip Status Service
@@ -17,7 +18,7 @@ const pool = require("../config/db.js");
  * @returns {Object} Trip progress summary
  */
 const getLiveTripProgress = async ({ date, tripType, routeId } = {}) => {
-  const targetDate = date || new Date().toISOString().slice(0, 10);
+  const targetDate = date || getTodayDateInTimezone();
   
   let whereClause = 'DATE(tm.departure_time) = ?';
   const params = [targetDate];
@@ -225,7 +226,7 @@ const getTripAttendanceDetails = async (tripId) => {
  * @returns {Object} Aggregated statistics
  */
 const getAttendanceStatistics = async ({ startDate, endDate, tripType } = {}) => {
-  const start = startDate || new Date().toISOString().slice(0, 10);
+  const start = startDate || getTodayDateInTimezone();
   const end = endDate || start;
   
   let whereClause = 'attendance_date BETWEEN ? AND ?';
@@ -273,7 +274,7 @@ const getAttendanceStatistics = async ({ startDate, endDate, tripType } = {}) =>
  * @returns {Object} Dashboard metrics
  */
 const getDashboardMetrics = async (date = null) => {
-  const targetDate = date || new Date().toISOString().slice(0, 10);
+  const targetDate = date || getTodayDateInTimezone();
   
   // Get operational metrics
   const [operations] = await pool.query(

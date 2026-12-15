@@ -2,6 +2,7 @@ import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react'
 import ReactDOM from 'react-dom';
 import axios from 'axios';
 import { API_BASE_URL } from '../../../../../../lib/api';
+import { formatDateInAppTimeZone } from '../../../../../../utils/dateTime';
 import type { RoleSection } from '../../../../dashboard.types';
 import ListPagination, { LIST_PAGE_SIZE } from '../../../../shared/ListPagination';
 import './RoutePlanning.css';
@@ -196,7 +197,7 @@ const EMPTY_FORM: RouteFormData = {
 
 const fmtDate = (d: string) =>
   d && d !== '—'
-    ? new Date(d).toLocaleDateString('en-KE', {
+    ? formatDateInAppTimeZone(d, {
       day: '2-digit', month: 'short', year: 'numeric',
     })
     : '—';

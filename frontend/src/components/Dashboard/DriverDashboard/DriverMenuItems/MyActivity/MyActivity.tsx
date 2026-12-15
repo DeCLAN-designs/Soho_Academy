@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { formatDateInAppTimeZone, formatDateTimeInAppTimeZone } from '../../../../../utils/dateTime'
 import {
     driverComplaintApi,
     driverIncidentApi,
@@ -30,7 +31,7 @@ const formatDate = (value: string) => {
         return value
     }
 
-    return date.toLocaleDateString()
+    return formatDateInAppTimeZone(date)
 }
 
 const formatDateTime = (dateValue: string, timeValue?: string) => {
@@ -47,7 +48,7 @@ const formatTimestamp = (value: string) => {
         return value
     }
 
-    return date.toLocaleString()
+    return formatDateTimeInAppTimeZone(date)
 }
 
 const createSortValue = (dateValue: string, timeValue?: string, fallback?: string) => {
@@ -88,7 +89,7 @@ const mapFuelRequest = (request: FuelMaintenanceRequestRecord): ActivityEntry =>
         request.status,
         request.reviewedByName ? `${request.status} by ${request.reviewedByName}` : '',
         request.decisionAt
-            ? `Decision time ${new Date(request.decisionAt).toLocaleString()}`
+            ? `Decision time ${formatDateTimeInAppTimeZone(request.decisionAt)}`
             : '',
     ].filter(Boolean),
 })

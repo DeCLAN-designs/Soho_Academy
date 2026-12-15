@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
+import { getTodayInAppTimeZone } from '../../../../../../utils/dateTime';
 import { API_BASE_URL } from '../../../../../../lib/api';
 import ListPagination, { LIST_PAGE_SIZE } from '../../../../shared/ListPagination';
 import './FinancialReports.css';
@@ -83,7 +84,7 @@ const FinancialReports = () => {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `financial-report-${new Date().toISOString().split('T')[0]}.csv`;
+    a.download = `financial-report-${getTodayInAppTimeZone()}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   };

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { fuelMaintenanceApi, type FuelMaintenanceRequestRecord } from '../../../../../../lib/api'
+import { formatDateInAppTimeZone, formatDateTimeInAppTimeZone } from '../../../../../../utils/dateTime'
 import Loader from '../../../../../Loader/Loader'
 import ListPagination, { LIST_PAGE_SIZE } from '../../../../shared/ListPagination'
 
@@ -168,7 +169,7 @@ const FuelRequests = () => {
                                                 </p>
                                             )}
                                             <p className="date">
-                                                {new Date(request.requestDate).toLocaleDateString()}
+                                                {formatDateInAppTimeZone(request.requestDate)}
                                             </p>
                                         </div>
                                     </div>
@@ -262,7 +263,7 @@ const FuelRequests = () => {
                                             <p>
                                                 <strong>Decision time:</strong>{' '}
                                                 {request.decisionAt
-                                                    ? new Date(request.decisionAt).toLocaleString()
+                                                    ? formatDateTimeInAppTimeZone(request.decisionAt)
                                                     : 'N/A'}
                                             </p>
                                             <p>

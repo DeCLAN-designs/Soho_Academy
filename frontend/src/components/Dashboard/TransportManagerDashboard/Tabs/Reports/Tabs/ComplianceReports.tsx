@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
+import { formatDateInAppTimeZone, formatDateTimeInAppTimeZone, getTodayInAppTimeZone } from '../../../../../../utils/dateTime';
 import { API_BASE_URL } from '../../../../../../lib/api';
 import ListPagination, { LIST_PAGE_SIZE } from '../../../../shared/ListPagination';
 import './ComplianceReports.css';
@@ -87,7 +88,7 @@ const ComplianceReports = () => {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `compliance-report-${new Date().toISOString().split('T')[0]}.csv`;
+    a.download = `compliance-report-${getTodayInAppTimeZone()}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -216,7 +217,7 @@ const ComplianceReports = () => {
                   <tr key={idx}>
                     <td>{doc.document_type}</td>
                     <td>{doc.number_plate}</td>
-                    <td>{new Date(doc.expiry_date).toLocaleDateString()}</td>
+                    <td>{formatDateInAppTimeZone(doc.expiry_date)}</td>
                     <td>
                       <span className={`days-badge ${daysUntil <= 7 ? 'critical' : daysUntil <= 14 ? 'warning' : 'info'}`}>
                         {daysUntil} days
@@ -270,7 +271,7 @@ const ComplianceReports = () => {
                   <td>{audit.entityType}</td>
                   <td>{audit.action}</td>
                   <td><strong>{audit.count}</strong></td>
-                  <td>{new Date(audit.last_occurrence).toLocaleString()}</td>
+                  <td>{formatDateTimeInAppTimeZone(audit.last_occurrence)}</td>
                 </tr>
               ))}
             </tbody>

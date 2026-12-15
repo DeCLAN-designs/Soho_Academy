@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react'
 import ReactDOM from 'react-dom'
 import type { RoleSection } from '../../../../dashboard.types'
 import { transportManagerApi, type AcademicYearRecord, type AcademicTermRecord, type CalendarEventRecord } from '../../../../../../lib/api'
+import { formatDateInAppTimeZone, getTodayInAppTimeZone } from '../../../../../../utils/dateTime'
 import './TransportCalendar.css'
 
 interface TransportCalendarProps {
@@ -12,15 +13,15 @@ const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
 // Helper function for consistent date formatting
 const formatDate = (dateString: string): string => {
-    return new Date(dateString).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+    return formatDateInAppTimeZone(dateString, { month: 'short', day: 'numeric', year: 'numeric' })
 }
 
 const formatFullDate = (dateString: string): string => {
-    return new Date(dateString).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })
+    return formatDateInAppTimeZone(dateString, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })
 }
 
 const TransportCalendar: React.FC<TransportCalendarProps> = ({ section }) => {
-    const [selectedDate] = useState(new Date().toISOString().slice(0, 10))
+    const [selectedDate] = useState(getTodayInAppTimeZone())
     const [view, setView] = useState<'month' | 'week'>('month')
     const [loading, setLoading] = useState(false)
     const [availability, setAvailability] = useState<{ transportEnabled: boolean; source?: string } | null>(null)
@@ -323,7 +324,7 @@ const TransportCalendar: React.FC<TransportCalendarProps> = ({ section }) => {
                 <div className="transport-calendar__grid">
                     <div className="transport-calendar__month">
                         <div className="transport-calendar__month-header">
-                            <strong>{currentMonthDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</strong>
+                            <strong>{formatDateInAppTimeZone(currentMonthDate, { month: 'long', year: 'numeric' })}</strong>
                             <span>Transport availability overview</span>
                         </div>
                         <div className="transport-calendar__legend">

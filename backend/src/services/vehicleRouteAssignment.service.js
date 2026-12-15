@@ -1,5 +1,6 @@
 const pool = require("../config/db.js");
 const { ensureVehicleRegistered } = require("./vehicleRegistry.service.js");
+const { getTodayDateInTimezone } = require("../utils/date.js");
 
 let routeColumnsPromise;
 
@@ -115,7 +116,7 @@ const lockAndValidateStaffAssignments = async (
  * Returns assignments that are effective on the given date
  */
 const getAssignmentsForDate = async ({ date }) => {
-  const targetDate = date || new Date().toISOString().slice(0, 10);
+  const targetDate = date || getTodayDateInTimezone();
   const routeColumns = await getRouteSelectColumns();
 
   const [rows] = await pool.query(
@@ -176,7 +177,7 @@ const getAssignmentsForDate = async ({ date }) => {
  * Get assignments for a specific vehicle
  */
 const getAssignmentsForVehicle = async ({ vehiclePlate, date }) => {
-  const targetDate = date || new Date().toISOString().slice(0, 10);
+  const targetDate = date || getTodayDateInTimezone();
   const routeColumns = await getRouteSelectColumns();
 
   const [rows] = await pool.query(
@@ -237,7 +238,7 @@ const getAssignmentsForVehicle = async ({ vehiclePlate, date }) => {
  * Get assignment for a specific route, time period, and date
  */
 const getAssignmentForRouteAndPeriod = async ({ routeId, timePeriod, date }) => {
-  const targetDate = date || new Date().toISOString().slice(0, 10);
+  const targetDate = date || getTodayDateInTimezone();
   const routeColumns = await getRouteSelectColumns();
 
   const [rows] = await pool.query(
@@ -332,7 +333,7 @@ const createAssignment = async ({ payload, userId }) => {
   }
 
   const registeredVehiclePlate = await ensureVehicleRegistered(vehiclePlate);
-  const effectiveFromDate = effectiveFrom || new Date().toISOString().slice(0, 10);
+  const effectiveFromDate = effectiveFrom || getTodayDateInTimezone();
   const connection = await pool.getConnection();
   let result;
 

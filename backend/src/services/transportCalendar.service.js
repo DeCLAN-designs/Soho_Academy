@@ -1,11 +1,12 @@
 const pool = require('../config/db.js');
+const { getTodayDateInTimezone } = require('../utils/date.js');
 
 /**
  * Evaluate whether transport is enabled for the given date.
  * Returns an object: { transportEnabled: boolean, source: string }
  */
 const isTransportDay = async (dateStr) => {
-  const date = dateStr || new Date().toISOString().slice(0, 10);
+  const date = dateStr || getTodayDateInTimezone();
 
   // 1. Holiday overrides (explicit single-day override)
   const [holidayRows] = await pool.query(

@@ -1,4 +1,5 @@
 import { useFuelManagement } from '../FuelManagement/FuelManagementContext';
+import { formatDateInAppTimeZone } from '../../../../../utils/dateTime';
 import './MileageAnomaliesTab.css';
 
 const MileageAnomaliesTab = () => {
@@ -7,7 +8,7 @@ const MileageAnomaliesTab = () => {
   const fmtDate = (d: string): string => {
     if (!d) return 'N/A';
     try {
-      return new Date(d).toLocaleDateString('en-KE', { day: '2-digit', month: 'short', year: 'numeric' });
+      return formatDateInAppTimeZone(d, { day: '2-digit', month: 'short', year: 'numeric' });
     } catch {
       return 'Invalid date';
     }

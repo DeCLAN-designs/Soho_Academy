@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { formatDateInAppTimeZone, formatDateTimeInAppTimeZone } from '../../../../../utils/dateTime'
 import {
     authApi,
     driverComplaintApi,
@@ -39,7 +40,7 @@ const formatDate = (value: string) => {
         return value
     }
 
-    return date.toLocaleDateString()
+    return formatDateInAppTimeZone(date)
 }
 
 const formatDateTime = (dateValue: string, timeValue?: string) => {
@@ -54,7 +55,7 @@ const formatTimestamp = (value: string) => {
         return value
     }
 
-    return date.toLocaleString()
+    return formatDateTimeInAppTimeZone(date)
 }
 
 const createSortValue = (dateValue: string, timeValue?: string, fallback?: string) => {
@@ -206,7 +207,7 @@ const DriverDashboardMenuItem = () => {
             totalReports: combinedActivity.length,
             weeklyReports: combinedActivity.filter((item) => isWithinLastSevenDays(item.sortValue)).length,
         })
-        setLastUpdated(new Date().toLocaleString())
+        setLastUpdated(formatDateTimeInAppTimeZone(new Date()))
 
         if (withLoader) {
             setIsLoading(false)

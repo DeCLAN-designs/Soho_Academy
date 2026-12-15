@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react';
+import { formatDateInAppTimeZone } from '../../../../../utils/dateTime';
 import { createPortal } from 'react-dom';
 import { useFuelManagement, type FuelRequest } from '../FuelManagement/FuelManagementContext';
 import ListPagination, { LIST_PAGE_SIZE } from '../../../shared/ListPagination';
@@ -21,7 +22,7 @@ const FuelRequestsTab = () => {
   const fmtDate = (d: string): string => {
     if (!d) return 'N/A';
     try {
-      return new Date(d).toLocaleDateString('en-KE', { day: '2-digit', month: 'short', year: 'numeric' });
+      return formatDateInAppTimeZone(d, { day: '2-digit', month: 'short', year: 'numeric' });
     } catch {
       return 'Invalid date';
     }

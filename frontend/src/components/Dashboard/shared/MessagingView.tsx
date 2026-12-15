@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { formatDateInAppTimeZone, formatDateTimeInAppTimeZone } from '../../../utils/dateTime';
 import { createPortal } from 'react-dom';
 import axios from 'axios';
 import { useSearchParams } from 'react-router-dom';
@@ -329,7 +330,7 @@ const MessagingView = ({ allowedRecipients = ['Transport Manager', 'School Admin
                       )}
                     </div>
                     <span className="messaging-view-date">
-                      {new Date(message.sent_at).toLocaleDateString()}
+                      {formatDateInAppTimeZone(message.sent_at)}
                     </span>
                   </div>
                   <div className="messaging-view-subject">{message.subject}</div>
@@ -383,7 +384,7 @@ const MessagingView = ({ allowedRecipients = ['Transport Manager', 'School Admin
                     </span>
                   </div>
                   <span className="messaging-view-date">
-                    {new Date(announcement.published_at).toLocaleDateString()}
+                    {formatDateInAppTimeZone(announcement.published_at)}
                   </span>
                 </div>
                 <div className="messaging-view-subject">{announcement.title}</div>
@@ -482,14 +483,14 @@ const MessagingView = ({ allowedRecipients = ['Transport Manager', 'School Admin
                     )}
                   </div>
                   <span className="messaging-view-message-date">
-                    {new Date(selectedMessage.sent_at).toLocaleString()}
+                    {formatDateTimeInAppTimeZone(selectedMessage.sent_at)}
                   </span>
                 </div>
                 <div className="messaging-view-message-subject">{selectedMessage.subject}</div>
                 <div className="messaging-view-message-body">{selectedMessage.content}</div>
                 {selectedMessage.read_at && (
                   <div className="messaging-view-message-read-at">
-                    Read at: {new Date(selectedMessage.read_at).toLocaleString()}
+                    Read at: {formatDateTimeInAppTimeZone(selectedMessage.read_at)}
                   </div>
                 )}
               </div>
@@ -505,7 +506,7 @@ const MessagingView = ({ allowedRecipients = ['Transport Manager', 'School Admin
                   </div>
                   <div>
                     <span>Published</span>
-                    <strong>{new Date(selectedAnnouncement.published_at).toLocaleString()}</strong>
+                    <strong>{formatDateTimeInAppTimeZone(selectedAnnouncement.published_at)}</strong>
                   </div>
                 </div>
                 <div className="messaging-view-announcement-subject">

@@ -2,6 +2,7 @@ import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react'
 import { createPortal } from 'react-dom';
 import axios from 'axios';
 import { API_BASE_URL } from '../../../../../../lib/api';
+import { formatDateInAppTimeZone, formatDateTimeInAppTimeZone, getCurrentTimeInAppTimeZone, getTodayInAppTimeZone } from '../../../../../../utils/dateTime';
 import type { RoleSection } from '../../../../dashboard.types';
 import ListPagination, { LIST_PAGE_SIZE } from '../../../../shared/ListPagination';
 import './FuelManagement.css';
@@ -291,7 +292,7 @@ const fmtCost = (n: number): string => {
 const fmtDate = (d: string): string => {
   if (!d) return 'N/A';
   try {
-    return new Date(d).toLocaleDateString('en-KE', { day: '2-digit', month: 'short', year: 'numeric' });
+    return formatDateInAppTimeZone(d, { day: '2-digit', month: 'short', year: 'numeric' });
   } catch {
     return 'Invalid date';
   }
@@ -323,7 +324,7 @@ const FuelManagement: React.FC<FuelManagementProps> = ({ section }) => {
   });
   const [logForm, setLogForm] = useState<NewLogForm>({
     numberPlate: '',
-    date: new Date().toISOString().split('T')[0],
+    date: getTodayInAppTimeZone(),
     litresFilled: '',
     costPerLitre: '180',
     odometerBefore: '',
@@ -738,8 +739,8 @@ const FuelManagement: React.FC<FuelManagementProps> = ({ section }) => {
     try {
       const now = new Date();
       const newRequest: Partial<FuelRequest> = {
-        requestDate: now.toISOString().split('T')[0],
-        requestTime: now.toTimeString().split(' ')[0],
+        requestDate: getTodayInAppTimeZone(now),
+        requestTime: getCurrentTimeInAppTimeZone(now),
         numberPlate: reqForm.numberPlate,
         currentMileage: Number(reqForm.currentMileage),
         requestType: reqForm.requestType as RequestType,
@@ -793,7 +794,7 @@ const FuelManagement: React.FC<FuelManagementProps> = ({ section }) => {
       setLogs(prev => [created as FuelLog, ...prev]);
       setLogForm({
         numberPlate: '',
-        date: new Date().toISOString().split('T')[0],
+        date: getTodayInAppTimeZone(),
         litresFilled: '',
         costPerLitre: '180',
         odometerBefore: '',
@@ -1671,7 +1672,7 @@ const FuelManagement: React.FC<FuelManagementProps> = ({ section }) => {
               {r.status !== 'Pending' && (
                 <>
                   <div><small>Decision By</small><div>{r.reviewedByName || '—'}</div></div>
-                  <div><small>Decision Time</small><div>{r.decisionAt ? new Date(r.decisionAt).toLocaleString() : '—'}</div></div>
+                  <div><small>Decision Time</small><div>{r.decisionAt ? formatDateTimeInAppTimeZone(r.decisionAt) : '—'}</div></div>
                 </>
               )}
               {r.status === 'Rejected' && (

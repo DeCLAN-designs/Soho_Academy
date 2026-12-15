@@ -2,6 +2,7 @@ const pool = require("../config/db.js");
 const { ensureUsersTable } = require("./auth.service.js");
 const { ensureStudentsTables } = require("./student.service.js");
 const { AuditLogger } = require("../utils/auditLogger.js");
+const { getTodayDateInTimezone } = require("../utils/date.js");
 
 const auditLogger = new AuditLogger();
 
@@ -553,7 +554,7 @@ const listChildrenTransportForParent = async ({ parentUserId }) => {
 
   const studentIds = studentRows.map((row) => row.id);
   const placeholders = studentIds.map(() => "?").join(", ");
-  const today = new Date().toISOString().slice(0, 10);
+  const today = getTodayDateInTimezone();
 
   const [assignmentRows] = await pool.query(
     `

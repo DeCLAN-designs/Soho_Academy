@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { formatDateInAppTimeZone } from '../../../../../../utils/dateTime';
 import { createPortal } from 'react-dom';
 import axios from 'axios';
 import ListPagination, { LIST_PAGE_SIZE } from '../../../../shared/ListPagination';
@@ -196,9 +197,9 @@ const Announcements = () => {
                 <div className="announcement-meta">
                   <span><strong>Target:</strong> {announcement.target_audience}</span>
                   <span><strong>Created by:</strong> {announcement.creator_first_name} {announcement.creator_last_name}</span>
-                  <span><strong>Created:</strong> {new Date(announcement.created_at).toLocaleDateString()}</span>
+                  <span><strong>Created:</strong> {formatDateInAppTimeZone(announcement.created_at)}</span>
                   {announcement.published_at && (
-                    <span><strong>Published:</strong> {new Date(announcement.published_at).toLocaleDateString()}</span>
+                    <span><strong>Published:</strong> {formatDateInAppTimeZone(announcement.published_at)}</span>
                   )}
                 </div>
                 <ListPagination

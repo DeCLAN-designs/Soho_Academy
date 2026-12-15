@@ -7,6 +7,7 @@ const {
 const { generateDailyTrips } = require("../jobs/dailyTrips.job.js");
 const { validateTripById } = require('../services/tripValidation.service');
 const { transitionTripStatus } = require('../services/tripState.service');
+const { getTodayDateInTimezone } = require('../utils/date.js');
 
 const handleTripsError = (res, error, defaultMessage) => {
   if (
@@ -40,9 +41,9 @@ const getTripsByDate = async (req, res) => {
   try {
     const date = req.params.date || req.query.date;
     // Use self-healing recovery when requesting today's trips
-    const targetDate = date || new Date().toISOString().slice(0,10);
+    const targetDate = date || getTodayDateInTimezone();
     let trips;
-    const todayStr = new Date().toISOString().slice(0,10);
+    const todayStr = getTodayDateInTimezone();
     if (targetDate === todayStr) {
       trips = await listOrRecoverTripsForDate(targetDate);
     } else {

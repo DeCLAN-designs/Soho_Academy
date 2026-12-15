@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { formatDateTimeInAppTimeZone } from '../../../../../../utils/dateTime';
 import { createPortal } from 'react-dom';
 import axios from 'axios';
 import ListPagination, { LIST_PAGE_SIZE } from '../../../../shared/ListPagination';
@@ -256,9 +257,9 @@ const ParentNotifications = () => {
               <div className="notification-body">
                 <p>{notification.message}</p>
                 <div className="notification-meta">
-                  <span>Sent: {new Date(notification.sent_at).toLocaleString()}</span>
+                  <span>Sent: {formatDateTimeInAppTimeZone(notification.sent_at)}</span>
                   {notification.read_at && (
-                    <span>Read: {new Date(notification.read_at).toLocaleString()}</span>
+                    <span>Read: {formatDateTimeInAppTimeZone(notification.read_at)}</span>
                   )}
                 </div>
                 <ListPagination

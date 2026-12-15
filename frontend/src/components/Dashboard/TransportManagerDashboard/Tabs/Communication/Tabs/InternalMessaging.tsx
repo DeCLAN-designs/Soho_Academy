@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { formatDateTimeInAppTimeZone } from '../../../../../../utils/dateTime';
 import { createPortal } from 'react-dom';
 import axios from 'axios';
 import { apiUrl } from '../../../../../../lib/api';
@@ -239,7 +240,7 @@ const InternalMessaging = () => {
               <div className="message-body">
                 <p>{message.content.substring(0, 100)}{message.content.length > 100 ? '...' : ''}</p>
                 <div className="message-meta">
-                  <span>{new Date(message.sent_at).toLocaleString()}</span>
+                  <span>{formatDateTimeInAppTimeZone(message.sent_at)}</span>
                 </div>
               </div>
             </div>
@@ -316,9 +317,9 @@ const InternalMessaging = () => {
               <div className="message-subject">{selectedMessage.subject}</div>
               <div className="message-content">{selectedMessage.content}</div>
               <div className="message-timestamps">
-                <span>Sent: {new Date(selectedMessage.sent_at).toLocaleString()}</span>
+                <span>Sent: {formatDateTimeInAppTimeZone(selectedMessage.sent_at)}</span>
                 {selectedMessage.read_at && (
-                  <span>Read: {new Date(selectedMessage.read_at).toLocaleString()}</span>
+                  <span>Read: {formatDateTimeInAppTimeZone(selectedMessage.read_at)}</span>
                 )}
               </div>
               <div className="modal-actions">

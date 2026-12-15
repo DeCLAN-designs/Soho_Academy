@@ -1,4 +1,5 @@
 const pool = require("../config/db.js");
+const { getTodayDateInTimezone } = require("../utils/date.js");
 
 let stopColumnsPromise;
 
@@ -164,7 +165,7 @@ const createStudentAssignment = async ({ payload }) => {
   await ensureStudentNotAssigned({ studentId });
   const tripType = String(payload.tripType ?? payload.trip_type ?? "Both").trim();
   const status = String(payload.status ?? "Active").trim();
-  const effectiveFrom = normalizeDate(payload.effectiveFrom ?? payload.effective_from) || new Date().toISOString().slice(0, 10);
+  const effectiveFrom = normalizeDate(payload.effectiveFrom ?? payload.effective_from) || getTodayDateInTimezone();
   const effectiveTo = normalizeDate(payload.effectiveTo ?? payload.effective_to) || null;
 
   const [result] = await pool.query(`

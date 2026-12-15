@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
+import { formatDateInAppTimeZone, getTodayInAppTimeZone } from '../../../../../../utils/dateTime';
 import axios from 'axios';
 import ListPagination, { LIST_PAGE_SIZE } from '../../../../shared/ListPagination';
 import './Violations.css';
@@ -94,7 +95,7 @@ const Violations = () => {
     setFormData({
       type: '',
       description: '',
-      reportedDate: new Date().toISOString().split('T')[0],
+      reportedDate: getTodayInAppTimeZone(),
       severity: 'Medium',
       assignedToUserId: '',
     });
@@ -118,7 +119,7 @@ const Violations = () => {
     setActionFormData({
       status: violation.status,
       actionTaken: violation.action_taken || '',
-      actionDate: violation.action_date || new Date().toISOString().split('T')[0],
+      actionDate: violation.action_date || getTodayInAppTimeZone(),
     });
     setShowActionModal(true);
   };
@@ -315,7 +316,7 @@ const Violations = () => {
               <div className="violation-body">
                 <p className="description">{violation.description}</p>
                 <div className="violation-details">
-                  <span><strong>Reported:</strong> {new Date(violation.reported_date).toLocaleDateString()}</span>
+                  <span><strong>Reported:</strong> {formatDateInAppTimeZone(violation.reported_date)}</span>
                   {violation.reporter_first_name && (
                     <span><strong>By:</strong> {violation.reporter_first_name} {violation.reporter_last_name}</span>
                   )}
@@ -328,7 +329,7 @@ const Violations = () => {
                     <strong>Action Taken:</strong>
                     <p>{violation.action_taken}</p>
                     {violation.action_date && (
-                      <span><strong>Date:</strong> {new Date(violation.action_date).toLocaleDateString()}</span>
+                      <span><strong>Date:</strong> {formatDateInAppTimeZone(violation.action_date)}</span>
                     )}
                     {violation.action_taker_first_name && (
                       <span><strong>By:</strong> {violation.action_taker_first_name} {violation.action_taker_last_name}</span>

@@ -7,6 +7,7 @@
 const pool = require("../config/db.js");
 const { EventPublisher } = require("../utils/eventPublisher.js");
 const { AuditLogger } = require("../utils/auditLogger.js");
+const { getTodayDateInTimezone } = require("../utils/date.js");
 
 class RouteService {
   constructor() {
@@ -521,7 +522,7 @@ class RouteService {
    * Get available routes for student assignment
    */
   async getAvailableRoutes(studentId, routeDate = null) {
-    const dateFilter = routeDate || new Date().toISOString().split('T')[0];
+    const dateFilter = routeDate || getTodayDateInTimezone();
 
     const [routes] = await pool.query(
       `SELECT 

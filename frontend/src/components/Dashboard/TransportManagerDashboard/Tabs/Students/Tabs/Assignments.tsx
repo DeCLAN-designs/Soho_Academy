@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
 import { API_BASE_URL } from '../../../../../../lib/api';
+import { formatDateInAppTimeZone, getTodayInAppTimeZone } from '../../../../../../utils/dateTime';
 import "./Assignments.css";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -150,7 +151,7 @@ const createEmptyForm = () => ({
   stopId: '',
   tripType: 'Both' as 'Morning' | 'Evening' | 'Both',
   status: 'Active' as 'Active' | 'Inactive' | 'Temporary',
-  effectiveFrom: new Date().toISOString().slice(0, 10),
+  effectiveFrom: getTodayInAppTimeZone(),
   effectiveTo: '',
 });
 
@@ -702,9 +703,9 @@ const Assignments = () => {
                   </td>
                   <td className="assignments-table-cell">
                     <div className="assignments-effective-dates">
-                      <span>From: {new Date(assignment.effectiveFrom).toLocaleDateString('en-KE')}</span>
+                      <span>From: {formatDateInAppTimeZone(assignment.effectiveFrom)}</span>
                       {assignment.effectiveTo && (
-                        <span>To: {new Date(assignment.effectiveTo).toLocaleDateString('en-KE')}</span>
+                        <span>To: {formatDateInAppTimeZone(assignment.effectiveTo)}</span>
                       )}
                     </div>
                   </td>

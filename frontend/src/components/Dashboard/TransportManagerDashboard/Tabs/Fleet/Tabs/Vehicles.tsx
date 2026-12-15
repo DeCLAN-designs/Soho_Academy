@@ -2,6 +2,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import axios from 'axios';
 import { API_BASE_URL } from '../../../../../../lib/api';
+import { formatDateInAppTimeZone } from '../../../../../../utils/dateTime';
 import BulkVehicleRegistrationModal, { type BulkVehicleInput } from './BulkVehicleRegistrationModal';
 import './Vehicles.css';
 
@@ -561,7 +562,7 @@ const Vehicles: React.FC = () => {
     const d = new Date(dateStr);
     return isNaN(d.getTime())
       ? dateStr
-      : d.toLocaleDateString('en-KE', { day: '2-digit', month: 'short', year: 'numeric' });
+      : formatDateInAppTimeZone(d, { day: '2-digit', month: 'short', year: 'numeric' });
   };
 
   const getHistory = (vehicleId: string): HistoryEntry[] =>

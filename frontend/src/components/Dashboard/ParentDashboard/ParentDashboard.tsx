@@ -1,4 +1,5 @@
 import type { DashboardRoleConfig } from '../dashboard.types'
+import { formatDateInAppTimeZone, formatDateTimeInAppTimeZone, formatTimeInAppTimeZone, getTodayInAppTimeZone } from '../../../utils/dateTime'
 import { type FormEvent, useEffect, useMemo, useState } from 'react'
 import {
     parentApi,
@@ -32,7 +33,7 @@ const formatTimestampValue = (value: string | null) => {
     const parsed = new Date(value)
     if (Number.isNaN(parsed.getTime())) return value
 
-    return parsed.toLocaleString()
+    return formatDateTimeInAppTimeZone(parsed)
 }
 
 const formatTimeValue = (value: string | null) => {
@@ -41,7 +42,7 @@ const formatTimeValue = (value: string | null) => {
     const parsed = new Date(value)
     if (Number.isNaN(parsed.getTime())) return value
 
-    return parsed.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    return formatTimeInAppTimeZone(parsed)
 }
 
 const formatStopLocation = (stop: ParentTransportStopRecord | null) => {
@@ -54,7 +55,7 @@ const formatAttendanceDateLabel = (value: string) => {
     const parsed = new Date(`${value}T00:00:00`)
     if (Number.isNaN(parsed.getTime())) return value
 
-    return parsed.toLocaleDateString(undefined, {
+    return formatDateInAppTimeZone(parsed, {
         weekday: 'short',
         month: 'short',
         day: 'numeric',
@@ -324,7 +325,7 @@ const ParentDashboard = ({ activeSection }: ParentDashboardProps) => {
 
         try {
             // Check transport availability before loading transport profiles
-            const todayStr = new Date().toISOString().slice(0,10)
+            const todayStr = getTodayInAppTimeZone()
             const availRes = await fetch(`/api/transport-manager/transport/availability/${todayStr}`)
             if (availRes.ok) {
                 const availJson = await availRes.json()

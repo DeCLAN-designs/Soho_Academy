@@ -1,4 +1,5 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react'
+import { formatDateTimeInAppTimeZone } from '../../../../../utils/dateTime'
 import { authApi, type AuthenticatedUserRecord } from '../../../../../lib/api'
 import { useAuth } from '../../../../../contexts/AuthContext'
 import Loader from '../../../../Loader/Loader'
@@ -87,7 +88,7 @@ const DriverProfileMenuItem = () => {
             const nextProfile = response.data || fallbackProfile
             setProfile(nextProfile)
             syncLocalForm(nextProfile)
-            setLastSyncedAt(new Date().toLocaleString())
+            setLastSyncedAt(formatDateTimeInAppTimeZone(new Date()))
         } catch (error) {
             const nextProfile = profile || fallbackProfile
             setErrorMessage(error instanceof Error ? error.message : 'Failed to load profile.')
@@ -263,7 +264,7 @@ const DriverProfileMenuItem = () => {
 
             setProfile(nextProfile)
             syncLocalForm(nextProfile)
-            setLastSyncedAt(new Date().toLocaleString())
+            setLastSyncedAt(formatDateTimeInAppTimeZone(new Date()))
             setStatusMessage({
                 tone: 'success',
                 message: 'Profile updated successfully.',

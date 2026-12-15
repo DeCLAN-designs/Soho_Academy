@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { formatDateInAppTimeZone } from '../../../utils/dateTime'
 import type { FormEvent } from 'react'
 import { studentApi } from '../../../lib/api'
 import type {
@@ -130,7 +131,7 @@ const formatDate = (value: string | null) => {
         return value
     }
 
-    return date.toLocaleDateString()
+    return formatDateInAppTimeZone(date)
 }
 
 const getStudentLabel = (student: StudentRecord) =>

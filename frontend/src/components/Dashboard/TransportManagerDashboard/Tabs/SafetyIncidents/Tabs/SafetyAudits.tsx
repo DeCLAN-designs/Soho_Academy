@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { formatDateInAppTimeZone } from '../../../../../../utils/dateTime';
 import { createPortal } from 'react-dom';
 import axios from 'axios';
 import ListPagination, { LIST_PAGE_SIZE } from '../../../../shared/ListPagination';
@@ -268,9 +269,9 @@ const SafetyAudits = () => {
               <div className="audit-body">
                 {audit.description && <p className="description">{audit.description}</p>}
                 <div className="audit-details">
-                  <span><strong>Scheduled:</strong> {new Date(audit.scheduled_date).toLocaleDateString()}</span>
+                  <span><strong>Scheduled:</strong> {formatDateInAppTimeZone(audit.scheduled_date)}</span>
                   {audit.conducted_date && (
-                    <span><strong>Conducted:</strong> {new Date(audit.conducted_date).toLocaleDateString()}</span>
+                    <span><strong>Conducted:</strong> {formatDateInAppTimeZone(audit.conducted_date)}</span>
                   )}
                   {audit.auditor_first_name && (
                     <span><strong>Auditor:</strong> {audit.auditor_first_name} {audit.auditor_last_name}</span>

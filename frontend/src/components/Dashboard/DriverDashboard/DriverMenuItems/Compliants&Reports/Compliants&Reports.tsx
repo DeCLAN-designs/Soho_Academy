@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ChangeEvent, FormEvent } from 'react'
+import { formatDateTimeInAppTimeZone } from '../../../../../utils/dateTime'
 import { driverComplaintApi } from '../../../../../lib/api'
 import type {
     ComplaintType,
@@ -46,7 +47,7 @@ const formatDisplayDate = (value: string) => {
         return value
     }
 
-    return date.toLocaleString()
+    return formatDateTimeInAppTimeZone(date)
 }
 
 const formatFileSize = (sizeInBytes: number) => {

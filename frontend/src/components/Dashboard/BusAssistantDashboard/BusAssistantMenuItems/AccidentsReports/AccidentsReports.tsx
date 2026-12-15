@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ChangeEvent, FormEvent } from 'react'
+import { formatDateInAppTimeZone, getTodayInAppTimeZone } from '../../../../../utils/dateTime'
 import { driverIncidentApi } from '../../../../../lib/api'
 import type { DriverIncidentReportRecord } from '../../../../../lib/api'
 import { useAuth } from '../../../../../contexts/AuthContext'
@@ -28,7 +29,7 @@ type IncidentView = 'report' | 'history'
 const MAX_IMAGE_COUNT = 5
 const MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024
 
-const today = () => new Date().toISOString().slice(0, 10)
+const today = () => getTodayInAppTimeZone()
 
 const currentTime = () => {
     const now = new Date()
@@ -58,7 +59,7 @@ const formatDisplayDate = (value: string) => {
         return value
     }
 
-    return date.toLocaleDateString()
+    return formatDateInAppTimeZone(date)
 }
 
 const formatFileSize = (sizeInBytes: number) => {
