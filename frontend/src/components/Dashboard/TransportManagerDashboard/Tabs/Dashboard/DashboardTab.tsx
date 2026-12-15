@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { DashboardRoleConfig } from '../../../dashboard.types'
-import { transportManagerApi, fuelMaintenanceApi, driverIncidentApi } from '../../../../../lib/api'
+import { transportManagerApi, fuelMaintenanceApi, driverIncidentApi, type VehicleMaintenanceRecord } from '../../../../../lib/api'
 import './DashboardTab.css'
 
 interface DashboardTabProps {
@@ -48,6 +48,8 @@ interface RecentActivity {
     time: string
 }
 
+const unwrapResponse = (response: any) => response?.data ?? response
+
 const DashboardTab = ({ section }: DashboardTabProps) => {
     const navigate = useNavigate()
     const [metrics, setMetrics] = useState<DashboardMetrics>({
@@ -59,6 +61,7 @@ const DashboardTab = ({ section }: DashboardTabProps) => {
         requests: { pendingRequests: 0, fuelRequests: 0, maintenanceRequests: 0 }
     })
     const [recentActivity, setRecentActivity] = useState<RecentActivity[]>([])
+    const [maintenanceVehicles, setMaintenanceVehicles] = useState<VehicleMaintenanceRecord[]>([])
     const [loading, setLoading] = useState(true)
 
     useEffect(() => {
@@ -70,23 +73,26 @@ const DashboardTab = ({ section }: DashboardTabProps) => {
             setLoading(true)
             
             // Fetch all data in parallel
-            const [routesData, vehiclesData, studentsData, staffData, parentRequests, fuelRequests, incidentReports] = await Promise.all([
+            const [routesData, vehiclesData, studentsData, staffData, parentRequests, fuelRequests, incidentReports, vehicleDetails] = await Promise.all([
                 transportManagerApi.getRoutes().catch(() => ({ routes: [] })),
                 transportManagerApi.getVehicles().catch(() => ({ vehicles: [] })),
                 transportManagerApi.getStudents().catch(() => ({ students: [] })),
                 transportManagerApi.getStaff().catch(() => ({ staff: [] })),
                 transportManagerApi.getParentRequests().catch(() => ({ requests: [] })),
                 fuelMaintenanceApi.getRequests().catch(() => ({ requests: [] })),
-                driverIncidentApi.getAllReports().catch(() => ({ reports: [] }))
+                driverIncidentApi.getAllReports().catch(() => ({ reports: [] })),
+                transportManagerApi.getVehicleDetails().catch(() => [])
             ])
 
-            const routes = routesData.routes || []
-            const vehicles = vehiclesData.vehicles || []
-            const students = studentsData.students || []
-            const staff = staffData.staff || []
-            const requests = parentRequests.requests || []
-            const fuelReqs = fuelRequests.requests || []
-            const incidents = incidentReports.reports || []
+            const routes: any[] = unwrapResponse(routesData)?.routes || []
+            const vehicles: any[] = unwrapResponse(vehiclesData)?.vehicles || []
+            const students: any[] = unwrapResponse(studentsData)?.students || []
+            const staff: any[] = unwrapResponse(staffData)?.staff || []
+            const requests: any[] = unwrapResponse(parentRequests)?.requests || []
+            const fuelReqs: any[] = unwrapResponse(fuelRequests)?.requests || []
+            const incidents: any[] = unwrapResponse(incidentReports)?.reports || []
+            const vehiclesInMaintenance = vehicleDetails.filter(vehicle => vehicle.status?.trim().toLowerCase() === 'maintenance')
+            setMaintenanceVehicles(vehiclesInMaintenance)
 
             // Calculate metrics
             const activeRoutes = routes.filter(r => r.status === 'active').length
@@ -108,7 +114,7 @@ const DashboardTab = ({ section }: DashboardTabProps) => {
                 fleet: {
                     availableVehicles,
                     activeVehicles: vehicles.length,
-                    maintenanceAlerts: maintenanceRequests
+                    maintenanceAlerts: vehiclesInMaintenance.length
                 },
                 students: {
                     totalStudents: students.length,
@@ -393,6 +399,25 @@ const DashboardTab = ({ section }: DashboardTabProps) => {
                     </div>
                 </div>
             </div>
+
+            {maintenanceVehicles.length > 0 && (
+                <section className="dashboard-maintenance-alerts" aria-label="Vehicles in maintenance">
+                    <div className="dashboard-maintenance-alerts__header">
+                        <h3>Vehicles in Maintenance</h3>
+                        <button type="button" onClick={() => navigate('/transport-manager/maintenance')}>
+                            View Fleet Maintenance
+                        </button>
+                    </div>
+                    <ul>
+                        {maintenanceVehicles.map((vehicle) => (
+                            <li key={vehicle.plateNumber}>
+                                <strong>{vehicle.plateNumber}</strong>
+                                <span>{vehicle.model || 'Vehicle model unavailable'}</span>
+                            </li>
+                        ))}
+                    </ul>
+                </section>
+            )}
 
             {/* Quick Actions */}
             <div className="dashboard-quick-actions">

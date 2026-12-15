@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
+import { API_BASE_URL } from '../../../../../lib/api';
 import './AuditLogsTab.css';
 
 interface AuditLog {
@@ -54,7 +55,7 @@ const AuditLogsTab = () => {
       if (filters.startDate) params.startDate = filters.startDate;
       if (filters.endDate) params.endDate = filters.endDate;
 
-      const response = await axios.get('/api/transport-manager/logs', {
+      const response = await axios.get(`${API_BASE_URL}/transport-manager/logs`, {
         headers: { Authorization: `Bearer ${token}` },
         params,
       });

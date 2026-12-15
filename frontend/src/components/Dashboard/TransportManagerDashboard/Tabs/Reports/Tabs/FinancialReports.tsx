@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
+import { API_BASE_URL } from '../../../../../../lib/api';
 import ListPagination, { LIST_PAGE_SIZE } from '../../../../shared/ListPagination';
 import './FinancialReports.css';
 
@@ -46,7 +47,7 @@ const FinancialReports = () => {
       if (startDate) params.startDate = startDate;
       if (endDate) params.endDate = endDate;
 
-      const response = await axios.get('/api/transport-manager/reports/financial', {
+      const response = await axios.get(`${API_BASE_URL}/transport-manager/reports/financial`, {
         headers: { Authorization: `Bearer ${token}` },
         params,
       });

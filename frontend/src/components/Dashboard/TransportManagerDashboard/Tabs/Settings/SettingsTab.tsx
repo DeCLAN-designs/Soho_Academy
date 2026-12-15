@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
+import { API_BASE_URL } from '../../../../../lib/api';
 import './SettingsTab.css';
 
 interface Setting {
@@ -41,10 +42,10 @@ const SettingsTab = () => {
       const token = localStorage.getItem('soho_auth_token');
       
       const [settingsRes, usersRes] = await Promise.all([
-        axios.get('/api/transport-manager/', {
+        axios.get(`${API_BASE_URL}/transport-manager/`, {
           headers: { Authorization: `Bearer ${token}` },
         }),
-        axios.get('/api/users', {
+        axios.get(`${API_BASE_URL}/users`, {
           headers: { Authorization: `Bearer ${token}` },
         }),
       ]);
@@ -71,7 +72,7 @@ const SettingsTab = () => {
         settingValue: value,
       }));
       
-      await axios.patch('/api/transport-manager/bulk', { settings: updates }, {
+      await axios.patch(`${API_BASE_URL}/transport-manager/bulk`, { settings: updates }, {
         headers: { Authorization: `Bearer ${token}` },
       });
       
@@ -88,7 +89,7 @@ const SettingsTab = () => {
       const token = localStorage.getItem('soho_auth_token');
       const newStatus = currentStatus === 'Active' ? 'Inactive' : 'Active';
       
-      await axios.patch(`/api/users/${userId}`, { status: newStatus }, {
+      await axios.patch(`${API_BASE_URL}/users/${userId}`, { status: newStatus }, {
         headers: { Authorization: `Bearer ${token}` },
       });
       

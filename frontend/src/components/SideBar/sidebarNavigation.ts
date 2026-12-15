@@ -4,6 +4,8 @@ export type NavigationItem = {
     children?: NavigationItem[]
 }
 
+import { transportManagerDashboardConfig } from '../Dashboard/TransportManagerDashboard/transportManagerDashboard.config'
+
 const DEFAULT_NAVIGATION_ITEMS: NavigationItem[] = [
     { id: 'overview', label: 'Overview' },
     { id: 'profile', label: 'Profile' },
@@ -36,81 +38,7 @@ const ROLE_NAVIGATION_ITEMS: Record<string, NavigationItem[]> = {
         { id: 'complaints-incidents', label: 'Complaints and Incidents' },
         { id: 'profile', label: 'Profile' },
     ],
-    'Transport Manager': [
-        { id: 'dashboard', label: 'Dashboard' },
-        {
-            id: 'fleet',
-            label: 'Fleet',
-            children: [
-                { id: 'vehicles', label: 'Vehicles' },
-                { id: 'vehicle-assignments', label: 'Vehicle Assignments' },
-                { id: 'fuel-management', label: 'Fuel Management' },
-                { id: 'maintenance', label: 'Maintenance' },
-                { id: 'vehicle-documents', label: 'Vehicle Documents' },
-            ],
-        },
-        {
-            id: 'routes',
-            label: 'Routes',
-            children: [
-                { id: 'route-planning', label: 'Route Planning' },
-                { id: 'stops', label: 'Stops' },
-                { id: 'transport-calendar', label: 'Transport Calendar' },
-                { id: 'route-monitoring', label: 'Route Monitoring' },
-                { id: 'optimization', label: 'Optimization' },
-            ],
-        },
-        {
-            id: 'students',
-            label: 'Students',
-            children: [
-                { id: 'assignments', label: 'Assignments' },
-                { id: 'attendance', label: 'Attendance' },
-                { id: 'change-requests', label: 'Change Requests' },
-            ],
-        },
-        {
-            id: 'staff',
-            label: 'Staff',
-            children: [
-                { id: 'drivers', label: 'Drivers' },
-                { id: 'bus-assistants', label: 'Bus Assistants' },
-                { id: 'scheduling', label: 'Scheduling' },
-            ],
-        },
-        {
-            id: 'safety-incidents',
-            label: 'Safety & Incidents',
-            children: [
-                { id: 'incident-reports', label: 'Incident Reports' },
-                { id: 'emergency-management', label: 'Emergency Management' },
-                { id: 'safety-audits', label: 'Safety Audits' },
-                { id: 'violations', label: 'Violations' },
-            ],
-        },
-        {
-            id: 'requests',
-            label: 'Requests',
-            children: [
-                { id: 'fuel-requests', label: 'Fuel Requests' },
-                { id: 'maintenance-requests', label: 'Maintenance Requests' },
-                { id: 'student-requests', label: 'Student Requests' },
-                { id: 'route-requests', label: 'Route Requests' },
-            ],
-        },
-        {
-            id: 'reports',
-            label: 'Reports',
-            children: [
-                { id: 'operational-reports', label: 'Operational Reports' },
-                { id: 'financial-reports', label: 'Financial Reports' },
-                { id: 'staff-reports', label: 'Staff Reports' },
-                { id: 'compliance-reports', label: 'Compliance Reports' },
-            ],
-        },
-        { id: 'audit-logs', label: 'Audit Logs' },
-        { id: 'settings', label: 'Settings' },
-    ],
+    'Transport Manager': transportManagerDashboardConfig.navigation,
     'School Admin': [
         { id: 'overview', label: 'Overview' },
         { id: 'admissions', label: 'Admissions' },

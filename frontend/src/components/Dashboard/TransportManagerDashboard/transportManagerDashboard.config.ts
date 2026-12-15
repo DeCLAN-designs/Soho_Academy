@@ -44,7 +44,7 @@ const transportManagerNavigation: DashboardRoleConfig['navigation'] = [
     },
     {
         id: 'safety-incidents',
-        label: 'Safety & Incidents',
+        label: 'Safety and Incidents',
         children: [
             { id: 'incident-reports', label: 'Incident Reports' },
             { id: 'emergency-management', label: 'Emergency Management' },

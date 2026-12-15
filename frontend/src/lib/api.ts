@@ -1176,6 +1176,14 @@ export type TransportVehicleRecord = {
   status: "active" | "inactive";
 };
 
+export type VehicleMaintenanceRecord = {
+  plateNumber: string;
+  status: string | null;
+  model: string | null;
+  lastService: string | null;
+  mileage: number | null;
+};
+
 export type TransportStaffRecord = {
   id: number;
   firstName: string;
@@ -1386,6 +1394,8 @@ export const transportManagerApi = {
   getRoutes: () => get<{ routes: TransportManagerRouteRecord[] }>("/transport-manager/routes"),
   getVehicles: () =>
     get<{ vehicles: TransportVehicleRecord[] }>("/transport-manager/vehicles"),
+  getFleetVehicles: () => getRaw<{ vehicles: TransportVehicleRecord[] }>("/transport-manager/vehicles"),
+  getVehicleDetails: () => getRaw<VehicleMaintenanceRecord[]>("/vehicle-details"),
   getStaff: () => get<{ staff: TransportStaffRecord[] }>("/transport-manager/staff"),
   getStudents: () =>
     get<{ students: TransportStudentRecord[] }>("/transport-manager/students"),

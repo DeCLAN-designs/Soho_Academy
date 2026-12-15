@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
+import { API_BASE_URL } from '../../../../../../lib/api';
 import ListPagination, { LIST_PAGE_SIZE } from '../../../../shared/ListPagination';
 import './ComplianceReports.css';
 
@@ -48,7 +49,7 @@ const ComplianceReports = () => {
       setLoading(true);
       const token = localStorage.getItem('soho_auth_token');
 
-      const response = await axios.get('/api/transport-manager/reports/compliance', {
+      const response = await axios.get(`${API_BASE_URL}/transport-manager/reports/compliance`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       
