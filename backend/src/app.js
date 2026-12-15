@@ -10,6 +10,8 @@ const {
   requestLogStream,
 } = require("./utils/logger.js");
 const authRoutes = require("./routes/auth.routes.js");
+const messagesRoutes = require("./routes/messages.routes.js");
+const announcementsRoutes = require("./routes/announcements.routes.js");
 const complianceDocumentRoutes = require("./routes/complianceDocument.routes.js");
 const complaintRoutes = require("./routes/complaint.routes.js");
 const fleetRoutes = require("./routes/fleet.routes.js");
@@ -113,15 +115,15 @@ app.use("/api", (_req, res, next) => {
 const communicationDisabledResponse = (_req, res) =>
   res.status(503).json({
     success: false,
-    message: "Messaging and announcements are temporarily disabled.",
+    message: "Notifications are temporarily disabled.",
   });
 
 // Routes
 app.use("/api/auth", authRoutes);
-app.use("/api/messages", communicationDisabledResponse);
 app.use('/api/notifications', communicationDisabledResponse);
-app.use('/api/announcements', communicationDisabledResponse);
-app.use('/api/transport-manager/announcements', communicationDisabledResponse);
+app.use("/api/messages", messagesRoutes);
+app.use("/api/announcements", announcementsRoutes);
+app.use("/api/transport-manager/announcements", announcementsRoutes);
 app.use("/api/users", usersRoutes);
 app.use("/api", fleetRoutes);
 app.use("/api/compliance-documents", complianceDocumentRoutes);

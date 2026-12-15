@@ -31,8 +31,10 @@ const getTransportTeamUsers = async (req, res) => {
     const users2 = await listUsers({ role: 'School Admin' });
     const users3 = await listUsers({ role: 'Driver' });
     const users4 = await listUsers({ role: 'Bus Assistant' });
+    const users5 = await listUsers({ role: 'Fuel Manager' });
+    const users6 = await listUsers({ role: 'Parent' });
     
-    const allTransportTeam = [...users, ...users2, ...users3, ...users4];
+    const allTransportTeam = [...users, ...users2, ...users3, ...users4, ...users5, ...users6];
     
     return res.status(200).json({
       success: true,

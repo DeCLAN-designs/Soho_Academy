@@ -30,8 +30,12 @@ export const fuelManagerDashboardConfig: DashboardRoleConfig = {
       label: 'Mileage Anomalies',
     },
     {
-      id: 'messages',
-      label: 'Messages',
+      id: 'communication',
+      label: 'Communication',
+      children: [
+        { id: 'messages', label: 'Messages' },
+        { id: 'announcements', label: 'Announcements' },
+      ],
     },
   ],
   sections: {
@@ -68,6 +72,11 @@ export const fuelManagerDashboardConfig: DashboardRoleConfig = {
     messages: {
       heading: 'Messages',
       description: 'Message the transport team and review your conversations.',
+      cards: [],
+    },
+    announcements: {
+      heading: 'Announcements',
+      description: 'Read announcements relevant to your transport role.',
       cards: [],
     },
   },

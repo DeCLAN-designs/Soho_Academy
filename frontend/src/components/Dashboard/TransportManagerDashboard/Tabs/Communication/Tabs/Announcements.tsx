@@ -31,7 +31,7 @@ const Announcements = () => {
     title: '',
     content: '',
     targetAudience: 'All',
-    status: 'Draft' as const,
+    status: 'Draft' as Announcement['status'],
   });
 
   useEffect(() => {

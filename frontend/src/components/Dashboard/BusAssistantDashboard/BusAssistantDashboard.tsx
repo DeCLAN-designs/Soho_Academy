@@ -5,7 +5,7 @@ import BusAssistantAccidentsReportsMenuItem from './BusAssistantMenuItems/Accide
 import BusAssistantComplaintsIncidentsMenuItem from './BusAssistantMenuItems/ComplaintsIncidents/ComplaintsIncidents'
 import DriverFuelMaintenanceMenuItem from '../DriverDashboard/DriverMenuItems/Fuel & Maintenance/Fuel&Maintence'
 import BusAssistantProfileMenuItem from './BusAssistantMenuItems/Profile/Profile'
-import BusAssistantMessaging from './BusAssistantMenuItems/Messaging/Messaging'
+import MessagingView from '../shared/MessagingView'
 import './BusAssistantDashboard.css'
 
 type BusAssistantDashboardProps = {
@@ -28,7 +28,9 @@ const BusAssistantDashboard = ({ activeSection }: BusAssistantDashboardProps) =>
             case 'profile':
                 return <BusAssistantProfileMenuItem />
             case 'messages':
-                return <BusAssistantMessaging />
+                return <MessagingView allowedRecipients={['Transport Manager', 'School Admin', 'Driver']} />
+            case 'announcements':
+                return <MessagingView initialTab="announcements" allowedRecipients={['Transport Manager', 'School Admin', 'Driver']} />
             default:
                 return <BusAssistantDashboardMenuItem />
         }
@@ -52,7 +54,10 @@ export const busAssistantDashboardConfig: DashboardRoleConfig = {
         { id: 'fuelMaintenance', label: 'Fuel & Maintenance' },
         { id: 'accidents-reports', label: 'Accidents and Reports' },
         { id: 'complaints-incidents', label: 'Complaints and Incidents' },
-        { id: 'messages', label: 'Messages' },
+        { id: 'communication', label: 'Communication', children: [
+            { id: 'messages', label: 'Messages' },
+            { id: 'announcements', label: 'Announcements' },
+        ] },
         { id: 'profile', label: 'Profile' },
     ],
     sections: {
@@ -89,6 +94,11 @@ export const busAssistantDashboardConfig: DashboardRoleConfig = {
         messages: {
             heading: 'Messages',
             description: 'Message the transport team and review your conversations.',
+            cards: [],
+        },
+        announcements: {
+            heading: 'Announcements',
+            description: 'Read announcements relevant to your transport role.',
             cards: [],
         },
     },

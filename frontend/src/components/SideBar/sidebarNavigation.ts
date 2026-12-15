@@ -8,6 +8,10 @@ import { transportManagerDashboardConfig } from '../Dashboard/TransportManagerDa
 
 const DEFAULT_NAVIGATION_ITEMS: NavigationItem[] = [
     { id: 'overview', label: 'Overview' },
+    { id: 'communication', label: 'Communication', children: [
+        { id: 'messages', label: 'Messages' },
+        { id: 'announcements', label: 'Announcements' },
+    ] },
     { id: 'profile', label: 'Profile' },
     { id: 'settings', label: 'Settings' },
 ]
@@ -19,6 +23,10 @@ const ROLE_NAVIGATION_ITEMS: Record<string, NavigationItem[]> = {
         { id: 'trips', label: 'Trips' },
         { id: 'requests', label: 'Request' },
         { id: 'alerts', label: 'Alerts' },
+        { id: 'communication', label: 'Communication', children: [
+            { id: 'messages', label: 'Messages' },
+            { id: 'announcements', label: 'Announcements' },
+        ] },
     ],
     Driver: [
         { id: 'dashboard', label: 'Dashboard' },
@@ -28,6 +36,10 @@ const ROLE_NAVIGATION_ITEMS: Record<string, NavigationItem[]> = {
         { id: 'incidents', label: 'Incidents & Accidents' },
         { id: 'compliantsReports', label: 'Compliants & Reports' },
         { id: 'myActivity', label: 'My Activity' },
+        { id: 'communication', label: 'Communication', children: [
+            { id: 'messages', label: 'Messages' },
+            { id: 'announcements', label: 'Announcements' },
+        ] },
         { id: 'profile', label: 'Profile' },
     ],
     'Bus Assistant': [
@@ -36,6 +48,10 @@ const ROLE_NAVIGATION_ITEMS: Record<string, NavigationItem[]> = {
         { id: 'fuelMaintenance', label: 'Fuel & Maintenance' },
         { id: 'accidents-reports', label: 'Accidents and Reports' },
         { id: 'complaints-incidents', label: 'Complaints and Incidents' },
+        { id: 'communication', label: 'Communication', children: [
+            { id: 'messages', label: 'Messages' },
+            { id: 'announcements', label: 'Announcements' },
+        ] },
         { id: 'profile', label: 'Profile' },
     ],
     'Transport Manager': transportManagerDashboardConfig.navigation,
@@ -45,6 +61,10 @@ const ROLE_NAVIGATION_ITEMS: Record<string, NavigationItem[]> = {
         { id: 'contactChanges', label: 'Contact Changes' },
         { id: 'withdrawals', label: 'Withdrawals' },
         { id: 'masterData', label: 'Master Data' },
+        { id: 'communication', label: 'Communication', children: [
+            { id: 'messages', label: 'Messages' },
+            { id: 'announcements', label: 'Announcements' },
+        ] },
     ],
     'Fuel Manager': [
         { id: 'dashboard', label: 'Dashboard' },
@@ -53,6 +73,10 @@ const ROLE_NAVIGATION_ITEMS: Record<string, NavigationItem[]> = {
         { id: 'fuel-logs', label: 'Fuel Logs' },
         { id: 'analytics', label: 'Analytics' },
         { id: 'mileage-anomalies', label: 'Mileage Anomalies' },
+        { id: 'communication', label: 'Communication', children: [
+            { id: 'messages', label: 'Messages' },
+            { id: 'announcements', label: 'Announcements' },
+        ] },
     ],
 }
 

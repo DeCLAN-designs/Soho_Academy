@@ -6,7 +6,7 @@ import DriverDashboardMenuItem from './DriverMenuItems/Dashboard/Dashboard'
 import DriverFuelMaintenanceMenuItem from './DriverMenuItems/Fuel & Maintenance/Fuel&Maintence'
 import DriverIncidentsAndAccidentsMenuItem from './DriverMenuItems/IncidentsAndAccidents/IncidentsAndAccidents'
 import DriverMyActivityMenuItem from './DriverMenuItems/MyActivity/MyActivity'
-import DriverMessaging from './DriverMenuItems/Messaging/Messaging'
+import MessagingView from '../shared/MessagingView'
 import DriverProfileMenuItem from './DriverMenuItems/Profile/Profile'
 import './DriverDashboard.css'
 
@@ -27,7 +27,10 @@ export const driverDashboardConfig: DashboardRoleConfig = {
         { id: 'incidents', label: 'Incidents & Accidents' },
         { id: 'compliantsReports', label: 'Compliants & Reports' },
         { id: 'myActivity', label: 'My Activity' },
-        { id: 'messages', label: 'Messages' },
+        { id: 'communication', label: 'Communication', children: [
+            { id: 'messages', label: 'Messages' },
+            { id: 'announcements', label: 'Announcements' },
+        ] },
         { id: 'profile', label: 'Profile' },
     ],
     sections: {
@@ -71,6 +74,11 @@ export const driverDashboardConfig: DashboardRoleConfig = {
             description: 'Message the transport team and review your conversations.',
             cards: [],
         },
+        announcements: {
+            heading: 'Announcements',
+            description: 'Read announcements relevant to your transport role.',
+            cards: [],
+        },
         profile: {
             heading: 'Profile',
             description: 'Review your current account and assigned vehicle details.',
@@ -101,7 +109,9 @@ const DriverDashboard = ({ activeSection }: DriverDashboardProps) => {
             case 'myActivity':
                 return <DriverMyActivityMenuItem />
             case 'messages':
-                return <DriverMessaging />
+                return <MessagingView allowedRecipients={['Transport Manager', 'School Admin', 'Bus Assistant']} />
+            case 'announcements':
+                return <MessagingView initialTab="announcements" allowedRecipients={['Transport Manager', 'School Admin', 'Bus Assistant']} />
             case 'profile':
                 return <DriverProfileMenuItem />
             default:

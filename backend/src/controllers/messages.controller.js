@@ -48,7 +48,8 @@ const getMessages = async (req, res) => {
 
 const createMessage = async (req, res) => {
   try {
-    const { receiverId, subject, content } = req.body;
+    const receiverId = req.body.receiverId ?? req.body.receiver_id;
+    const { subject, content } = req.body;
     const senderId = req.user.sub;
     
     if (!receiverId || !subject || !content) {

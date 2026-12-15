@@ -11,6 +11,7 @@ import FuelLogsTab from './Tabs/FuelLogs/FuelLogsTab'
 import AnalyticsTab from './Tabs/Analytics/AnalyticsTab'
 import MileageAnomaliesTab from './Tabs/MileageAnomalies/MileageAnomaliesTab'
 import MessagesTab from './Tabs/Messages/MessagesTab'
+import AnnouncementsTab from './Tabs/Messages/AnnouncementsTab'
 
 import './FuelManagerDashboard.css'
 
@@ -26,6 +27,7 @@ const TAB_COMPONENTS: Record<string, React.ComponentType> = {
     analytics: AnalyticsTab,
     'mileage-anomalies': MileageAnomaliesTab,
     messages: MessagesTab,
+    announcements: AnnouncementsTab,
 }
 
 const TabFallback = () => <Loader variant="inline" label="Loading" />

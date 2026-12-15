@@ -85,7 +85,10 @@ export const parentDashboardConfig: DashboardRoleConfig = {
         { id: 'trips', label: 'Trips' },
         { id: 'requests', label: 'Request' },
         { id: 'alerts', label: 'Alerts' },
-        { id: 'messages', label: 'Messages' },
+        { id: 'communication', label: 'Communication', children: [
+            { id: 'messages', label: 'Messages' },
+            { id: 'announcements', label: 'Announcements' },
+        ] },
     ],
     sections: {
         overview: {
@@ -136,6 +139,11 @@ export const parentDashboardConfig: DashboardRoleConfig = {
         messages: {
             heading: 'Messages',
             description: 'Contact the school transport team and review your conversations.',
+            cards: [],
+        },
+        announcements: {
+            heading: 'Announcements',
+            description: 'Read announcements shared with parents.',
             cards: [],
         },
     },
@@ -1076,6 +1084,8 @@ const ParentDashboard = ({ activeSection }: ParentDashboardProps) => {
                 return renderAlertsContent()
             case 'messages':
                 return <MessagingView allowedRecipients={['Transport Manager', 'School Admin']} />
+            case 'announcements':
+                return <MessagingView initialTab="announcements" allowedRecipients={['Transport Manager', 'School Admin']} />
             case 'overview':
             default:
                 return renderOverviewContent()

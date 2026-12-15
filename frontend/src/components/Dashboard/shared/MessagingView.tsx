@@ -44,13 +44,14 @@ interface User {
 
 interface MessagingViewProps {
   allowedRecipients?: string[];
+  initialTab?: 'messages' | 'announcements';
 }
 
-const MessagingView = ({ allowedRecipients = ['Transport Manager', 'School Admin'] }: MessagingViewProps) => {
+const MessagingView = ({ allowedRecipients = ['Transport Manager', 'School Admin'], initialTab = 'messages' }: MessagingViewProps) => {
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedTab = searchParams.get('tab');
   const [activeTab, setActiveTab] = useState<'messages' | 'announcements'>(
-    requestedTab === 'announcements' ? 'announcements' : 'messages'
+    requestedTab === 'announcements' ? 'announcements' : initialTab
   );
   const [messages, setMessages] = useState<Message[]>([]);
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
@@ -77,11 +78,11 @@ const MessagingView = ({ allowedRecipients = ['Transport Manager', 'School Admin
   }, [filter, activeTab]);
 
   useEffect(() => {
-    const nextTab = requestedTab === 'announcements' ? 'announcements' : 'messages';
+    const nextTab = requestedTab === 'announcements' ? 'announcements' : initialTab;
     if (nextTab !== activeTab) {
       setActiveTab(nextTab);
     }
-  }, [activeTab, requestedTab]);
+  }, [activeTab, requestedTab, initialTab]);
 
   const selectTab = (tab: 'messages' | 'announcements') => {
     setActiveTab(tab);

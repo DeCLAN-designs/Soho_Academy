@@ -12,6 +12,7 @@ import type { DashboardRoleConfig } from '../dashboard.types'
 import Loader from '../../Loader/Loader'
 import ListPagination, { LIST_PAGE_SIZE } from '../shared/ListPagination'
 import MessagingView from '../shared/MessagingView'
+import { Announcements } from '../TransportManagerDashboard/Tabs/Communication/Tabs'
 import './SchoolAdminDashboard.css'
 
 type SchoolAdminDashboardProps = {
@@ -71,7 +72,10 @@ export const schoolAdminDashboardConfig: DashboardRoleConfig = {
         { id: 'contactChanges', label: 'Contact Changes' },
         { id: 'withdrawals', label: 'Withdrawals' },
         { id: 'masterData', label: 'Master Data' },
-        { id: 'messages', label: 'Messages' },
+        { id: 'communication', label: 'Communication', children: [
+            { id: 'messages', label: 'Messages' },
+            { id: 'announcements', label: 'Announcements' },
+        ] },
     ],
     sections: {
         overview: {
@@ -122,6 +126,11 @@ export const schoolAdminDashboardConfig: DashboardRoleConfig = {
         messages: {
             heading: 'Messages',
             description: 'Message school transport users and review conversations.',
+            cards: [],
+        },
+        announcements: {
+            heading: 'Announcements',
+            description: 'Create and manage announcements for school audiences.',
             cards: [],
         },
     },
@@ -1083,6 +1092,8 @@ const SchoolAdminDashboard = ({ activeSection }: SchoolAdminDashboardProps) => {
                 return renderMasterDataContent()
             case 'messages':
                 return <MessagingView allowedRecipients={['Transport Manager', 'Fuel Manager', 'Driver', 'Bus Assistant', 'Parent']} />
+            case 'announcements':
+                return <Announcements />
             case 'overview':
             default:
                 return renderOverviewContent()

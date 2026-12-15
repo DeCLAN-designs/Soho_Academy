@@ -22,6 +22,7 @@ import ReportsTab from './Tabs/Reports/ReportsTab'
 import AuditLogsTab from './Tabs/AuditLogs/AuditLogsTab'
 import SettingsTab from './Tabs/Settings/SettingsTab'
 import { CommunicationTab } from './Tabs'
+import { isCommunicationSubTab } from './Tabs/Communication/communicationSubTabs'
 
 import './TransportManagerDashboard.css'
 
@@ -37,7 +38,6 @@ export interface TabComponentProps {
 const TAB_COMPONENTS: Record<string, React.ComponentType<TabComponentProps>> = {
     dashboard: DashboardTab,
     'audit-logs': AuditLogsTab,
-    'internal-messaging': CommunicationTab,
     settings: SettingsTab,
 }
 
@@ -83,6 +83,10 @@ const TransportManagerDashboard = ({ activeSection }: TransportManagerDashboardP
         // Reports section and sub-tabs
         if (sectionId === 'reports' || isReportsSubTab(sectionId)) {
             return <ReportsTab section={section} activeSection={sectionId} />
+        }
+
+        if (isCommunicationSubTab(sectionId)) {
+            return <CommunicationTab section={section} activeSection={sectionId} />
         }
 
         // Handle flat components
