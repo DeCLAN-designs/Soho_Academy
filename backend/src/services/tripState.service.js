@@ -67,7 +67,14 @@ const transitionTripStatus = async ({ tripId, targetStatus, actorUserId }) => {
     }
 
     // Perform update
-    await connection.query('UPDATE trip_monitoring SET status = ?, updated_at = NOW() WHERE id = ?', [targetStatus, tripId]);
+    if (targetStatus === 'Returned') {
+      await connection.query(
+        'UPDATE trip_monitoring SET status = ?, actual_return_time = COALESCE(actual_return_time, NOW()), updated_at = NOW() WHERE id = ?',
+        [targetStatus, tripId]
+      );
+    } else {
+      await connection.query('UPDATE trip_monitoring SET status = ?, updated_at = NOW() WHERE id = ?', [targetStatus, tripId]);
+    }
 
     // Write audit log
     try {

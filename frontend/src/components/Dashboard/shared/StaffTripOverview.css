@@ -83,6 +83,37 @@
     font-size: 0.85rem;
 }
 
+.staffTripOverview__list .staffTripOverview__completed {
+    color: #087b99;
+    font-weight: 700;
+}
+
+.staffTripOverview__returnTime,
+.staffTripOverview__tripMessage {
+    color: #087b99 !important;
+    font-size: 0.82rem;
+    font-weight: 600;
+}
+
+.staffTripOverview__completeButton {
+    justify-self: start;
+    margin-top: 0.35rem;
+    border: 0;
+    border-radius: 8px;
+    background: #670122;
+    color: #fff;
+    padding: 0.55rem 0.8rem;
+    font: inherit;
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.staffTripOverview__completeButton:disabled {
+    opacity: 0.6;
+    cursor: wait;
+}
+
 .staffTripOverview__list .staffTripOverview__wave {
     color: #670122;
     font-size: 0.82rem;

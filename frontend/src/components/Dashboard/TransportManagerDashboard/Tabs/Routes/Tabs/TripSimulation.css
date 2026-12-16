@@ -1,0 +1,197 @@
+.tripSimulatorPage {
+  --trip-burgundy: #670122;
+  --trip-blue: #0e9ec3;
+  --trip-white: #ffffff;
+  --trip-ink: #30343b;
+  --trip-muted: #68717d;
+  --trip-border: #dce2e8;
+
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.25rem;
+  margin-top: 1.5rem;
+}
+
+.tripSimulatorPage section {
+  min-width: 0;
+  padding: 1.5rem;
+  border: 1px solid var(--trip-border);
+  border-radius: 14px;
+  background: var(--trip-white);
+  box-shadow: 0 4px 18px rgba(26, 32, 44, 0.06);
+}
+
+.tripSimulatorPage h2 {
+  margin: 0 0 1.1rem;
+  color: var(--trip-burgundy);
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.tripSimulatorForm {
+  grid-row: span 2;
+}
+
+.tripSimulatorForm .formGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.tripSimulatorForm label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  color: var(--trip-ink);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.tripSimulatorForm input,
+.tripSimulatorForm textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 42px;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--trip-border);
+  border-radius: 8px;
+  background: var(--trip-white);
+  color: var(--trip-ink);
+  font: inherit;
+  font-weight: 400;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.tripSimulatorForm textarea {
+  min-height: 96px;
+  resize: vertical;
+}
+
+.tripSimulatorForm input:focus,
+.tripSimulatorForm textarea:focus {
+  outline: none;
+  border-color: var(--trip-blue);
+  box-shadow: 0 0 0 3px rgba(14, 158, 195, 0.16);
+}
+
+.tripSimulatorForm .tripSimulatorNotes {
+  grid-column: 1 / -1;
+}
+
+.tripSimulatorPage .rm-btn {
+  min-height: 40px;
+  padding: 0.6rem 1rem;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 160ms ease, border-color 160ms ease, transform 160ms ease;
+}
+
+.tripSimulatorPage .rm-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.tripSimulatorPage .rm-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.52;
+}
+
+.tripSimulatorPage .rm-btn--primary {
+  background: var(--trip-burgundy);
+  color: var(--trip-white);
+}
+
+.tripSimulatorPage .rm-btn--primary:hover:not(:disabled) {
+  background: #4d001a;
+}
+
+.tripSimulatorPage .rm-btn--secondary {
+  border-color: rgba(14, 158, 195, 0.35);
+  background: rgba(14, 158, 195, 0.08);
+  color: #087b99;
+}
+
+.tripSimulatorPage .rm-btn--secondary:hover:not(:disabled) {
+  border-color: var(--trip-blue);
+  background: var(--trip-blue);
+  color: var(--trip-white);
+}
+
+.tripSimulatorStatus > p,
+.tripSimulatorLog > p {
+  color: var(--trip-muted);
+  line-height: 1.55;
+}
+
+.tripSimulatorStatus .statusButtonGrid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-top: 1rem;
+}
+
+.tripSimulatorSuccess,
+.tripSimulatorError {
+  margin-top: 1rem;
+  padding: 0.75rem 0.9rem;
+  border-radius: 8px;
+  font-size: 0.9rem;
+}
+
+.tripSimulatorSuccess {
+  border-left: 4px solid var(--trip-blue);
+  background: rgba(14, 158, 195, 0.1);
+  color: #075f75;
+}
+
+.tripSimulatorError {
+  border-left: 4px solid var(--trip-burgundy);
+  background: #fff0f3;
+  color: var(--trip-burgundy);
+}
+
+.tripSimulatorLog ul {
+  display: grid;
+  gap: 0.65rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tripSimulatorLog li {
+  padding: 0.75rem 0.85rem;
+  border-left: 3px solid var(--trip-blue);
+  border-radius: 0 7px 7px 0;
+  background: #f5fafb;
+  color: var(--trip-ink);
+  font-size: 0.9rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 800px) {
+  .tripSimulatorPage {
+    grid-template-columns: 1fr;
+  }
+
+  .tripSimulatorForm {
+    grid-row: auto;
+  }
+}
+
+@media (max-width: 520px) {
+  .tripSimulatorPage section {
+    padding: 1rem;
+  }
+
+  .tripSimulatorForm .formGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .tripSimulatorForm .tripSimulatorNotes {
+    grid-column: auto;
+  }
+}

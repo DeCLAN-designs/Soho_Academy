@@ -197,6 +197,7 @@ export type StaffTripRecord = {
   departureTime: string;
   tripWave: 1 | 2 | 3;
   status: string;
+  actualReturnTime: string | null;
   tripType: "Morning" | "Evening";
   stopsCompleted: number;
   totalStops: number;
@@ -1099,6 +1100,8 @@ export const parentApi = {
 
 export const staffApi = {
   getTodayOverview: () => get<StaffTodayOverview>("/staff/overview/today"),
+  updateTripStatus: (tripId: number, status: string) =>
+    post<{ status: string }, StaffTripRecord>(`/trips/${tripId}/status`, { status }),
   getTrips: (date?: string) =>
     get<{ trips: StaffTripRecord[] }>(
       date ? `/staff/trips?date=${encodeURIComponent(date)}` : "/staff/trips"

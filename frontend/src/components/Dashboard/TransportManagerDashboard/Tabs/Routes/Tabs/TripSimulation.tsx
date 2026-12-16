@@ -3,6 +3,7 @@ import axios from 'axios'
 import { API_BASE_URL } from '../../../../../../lib/api'
 import type { RoleSection } from '../../../../dashboard.types'
 import { makeTripPayload } from '../../../../../../utils/tripSimulator'
+import './TripSimulation.css'
 
 interface TripSimulationProps {
   section: RoleSection

@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { staffApi, type StaffAttendanceRecord, type StaffTodayOverview } from '../../../lib/api'
-import { formatTimeInAppTimeZone } from '../../../utils/dateTime'
+import { formatDateTimeInAppTimeZone, formatTimeInAppTimeZone } from '../../../utils/dateTime'
 import { getTripWaveForGrade, getTripWaveGradeLabel, getTripWavePickupLabel } from '../../../utils/tripWaves'
 import Loader from '../../Loader/Loader'
 import './StaffTripOverview.css'
@@ -19,6 +19,8 @@ const StaffTripOverview = ({ roleLabel }: StaffTripOverviewProps) => {
     const [rosters, setRosters] = useState<Record<number, StaffAttendanceRecord[]>>({})
     const [loadingRosters, setLoadingRosters] = useState(false)
     const [rosterError, setRosterError] = useState('')
+    const [updatingTripId, setUpdatingTripId] = useState<number | null>(null)
+    const [tripActionMessage, setTripActionMessage] = useState('')
 
     const getWaveLabel = (tripType: 'Morning' | 'Evening', tripWave: number) =>
         getTripWaveGradeLabel(tripType, tripWave)
@@ -50,25 +52,38 @@ const StaffTripOverview = ({ roleLabel }: StaffTripOverviewProps) => {
         }
     }
 
-    useEffect(() => {
-        const loadOverview = async () => {
-            setIsLoading(true)
+    const loadOverview = useCallback(async (showLoader = false) => {
+        if (showLoader) setIsLoading(true)
+        try {
+            const response = await staffApi.getTodayOverview()
+            setOverview(response.data || null)
             setErrorMessage('')
-
-            try {
-                const response = await staffApi.getTodayOverview()
-                setOverview(response.data || null)
-            } catch (error) {
-                setErrorMessage(
-                    error instanceof Error ? error.message : 'Failed to load today\'s trips.'
-                )
-            } finally {
-                setIsLoading(false)
-            }
+        } catch (error) {
+            setErrorMessage(error instanceof Error ? error.message : 'Failed to load today\'s trips.')
+        } finally {
+            setIsLoading(false)
         }
-
-        void loadOverview()
     }, [])
+
+    useEffect(() => {
+        void loadOverview(true)
+        const refresh = window.setInterval(() => void loadOverview(), 30000)
+        return () => window.clearInterval(refresh)
+    }, [loadOverview])
+
+    const markTripReturned = async (tripId: number) => {
+        setUpdatingTripId(tripId)
+        setTripActionMessage('')
+        try {
+            await staffApi.updateTripStatus(tripId, 'Returned')
+            setTripActionMessage('Trip marked complete. The transport manager will see the update shortly.')
+            await loadOverview()
+        } catch (error) {
+            setTripActionMessage(error instanceof Error ? error.message : 'Could not mark the trip complete.')
+        } finally {
+            setUpdatingTripId(null)
+        }
+    }
 
     if (isLoading) {
         return <Loader variant="inline" label={`Loading ${roleLabel.toLowerCase()} trips`} />
@@ -99,6 +114,7 @@ const StaffTripOverview = ({ roleLabel }: StaffTripOverviewProps) => {
                 <h4>Today&apos;s Trips</h4>
                 <span>{overview.summary.tripCount} scheduled</span>
             </div>
+            {tripActionMessage && <p className="staffTripOverview__tripMessage" role="status">{tripActionMessage}</p>}
 
             <div className="staffTripOverview__stats">
                 <article>
@@ -173,9 +189,15 @@ const StaffTripOverview = ({ roleLabel }: StaffTripOverviewProps) => {
                         <strong>
                             {trip.tripType} · {trip.routeCode} - {trip.routeName}
                         </strong>
-                        <span>
-                            {trip.vehiclePlate} · {trip.status}
+                        <span className={['Returned', 'Completed'].includes(trip.status) ? 'staffTripOverview__completed' : undefined}>
+                            {trip.vehiclePlate} · {['Returned', 'Completed'].includes(trip.status) ? 'Completed' : trip.status}
                         </span>
+                        {trip.actualReturnTime && <span className="staffTripOverview__returnTime">Completed {formatDateTimeInAppTimeZone(trip.actualReturnTime)}</span>}
+                        {['In Progress', 'Delayed'].includes(trip.status) && (
+                            <button type="button" className="staffTripOverview__completeButton" disabled={updatingTripId === trip.id} onClick={() => void markTripReturned(trip.id)}>
+                                {updatingTripId === trip.id ? 'Updating…' : 'Mark trip completed'}
+                            </button>
+                        )}
                         <span className="staffTripOverview__wave">
                             Wave {trip.tripWave} · {getWaveLabel(trip.tripType, trip.tripWave)} · Pickup {formatTimeInAppTimeZone(trip.departureTime)}
                         </span>

@@ -129,7 +129,12 @@ axiosInstance.interceptors.response.use(
 const apiService = {
   getTodayTrips: async (date: string): Promise<TodayTrip[]> => {
     const res = await axiosInstance.get(`/trips/date/${date}`);
-    return res.data?.data?.trips || res.data || [];
+    const trips = res.data?.data?.trips || res.data || [];
+    return trips.map((trip: TodayTrip & { status: string }) => ({
+      ...trip,
+      // Staff mark the trip as Returned; show that as the manager-facing completion state.
+      status: (trip.status === 'Returned' ? 'Completed' : trip.status) as TripStatus,
+    }));
   },
   getTripDetails: async (tripId: number): Promise<TodayTrip> => {
     const res = await axiosInstance.get(`/trips/${tripId}`);
@@ -265,7 +270,11 @@ const RouteMonitoring: React.FC<RouteMonitoringProps> = ({ section }) => {
   useEffect(() => {
     isMounted.current = true;
     fetchData();
-    return () => { isMounted.current = false; };
+    const refresh = window.setInterval(fetchData, 30000);
+    return () => {
+      isMounted.current = false;
+      window.clearInterval(refresh);
+    };
   }, [fetchData, selectedDate]);
 
   // ─── Computed Values ───────────────────────────────────────────────────────
@@ -737,7 +746,12 @@ const RouteMonitoring: React.FC<RouteMonitoringProps> = ({ section }) => {
                   <td className="rm-td-driver">{trip.driver_name}</td>
                   <td className="rm-td-time">{formatTime(trip.departure_time)}</td>
                   <td className="rm-td-time">{formatTime(trip.expected_return_time)}</td>
-                  <td><StatusBadge status={trip.status} /></td>
+                  <td>
+                    <StatusBadge status={trip.status} />
+                    {trip.status === 'Completed' && trip.actual_return_time && (
+                      <div className="rm-td-updated">Completed {formatTime(trip.actual_return_time)}</div>
+                    )}
+                  </td>
                   <td className="rm-td-updated">{formatTime(trip.last_updated)}</td>
                   <td>
                     <button 
