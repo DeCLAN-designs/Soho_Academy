@@ -53,6 +53,7 @@ const Login = () => {
         <main className={styles.page}>
             <section className={styles.login}>
                 <header className={styles.header}>
+                    <img className={styles.logo} src="/Soho%20Academy.svg" alt="Soho Academy" />
                     <p className={styles.kicker}>Welcome Back</p>
                     <h1>Login</h1>
                     <p>Use your account credentials to access transport tools.</p>
