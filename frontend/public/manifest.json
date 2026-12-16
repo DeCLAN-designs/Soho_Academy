@@ -10,6 +10,12 @@
   "scope": "/",
   "icons": [
     {
+      "src": "/Soho%20Academy.png",
+      "sizes": "1200x900",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
       "src": "/Soho%20Academy.svg",
       "sizes": "any",
       "type": "image/svg+xml",
