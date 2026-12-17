@@ -1,4 +1,26 @@
 const pool = require("../config/db.js");
+const { listComplianceExpiryAlerts } = require("../services/complianceDocument.service.js");
+
+const getComplianceExpiryAlerts = async (req, res) => {
+  try {
+    const createdByUserId = req.user?.role === "Driver" ? Number(req.user.sub) : null;
+    const documents = await listComplianceExpiryAlerts({ createdByUserId });
+    return res.status(200).json({
+      success: true,
+      message: "Compliance expiry alerts retrieved successfully.",
+      data: {
+        documents,
+        warningCount: documents.filter((document) => document.urgency === "warning").length,
+      },
+    });
+  } catch (error) {
+    console.error("Get compliance expiry alerts error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch compliance expiry alerts.",
+    });
+  }
+};
 
 const getOperationalReports = async (req, res) => {
   try {
@@ -261,6 +283,7 @@ const getStaffReports = async (req, res) => {
 };
 
 module.exports = {
+  getComplianceExpiryAlerts,
   getOperationalReports,
   getFinancialReports,
   getComplianceReports,

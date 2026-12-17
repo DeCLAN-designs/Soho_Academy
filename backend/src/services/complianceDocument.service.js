@@ -367,9 +367,45 @@ const listComplianceDocumentsByUser = async ({ createdByUserId }) => {
   return rows.map(mapComplianceDocumentRow);
 };
 
+const listComplianceExpiryAlerts = async ({ createdByUserId = null } = {}) => {
+  await ensureComplianceDocumentTables();
+  const filters = [
+    "validToDate >= CURRENT_DATE()",
+    "validToDate <= DATE_ADD(CURRENT_DATE(), INTERVAL 30 DAY)",
+  ];
+  const params = [];
+  if (createdByUserId !== null && createdByUserId !== undefined) {
+    filters.push("createdByUserId = ?");
+    params.push(createdByUserId);
+  }
+
+  const [rows] = await pool.query(
+    `SELECT
+       id,
+       relatedTo,
+       documentType,
+       validToDate,
+       uploadedBy,
+       fileName,
+       fileUrl,
+       DATEDIFF(validToDate, CURRENT_DATE()) AS daysRemaining
+     FROM compliance_documents
+     WHERE ${filters.join(" AND ")}
+     ORDER BY validToDate ASC, documentType ASC`,
+    params
+  );
+
+  return rows.map((row) => ({
+    ...row,
+    daysRemaining: Number(row.daysRemaining),
+    urgency: Number(row.daysRemaining) <= 15 ? "warning" : "upcoming",
+  }));
+};
+
 module.exports = {
   getComplianceDocumentOptions,
   createComplianceDocument,
   listComplianceDocumentsByUser,
+  listComplianceExpiryAlerts,
   ensureComplianceDocumentTables,
 };

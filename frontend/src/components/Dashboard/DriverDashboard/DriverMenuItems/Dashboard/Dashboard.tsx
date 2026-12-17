@@ -2,10 +2,12 @@ import { useEffect, useState } from 'react'
 import { formatDateInAppTimeZone, formatDateTimeInAppTimeZone } from '../../../../../utils/dateTime'
 import {
     authApi,
+    complianceExpiryApi,
     driverComplaintApi,
     driverIncidentApi,
     fuelMaintenanceApi,
     type AuthenticatedUserRecord,
+    type ComplianceExpiryAlertRecord,
     type DriverComplaintReportRecord,
     type DriverIncidentReportRecord,
     type FuelMaintenanceRequestRecord,
@@ -137,6 +139,7 @@ const DriverDashboardMenuItem = () => {
     const [recentActivity, setRecentActivity] = useState<DashboardActivityItem[]>([])
     const [latestIncident, setLatestIncident] = useState<DashboardActivityItem | null>(null)
     const [latestComplaint, setLatestComplaint] = useState<DashboardActivityItem | null>(null)
+    const [expiryAlerts, setExpiryAlerts] = useState<ComplianceExpiryAlertRecord[]>([])
     const [lastUpdated, setLastUpdated] = useState('')
     const [isLoading, setIsLoading] = useState(true)
     const [isRefreshing, setIsRefreshing] = useState(false)
@@ -168,6 +171,7 @@ const DriverDashboardMenuItem = () => {
             fuelMaintenanceApi.getRequests(),
             driverIncidentApi.getReports(),
             driverComplaintApi.getReports(),
+            complianceExpiryApi.getAlerts(),
         ])
 
         const nextProfile =
@@ -178,6 +182,8 @@ const DriverDashboardMenuItem = () => {
             results[2].status === 'fulfilled' ? results[2].value.data?.reports || [] : []
         const complaintReports =
             results[3].status === 'fulfilled' ? results[3].value.data?.reports || [] : []
+        const nextExpiryAlerts =
+            results[4].status === 'fulfilled' ? results[4].value.data?.documents || [] : []
 
         const failedRequests = results.filter((result) => result.status === 'rejected')
 
@@ -200,6 +206,7 @@ const DriverDashboardMenuItem = () => {
         setRecentActivity(combinedActivity.slice(0, 5))
         setLatestIncident(incidentActivity[0] || null)
         setLatestComplaint(complaintActivity[0] || null)
+        setExpiryAlerts(nextExpiryAlerts)
         setStats({
             fuelCount: fuelRequests.length,
             incidentCount: incidentReports.length,
@@ -278,6 +285,50 @@ const DriverDashboardMenuItem = () => {
                     <strong>{stats.weeklyReports}</strong>
                 </article>
             </div>
+
+            <section className="driverMenuDashboard__renewalPanel" aria-label="Document renewal status">
+                <div className="driverMenuDashboard__renewalHeader">
+                    <div>
+                        <h4>Document renewal status</h4>
+                        <p>Documents expiring within the next 30 days.</p>
+                    </div>
+                    <span>{expiryAlerts.filter((document) => document.urgency === 'warning').length} urgent</span>
+                </div>
+
+                {expiryAlerts.length > 0 ? (
+                    <ul className="driverMenuDashboard__renewalList">
+                        {expiryAlerts.map((document) => (
+                            <li
+                                key={document.id}
+                                className={document.urgency === 'warning' ? 'driverMenuDashboard__renewalItem--warning' : ''}
+                            >
+                                <div>
+                                    <strong>{document.documentType}</strong>
+                                    <span>{document.relatedTo} · {document.fileName}</span>
+                                </div>
+                                <div className="driverMenuDashboard__renewalExpiry">
+                                    <span>Expires {formatDateInAppTimeZone(document.validToDate)}</span>
+                                    <strong>
+                                        {document.daysRemaining === 0
+                                            ? 'Expires today'
+                                            : document.daysRemaining === 1
+                                              ? 'Expires tomorrow'
+                                              : `${document.daysRemaining} days remaining`}
+                                    </strong>
+                                </div>
+                                <span className={document.urgency === 'warning'
+                                    ? 'driverMenuDashboard__renewalBadge driverMenuDashboard__renewalBadge--warning'
+                                    : 'driverMenuDashboard__renewalBadge'}
+                                >
+                                    {document.urgency === 'warning' ? 'Renew now' : 'Renew soon'}
+                                </span>
+                            </li>
+                        ))}
+                    </ul>
+                ) : (
+                    <p className="driverMenuDashboard__renewalEmpty">No documents are due to expire in the next 30 days.</p>
+                )}
+            </section>
 
             <div className="driverMenuDashboard__content">
                 <section className="driverMenuDashboard__panel driverMenuDashboard__panel--wide">

@@ -1,8 +1,14 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { DashboardRoleConfig } from '../../../dashboard.types'
-import { transportManagerApi, fuelMaintenanceApi, driverIncidentApi, type VehicleMaintenanceRecord } from '../../../../../lib/api'
-import { formatTimeAgoInAppTimeZone } from '../../../../../utils/dateTime'
+import {
+    transportManagerApi,
+    fuelMaintenanceApi,
+    driverIncidentApi,
+    type ComplianceExpiryAlertRecord,
+    type VehicleMaintenanceRecord,
+} from '../../../../../lib/api'
+import { formatDateInAppTimeZone, formatTimeAgoInAppTimeZone } from '../../../../../utils/dateTime'
 import './DashboardTab.css'
 
 interface DashboardTabProps {
@@ -63,6 +69,7 @@ const DashboardTab = ({ section }: DashboardTabProps) => {
     })
     const [recentActivity, setRecentActivity] = useState<RecentActivity[]>([])
     const [maintenanceVehicles, setMaintenanceVehicles] = useState<VehicleMaintenanceRecord[]>([])
+    const [expiryAlerts, setExpiryAlerts] = useState<ComplianceExpiryAlertRecord[]>([])
     const [loading, setLoading] = useState(true)
 
     useEffect(() => {
@@ -74,7 +81,7 @@ const DashboardTab = ({ section }: DashboardTabProps) => {
             setLoading(true)
             
             // Fetch all data in parallel
-            const [routesData, vehiclesData, studentsData, staffData, parentRequests, fuelRequests, incidentReports, vehicleDetails] = await Promise.all([
+            const [routesData, vehiclesData, studentsData, staffData, parentRequests, fuelRequests, incidentReports, vehicleDetails, complianceExpiryData] = await Promise.all([
                 transportManagerApi.getRoutes().catch(() => ({ routes: [] })),
                 transportManagerApi.getVehicles().catch(() => ({ vehicles: [] })),
                 transportManagerApi.getStudents().catch(() => ({ students: [] })),
@@ -82,7 +89,8 @@ const DashboardTab = ({ section }: DashboardTabProps) => {
                 transportManagerApi.getParentRequests().catch(() => ({ requests: [] })),
                 fuelMaintenanceApi.getRequests().catch(() => ({ requests: [] })),
                 driverIncidentApi.getAllReports().catch(() => ({ reports: [] })),
-                transportManagerApi.getVehicleDetails().catch(() => [])
+                transportManagerApi.getVehicleDetails().catch(() => []),
+                transportManagerApi.getComplianceExpiryAlerts().catch(() => ({ documents: [], warningCount: 0 }))
             ])
 
             const routes: any[] = unwrapResponse(routesData)?.routes || []
@@ -92,6 +100,7 @@ const DashboardTab = ({ section }: DashboardTabProps) => {
             const requests: any[] = unwrapResponse(parentRequests)?.requests || []
             const fuelReqs: any[] = unwrapResponse(fuelRequests)?.requests || []
             const incidents: any[] = unwrapResponse(incidentReports)?.reports || []
+            setExpiryAlerts(unwrapResponse(complianceExpiryData)?.documents || [])
             const vehiclesInMaintenance = vehicleDetails.filter(vehicle => vehicle.status?.trim().toLowerCase() === 'maintenance')
             setMaintenanceVehicles(vehiclesInMaintenance)
 
@@ -229,6 +238,8 @@ const DashboardTab = ({ section }: DashboardTabProps) => {
             default: return '📋'
         }
     }
+
+    const warningDocumentCount = expiryAlerts.filter((document) => document.daysRemaining <= 15).length
 
     if (loading) {
         return (
@@ -387,6 +398,50 @@ const DashboardTab = ({ section }: DashboardTabProps) => {
                     </div>
                 </div>
             </div>
+
+            <section className="dashboard-compliance-alerts" aria-label="Compliance document expiry alerts">
+                <div className="dashboard-compliance-alerts__header">
+                    <div>
+                        <h3>Compliance documents expiring within 30 days</h3>
+                        <p>
+                            {warningDocumentCount} document{warningDocumentCount === 1 ? ' requires' : 's require'} attention within 15 days.
+                        </p>
+                    </div>
+                    <button type="button" onClick={() => navigate('/transport-manager/compliance-reports')}>
+                        View Compliance Reports
+                    </button>
+                </div>
+
+                {expiryAlerts.length > 0 ? (
+                    <ul>
+                        {expiryAlerts.map((document) => (
+                            <li key={document.id} className={document.urgency === 'warning' ? 'dashboard-compliance-alerts__item--warning' : ''}>
+                                <div className="dashboard-compliance-alerts__document">
+                                    <strong>{document.documentType} · {document.relatedTo}</strong>
+                                    <span>{document.fileName} · Uploaded by {document.uploadedBy}</span>
+                                </div>
+                                <div className="dashboard-compliance-alerts__expiry">
+                                    <span>{formatDateInAppTimeZone(document.validToDate)}</span>
+                                    <strong>
+                                        {document.daysRemaining === 0
+                                            ? 'Expires today'
+                                            : document.daysRemaining === 1
+                                              ? 'Expires tomorrow'
+                                              : `Expires in ${document.daysRemaining} days`}
+                                    </strong>
+                                </div>
+                                {document.urgency === 'warning' ? (
+                                    <span className="dashboard-compliance-alerts__badge">Almost expired</span>
+                                ) : (
+                                    <span className="dashboard-compliance-alerts__badge dashboard-compliance-alerts__badge--upcoming">Renew soon</span>
+                                )}
+                            </li>
+                        ))}
+                    </ul>
+                ) : (
+                    <p className="dashboard-compliance-alerts__empty">No documents are due to expire in the next 30 days.</p>
+                )}
+            </section>
 
             {maintenanceVehicles.length > 0 && (
                 <section className="dashboard-maintenance-alerts" aria-label="Vehicles in maintenance">

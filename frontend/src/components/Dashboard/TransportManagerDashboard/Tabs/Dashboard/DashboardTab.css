@@ -300,3 +300,110 @@
     flex-wrap: wrap;
     gap: 0.5rem 1rem;
 }
+
+.dashboard-compliance-alerts {
+    margin: 1rem 0 2rem;
+    padding: 1rem;
+    border: 1px solid #d8dee8;
+    border-radius: 12px;
+    background: #ffffff;
+}
+
+.dashboard-compliance-alerts__header,
+.dashboard-compliance-alerts__document,
+.dashboard-compliance-alerts__expiry {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+}
+
+.dashboard-compliance-alerts__header h3,
+.dashboard-compliance-alerts__header p {
+    margin: 0;
+}
+
+.dashboard-compliance-alerts__header h3 {
+    color: #3f4650;
+    font-size: 1.1rem;
+}
+
+.dashboard-compliance-alerts__header p,
+.dashboard-compliance-alerts__document span {
+    color: #718096;
+    font-size: 0.88rem;
+}
+
+.dashboard-compliance-alerts__header button {
+    border: 0;
+    background: transparent;
+    color: #670122;
+    cursor: pointer;
+    font: inherit;
+    font-weight: 700;
+}
+
+.dashboard-compliance-alerts ul {
+    display: grid;
+    gap: 0.65rem;
+    margin: 0.9rem 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.dashboard-compliance-alerts li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 0.75rem 1rem;
+    padding: 0.75rem;
+    border: 1px solid #e8e8ea;
+    border-radius: 9px;
+}
+
+.dashboard-compliance-alerts li.dashboard-compliance-alerts__item--warning {
+    border-color: #f2c5c5;
+    background: #fff7f7;
+}
+
+.dashboard-compliance-alerts__document,
+.dashboard-compliance-alerts__expiry {
+    align-items: flex-start;
+    flex-direction: column;
+}
+
+.dashboard-compliance-alerts__document strong,
+.dashboard-compliance-alerts__expiry strong {
+    color: #3f4650;
+}
+
+.dashboard-compliance-alerts__badge {
+    padding: 0.3rem 0.6rem;
+    border-radius: 999px;
+    background: #ffe9ec;
+    color: #9c1732;
+    font-size: 0.76rem;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+.dashboard-compliance-alerts__badge--upcoming {
+    background: #fff3d7;
+    color: #8c5a00;
+}
+
+.dashboard-compliance-alerts__empty {
+    margin: 0.9rem 0 0;
+    color: #718096;
+}
+
+@media (max-width: 680px) {
+    .dashboard-compliance-alerts__header {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .dashboard-compliance-alerts li {
+        grid-template-columns: 1fr;
+    }
+}

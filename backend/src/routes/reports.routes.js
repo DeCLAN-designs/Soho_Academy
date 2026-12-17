@@ -1,5 +1,6 @@
 const express = require("express");
 const {
+  getComplianceExpiryAlerts,
   getOperationalReports,
   getFinancialReports,
   getComplianceReports,
@@ -14,6 +15,7 @@ router.use(authenticate);
 router.get("/operational", authorizeRoles("Transport Manager", "School Admin"), getOperationalReports);
 router.get("/financial", authorizeRoles("Transport Manager", "School Admin"), getFinancialReports);
 router.get("/compliance", authorizeRoles("Transport Manager", "School Admin"), getComplianceReports);
+router.get("/compliance-expiry", authorizeRoles("Transport Manager", "School Admin", "Driver"), getComplianceExpiryAlerts);
 router.get("/staff", authorizeRoles("Transport Manager", "School Admin"), getStaffReports);
 
 module.exports = router;

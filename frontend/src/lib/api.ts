@@ -544,6 +544,18 @@ export type DriverComplianceDocumentRecord = {
   updatedAt: string;
 };
 
+export type ComplianceExpiryAlertRecord = {
+  id: number;
+  relatedTo: string;
+  documentType: string;
+  validToDate: string;
+  uploadedBy: string;
+  fileName: string;
+  fileUrl: string;
+  daysRemaining: number;
+  urgency: "warning" | "upcoming";
+};
+
 export type AuthenticatedUserRecord = {
   id: number;
   email: string;
@@ -1175,6 +1187,13 @@ export const driverComplianceDocumentApi = {
     ),
 };
 
+export const complianceExpiryApi = {
+  getAlerts: () =>
+    get<{ documents: ComplianceExpiryAlertRecord[]; warningCount: number }>(
+      "/transport-manager/reports/compliance-expiry"
+    ),
+};
+
 export type TransportVehicleRecord = {
   plateNumber: string;
   capacity: number;
@@ -1415,6 +1434,10 @@ export const transportManagerApi = {
   getParentRequest: (requestId: number) =>
     get<ParentTransportRequestDetailRecord>(
       `/transport-manager/parent-requests/${requestId}`
+    ),
+  getComplianceExpiryAlerts: () =>
+    get<{ documents: ComplianceExpiryAlertRecord[]; warningCount: number }>(
+      "/transport-manager/reports/compliance-expiry"
     ),
 
   createRoute: (payload: CreateRoutePayload) =>

@@ -119,6 +119,110 @@
     line-height: 1;
 }
 
+.driverMenuDashboard__renewalPanel {
+    display: grid;
+    gap: 0.8rem;
+    padding: 1rem;
+    border: 1px solid var(--driver-dashboard-border);
+    border-radius: 16px;
+    background: #ffffff;
+}
+
+.driverMenuDashboard__renewalHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+}
+
+.driverMenuDashboard__renewalHeader h4,
+.driverMenuDashboard__renewalHeader p {
+    margin: 0;
+}
+
+.driverMenuDashboard__renewalHeader h4 {
+    color: var(--driver-dashboard-primary);
+    font-size: 1rem;
+}
+
+.driverMenuDashboard__renewalHeader p {
+    margin-top: 0.2rem;
+    color: var(--driver-dashboard-muted);
+    font-size: 0.88rem;
+}
+
+.driverMenuDashboard__renewalHeader > span {
+    color: #9c1732;
+    font-size: 0.84rem;
+    font-weight: 800;
+}
+
+.driverMenuDashboard__renewalList {
+    display: grid;
+    gap: 0.65rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.driverMenuDashboard__renewalList li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 0.75rem 1rem;
+    padding: 0.75rem;
+    border: 1px solid #edf1f5;
+    border-radius: 12px;
+    background: #fafbfd;
+}
+
+.driverMenuDashboard__renewalList li > div {
+    display: grid;
+    gap: 0.2rem;
+    min-width: 0;
+}
+
+.driverMenuDashboard__renewalList strong {
+    color: var(--driver-dashboard-ink);
+    overflow-wrap: anywhere;
+}
+
+.driverMenuDashboard__renewalList span {
+    color: var(--driver-dashboard-muted);
+    font-size: 0.86rem;
+    overflow-wrap: anywhere;
+}
+
+.driverMenuDashboard__renewalList .driverMenuDashboard__renewalExpiry strong {
+    color: var(--driver-dashboard-primary);
+}
+
+.driverMenuDashboard__renewalList li.driverMenuDashboard__renewalItem--warning {
+    border-color: #ffd2d9;
+    background: #fff7f8;
+}
+
+.driverMenuDashboard__renewalList .driverMenuDashboard__renewalBadge {
+    width: fit-content;
+    border-radius: 999px;
+    padding: 0.28rem 0.6rem;
+    background: #fff3d7;
+    color: #8c5a00;
+    font-size: 0.76rem;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+.driverMenuDashboard__renewalList .driverMenuDashboard__renewalBadge--warning {
+    background: #ffe9ec;
+    color: #9c1732;
+}
+
+.driverMenuDashboard__renewalEmpty {
+    margin: 0;
+    color: var(--driver-dashboard-muted);
+}
+
 .driverMenuDashboard__content {
     display: grid;
     gap: 0.85rem;
@@ -305,6 +409,15 @@
     }
 
     .driverMenuDashboard__content {
+        grid-template-columns: 1fr;
+    }
+
+    .driverMenuDashboard__renewalHeader {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .driverMenuDashboard__renewalList li {
         grid-template-columns: 1fr;
     }
 
