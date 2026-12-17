@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ChangeEvent, FormEvent } from 'react'
-import { formatDateInAppTimeZone, getTodayInAppTimeZone } from '../../../../../utils/dateTime'
+import {
+    formatDateTimeInAppTimeZone,
+    getTodayInAppTimeZone,
+} from '../../../../../utils/dateTime'
 import { driverIncidentApi } from '../../../../../lib/api'
 import type { DriverIncidentReportRecord } from '../../../../../lib/api'
 import { useAuth } from '../../../../../contexts/AuthContext'
@@ -48,18 +51,9 @@ const createInitialFormState = (): IncidentFormState => ({
 })
 
 const formatDateTime = (incidentDate: string, incidentTime: string) => {
-    const normalizedTime = incidentTime ? incidentTime.slice(0, 5) : ''
-    return [incidentDate, normalizedTime].filter(Boolean).join(' at ')
-}
-
-const formatDisplayDate = (value: string) => {
-    const date = new Date(value)
-
-    if (Number.isNaN(date.getTime())) {
-        return value
-    }
-
-    return formatDateInAppTimeZone(date)
+    if (!incidentDate) return 'Date unavailable'
+    const normalizedTime = incidentTime ? incidentTime.slice(0, 5) : '00:00'
+    return formatDateTimeInAppTimeZone(`${incidentDate}T${normalizedTime}:00+03:00`)
 }
 
 const formatFileSize = (sizeInBytes: number) => {
@@ -251,6 +245,7 @@ const DriverIncidentsAndAccidentsMenuItem = () => {
                             : 'driverIncidentReport__tab'
                     }
                     onClick={() => setActiveView('report')}
+                    aria-pressed={activeView === 'report'}
                 >
                     Report Incident
                 </button>
@@ -262,6 +257,7 @@ const DriverIncidentsAndAccidentsMenuItem = () => {
                             : 'driverIncidentReport__tab'
                     }
                     onClick={() => setActiveView('history')}
+                    aria-pressed={activeView === 'history'}
                 >
                     Incident History
                 </button>
@@ -477,13 +473,16 @@ const DriverIncidentsAndAccidentsMenuItem = () => {
                                 <li key={report.id} className="driverIncidentReport__historyItem">
                                     <div className="driverIncidentReport__historyTop">
                                         <div>
-                                            <strong>{formatDisplayDate(report.incidentDate)}</strong>
+                                            <strong>{report.pointOfIncident || 'Incident report'}</strong>
                                             <span>{formatDateTime(report.incidentDate, report.incidentTime)}</span>
                                         </div>
 
-                                        <span className="driverIncidentReport__badge">
-                                            {report.numberPlate}
-                                        </span>
+                                        <div className="driverIncidentReport__historyBadges">
+                                            <span className="driverIncidentReport__badge">{report.numberPlate}</span>
+                                            <span className={`driverIncidentReport__statusBadge driverIncidentReport__statusBadge--${String(report.status || 'pending').toLowerCase()}`}>
+                                                {report.status || 'Pending'}
+                                            </span>
+                                        </div>
                                     </div>
 
                                     <div className="driverIncidentReport__detailGrid">
@@ -509,20 +508,7 @@ const DriverIncidentsAndAccidentsMenuItem = () => {
 
                                         <div>
                                             <h4>Status</h4>
-                                            <p>
-                                                <strong
-                                                    style={{
-                                                        color:
-                                                            report.status === 'Approved'
-                                                                ? '#22c55e'
-                                                                : report.status === 'Rejected'
-                                                                  ? '#ef4444'
-                                                                  : '#f59e0b',
-                                                    }}
-                                                >
-                                                    {report.status}
-                                                </strong>
-                                            </p>
+                                            <p>{report.status || 'Pending'}</p>
                                         </div>
 
                                         {report.confirmedBy ? (

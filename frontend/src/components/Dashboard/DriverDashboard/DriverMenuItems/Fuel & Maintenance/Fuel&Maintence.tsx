@@ -236,6 +236,7 @@ const DriverFuelMaintenanceMenuItem = () => {
                             : 'driverMenuFuelMaintenance__tab'
                     }
                     onClick={() => setActiveView('request')}
+                    aria-pressed={activeView === 'request'}
                 >
                     Fuel & Maintenance Request
                 </button>
@@ -247,6 +248,7 @@ const DriverFuelMaintenanceMenuItem = () => {
                             : 'driverMenuFuelMaintenance__tab'
                     }
                     onClick={() => setActiveView('history')}
+                    aria-pressed={activeView === 'history'}
                 >
                     Fuel History
                 </button>

@@ -388,8 +388,7 @@ const DriverComplianceDocumentsUploadsMenuItem = () => {
                     onClick={() => setActiveSection('upload')}
                     aria-pressed={activeSection === 'upload'}
                 >
-                    <strong>Upload a document</strong>
-                    <span>Add a new driver or vehicle document</span>
+                    <strong>Upload document</strong>
                 </button>
                 <button
                     type="button"
@@ -397,7 +396,7 @@ const DriverComplianceDocumentsUploadsMenuItem = () => {
                     onClick={() => setActiveSection('uploaded')}
                     aria-pressed={activeSection === 'uploaded'}
                 >
-                    <strong>Uploaded documents</strong>
+                    <strong>All documents</strong>
                     <span>{documents.length} saved document{documents.length === 1 ? '' : 's'}</span>
                 </button>
             </nav>

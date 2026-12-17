@@ -28,19 +28,24 @@
 
 .driverMenuFuelMaintenance__tabs {
     display: flex;
-    flex-wrap: wrap;
-    gap: 0.55rem;
+    width: fit-content;
+    max-width: 100%;
+    padding: 0.28rem;
+    gap: 0.25rem;
+    border: 1px solid var(--fuel-border);
+    border-radius: 14px;
+    background: #f2f4f7;
 }
 
 .driverMenuFuelMaintenance__tab {
-    border: 1px solid rgba(103, 1, 34, 0.16);
-    border-radius: 999px;
-    background: rgba(103, 1, 34, 0.05);
-    color: var(--fuel-primary);
+    border: 1px solid transparent;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--fuel-muted);
     font: inherit;
-    font-size: 0.9rem;
+    font-size: 0.88rem;
     font-weight: 700;
-    padding: 0.52rem 0.9rem;
+    padding: 0.58rem 0.9rem;
     cursor: pointer;
     transition:
         transform 0.18s ease,
@@ -50,9 +55,7 @@
 }
 
 .driverMenuFuelMaintenance__tab:hover {
-    transform: translateY(-1px);
-    border-color: rgba(103, 1, 34, 0.28);
-    box-shadow: 0 8px 18px rgba(103, 1, 34, 0.08);
+    color: var(--fuel-primary);
 }
 
 .driverMenuFuelMaintenance__tab:focus-visible,
@@ -65,9 +68,10 @@
 }
 
 .driverMenuFuelMaintenance__tab--active {
-    background: var(--fuel-primary);
-    color: #ffffff;
-    border-color: var(--fuel-primary);
+    background: #ffffff;
+    color: var(--fuel-primary);
+    border-color: rgba(103, 1, 34, 0.12);
+    box-shadow: 0 2px 5px rgba(25, 35, 45, 0.08);
 }
 
 .driverMenuFuelMaintenance__intro,
@@ -253,10 +257,15 @@
     background:
         radial-gradient(circle at top right, rgba(103, 1, 34, 0.05), transparent 24%),
         #ffffff;
-    padding: 1rem;
+    padding: clamp(0.9rem, 1.8vw, 1.25rem);
     display: grid;
     gap: 0.9rem;
     box-shadow: 0 14px 28px rgba(0, 0, 0, 0.04);
+}
+
+.driverMenuFuelMaintenance__historyItem:hover {
+    border-color: rgba(103, 1, 34, 0.22);
+    box-shadow: 0 16px 32px rgba(25, 35, 45, 0.075);
 }
 
 .driverMenuFuelMaintenance__historyTop > div {
@@ -374,12 +383,15 @@
     }
 
     .driverMenuFuelMaintenance__tabs {
-        gap: 0.45rem;
+        width: 100%;
+        gap: 0.2rem;
     }
 
     .driverMenuFuelMaintenance__tab {
-        width: 100%;
+        flex: 1;
+        min-width: 0;
         text-align: center;
+        padding-inline: 0.4rem;
     }
 
     .driverMenuFuelMaintenance__historyItem,
