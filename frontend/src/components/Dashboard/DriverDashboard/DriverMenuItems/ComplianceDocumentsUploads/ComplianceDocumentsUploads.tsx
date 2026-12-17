@@ -119,6 +119,7 @@ const isAllowedDocumentFile = (file: File) => {
 
 const DriverComplianceDocumentsUploadsMenuItem = () => {
     const { user } = useAuth()
+    const [activeSection, setActiveSection] = useState<'home' | 'upload' | 'uploaded'>('home')
     const [documents, setDocuments] = useState<DriverComplianceDocumentRecord[]>([])
     const [documentCategories, setDocumentCategories] = useState<ComplianceDocumentCategoryOption[]>([])
     const [searchTerm, setSearchTerm] = useState('')
@@ -156,6 +157,9 @@ const DriverComplianceDocumentsUploadsMenuItem = () => {
         (visiblePage - 1) * LIST_PAGE_SIZE,
         visiblePage * LIST_PAGE_SIZE
     )
+    const recentDocuments = [...documents]
+        .sort((left, right) => parseApiDateTime(right.createdAt).getTime() - parseApiDateTime(left.createdAt).getTime())
+        .slice(0, 3)
 
     const loadDocuments = async (withLoader = true) => {
         if (withLoader) {
@@ -377,7 +381,29 @@ const DriverComplianceDocumentsUploadsMenuItem = () => {
                 </p>
             ) : null}
 
+            <nav className="driverComplianceDocuments__sectionNav" aria-label="Compliance document sections">
+                <button
+                    type="button"
+                    className={`driverComplianceDocuments__sectionButton${activeSection === 'upload' ? ' driverComplianceDocuments__sectionButton--active' : ''}`}
+                    onClick={() => setActiveSection('upload')}
+                    aria-pressed={activeSection === 'upload'}
+                >
+                    <strong>Upload a document</strong>
+                    <span>Add a new driver or vehicle document</span>
+                </button>
+                <button
+                    type="button"
+                    className={`driverComplianceDocuments__sectionButton${activeSection === 'uploaded' ? ' driverComplianceDocuments__sectionButton--active' : ''}`}
+                    onClick={() => setActiveSection('uploaded')}
+                    aria-pressed={activeSection === 'uploaded'}
+                >
+                    <strong>Uploaded documents</strong>
+                    <span>{documents.length} saved document{documents.length === 1 ? '' : 's'}</span>
+                </button>
+            </nav>
+
             <div className="driverComplianceDocuments__content">
+                {activeSection === 'upload' ? (
                 <section className="driverComplianceDocuments__panel">
                     <div className="driverComplianceDocuments__panelHeader">
                         <h4>Upload Document</h4>
@@ -500,7 +526,7 @@ const DriverComplianceDocumentsUploadsMenuItem = () => {
                         </div>
                     </form>
                 </section>
-
+                ) : activeSection === 'uploaded' ? (
                 <section className="driverComplianceDocuments__panel">
                     <div className="driverComplianceDocuments__panelHeader">
                         <h4>Uploaded Documents</h4>
@@ -607,6 +633,59 @@ const DriverComplianceDocumentsUploadsMenuItem = () => {
                         itemLabel="documents"
                     />
                 </section>
+                ) : (
+                    <section className="driverComplianceDocuments__panel">
+                        <div className="driverComplianceDocuments__panelHeader">
+                            <h4>Recently Uploaded</h4>
+                            <span>Latest {recentDocuments.length} document{recentDocuments.length === 1 ? '' : 's'}</span>
+                        </div>
+
+                        {recentDocuments.length > 0 ? (
+                            <ul className="driverComplianceDocuments__documentList">
+                                {recentDocuments.map((document) => (
+                                    <li key={document.id} className="driverComplianceDocuments__documentCard">
+                                        <div className="driverComplianceDocuments__documentTop">
+                                            <div>
+                                                <strong>{document.documentType}</strong>
+                                                <span>{document.relatedTo} · Uploaded {formatTimestamp(document.createdAt)}</span>
+                                            </div>
+                                            <span className="driverComplianceDocuments__validityRange">
+                                                Valid: {formatDateRange(document.validFromDate, document.validToDate)}
+                                            </span>
+                                        </div>
+                                        <a
+                                            className="driverComplianceDocuments__fileLink"
+                                            href={document.fileUrl}
+                                            target="_blank"
+                                            rel="noreferrer"
+                                        >
+                                            Open document
+                                        </a>
+                                    </li>
+                                ))}
+                            </ul>
+                        ) : (
+                            <p className="driverComplianceDocuments__emptyText">No documents have been uploaded yet. Upload a document to see it here.</p>
+                        )}
+
+                        <div className="driverComplianceDocuments__actions">
+                            <button
+                                type="button"
+                                className="driverComplianceDocuments__primaryButton"
+                                onClick={() => setActiveSection('upload')}
+                            >
+                                Upload a document
+                            </button>
+                            <button
+                                type="button"
+                                className="driverComplianceDocuments__ghostButton"
+                                onClick={() => setActiveSection('uploaded')}
+                            >
+                                View all uploaded documents
+                            </button>
+                        </div>
+                    </section>
+                )}
             </div>
         </section>
     )
