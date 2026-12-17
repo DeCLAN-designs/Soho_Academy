@@ -114,7 +114,7 @@ const getLiveTripProgress = async ({ date, tripType, routeId } = {}) => {
     totalBoarded: acc.totalBoarded + trip.progress.boarded,
     totalDroppedOff: acc.totalDroppedOff + trip.progress.droppedOff,
     totalRemaining: acc.totalRemaining + trip.progress.remaining,
-    activeTrips: acc.activeTrips + (trip.status === 'On Time' || trip.status === 'Delayed' ? 1 : 0),
+    activeTrips: acc.activeTrips + (trip.status === 'In Progress' || trip.status === 'On Time' || trip.status === 'Delayed' ? 1 : 0),
     completedTrips: acc.completedTrips + (trip.status === 'Completed' ? 1 : 0)
   }), {
     totalTrips: 0,
@@ -281,7 +281,7 @@ const getDashboardMetrics = async (date = null) => {
     `SELECT 
       COUNT(DISTINCT tm.id) as total_trips,
       COUNT(DISTINCT tm.vehicle_plate) as active_vehicles,
-      COUNT(DISTINCT CASE WHEN tm.status = 'On Time' OR tm.status = 'Delayed' THEN tm.id END) as active_trips,
+      COUNT(DISTINCT CASE WHEN tm.status IN ('In Progress', 'On Time', 'Delayed') THEN tm.id END) as active_trips,
       COUNT(DISTINCT CASE WHEN tm.status = 'Completed' THEN tm.id END) as completed_trips
     FROM trip_monitoring tm
     WHERE DATE(tm.departure_time) = ?`,

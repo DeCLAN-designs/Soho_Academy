@@ -161,6 +161,9 @@ export const StaffAttendancePanel = ({ roleLabel }: StaffAttendancePanelProps) =
             setSuccessMessage(`Attendance updated for ${record.student_name}.`)
             if (selectedTripId) {
                 await loadAttendance(selectedTripId)
+                if (payload.boarding_status === 'Boarded' || payload.dropoff_status === 'Dropped Off') {
+                    await loadTrips(false)
+                }
             }
         } catch (error) {
             setErrorMessage(

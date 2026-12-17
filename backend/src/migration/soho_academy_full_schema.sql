@@ -591,7 +591,7 @@ CREATE TABLE trip_monitoring (
     actual_return_time DATETIME,
     
     -- Status tracking
-    status ENUM('On Time', 'Delayed', 'Completed', 'Not Started', 'Overdue') NOT NULL DEFAULT 'Not Started',
+    status ENUM('In Progress', 'Delayed', 'Completed', 'Not Started', 'Overdue') NOT NULL DEFAULT 'Not Started',
     last_updated TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     
     -- Progress tracking

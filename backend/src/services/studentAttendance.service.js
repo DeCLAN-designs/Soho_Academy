@@ -224,6 +224,81 @@ const updateAttendanceRecord = async ({ id, payload }) => {
         const [newRows] = await pool.query("SELECT * FROM student_attendance WHERE id = ? LIMIT 1", [id]);
         const newRow = newRows[0];
 
+        // The first student boarding marks the trip as active.
+        if (newRow.boarding_status === "Boarded") {
+          try {
+            const [tripStatusResult] = await pool.query(
+              "UPDATE trip_monitoring SET status = 'In Progress', updated_at = NOW() WHERE id = ? AND status = 'Not Started'",
+              [newRow.trip_id]
+            );
+
+            if (tripStatusResult.affectedRows === 1) {
+              try {
+                await pool.query(
+                  `INSERT INTO audit_logs (actorUserId, domain, entityType, entityId, action, previousStateJson, newStateJson) VALUES (?, 'transport', 'trip', ?, 'trip_status_changed', ?, ?)`,
+                  [
+                    payload.confirmed_by_user_id || null,
+                    newRow.trip_id,
+                    JSON.stringify({ status: "Not Started" }),
+                    JSON.stringify({ status: "In Progress", trigger: "student_boarded" }),
+                  ]
+                );
+              } catch (auditError) {
+                console.warn('Failed to audit trip start from attendance', auditError);
+              }
+            }
+          } catch (tripStatusError) {
+            console.warn('Failed to start trip after student boarding', tripStatusError);
+          }
+        }
+
+        if (newRow.dropoff_status === "Dropped Off") {
+          try {
+            const [completionRows] = await pool.query(
+              `SELECT
+                COUNT(*) AS total_boarded,
+                SUM(CASE WHEN dropoff_status <> 'Dropped Off' THEN 1 ELSE 0 END) AS pending_dropoff
+              FROM student_attendance
+              WHERE trip_id = ? AND boarding_status = 'Boarded'`,
+              [newRow.trip_id]
+            );
+            const totalBoarded = Number(completionRows[0]?.total_boarded || 0);
+            const pendingDropoff = Number(completionRows[0]?.pending_dropoff || 0);
+
+            if (totalBoarded > 0 && pendingDropoff === 0) {
+              const [tripRows] = await pool.query(
+                "SELECT status FROM trip_monitoring WHERE id = ? LIMIT 1",
+                [newRow.trip_id]
+              );
+              const previousTripStatus = tripRows[0]?.status || "In Progress";
+              const [completionResult] = await pool.query(
+                `UPDATE trip_monitoring
+                SET status = 'Completed', actual_return_time = COALESCE(actual_return_time, NOW()), updated_at = NOW()
+                WHERE id = ? AND status IN ('Not Started', 'In Progress', 'On Time', 'Delayed', 'Overdue')`,
+                [newRow.trip_id]
+              );
+
+              if (completionResult.affectedRows === 1) {
+                try {
+                  await pool.query(
+                    `INSERT INTO audit_logs (actorUserId, domain, entityType, entityId, action, previousStateJson, newStateJson) VALUES (?, 'transport', 'trip', ?, 'trip_status_changed', ?, ?)`,
+                    [
+                      payload.confirmed_by_user_id || null,
+                      newRow.trip_id,
+                      JSON.stringify({ status: previousTripStatus }),
+                      JSON.stringify({ status: "Completed", trigger: "all_boarded_students_dropped_off" }),
+                    ]
+                  );
+                } catch (auditError) {
+                  console.warn('Failed to audit trip completion from attendance', auditError);
+                }
+              }
+            }
+          } catch (tripCompletionError) {
+            console.warn('Failed to complete trip after student drop-off', tripCompletionError);
+          }
+        }
+
         // Write audit log for attendance change
         try {
           await pool.query(

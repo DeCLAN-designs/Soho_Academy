@@ -646,7 +646,7 @@ CREATE TABLE IF NOT EXISTS trip_monitoring (
     departure_date DATE GENERATED ALWAYS AS (DATE(departure_time)) STORED,
     expected_return_time DATETIME NOT NULL,
     actual_return_time DATETIME NULL,
-    status ENUM('On Time', 'Delayed', 'Completed', 'Not Started', 'Overdue') NOT NULL DEFAULT 'Not Started',
+    status ENUM('In Progress', 'Delayed', 'Completed', 'Not Started', 'Overdue') NOT NULL DEFAULT 'Not Started',
     last_updated TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     stops_completed INT NOT NULL DEFAULT 0,
     total_stops INT NOT NULL,

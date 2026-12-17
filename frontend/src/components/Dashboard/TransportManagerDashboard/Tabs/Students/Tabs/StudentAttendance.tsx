@@ -42,7 +42,7 @@ interface TripOption {
   driver_name: string;
   assistant_name: string;
   departure_time: string;
-  status: 'On Time' | 'Delayed' | 'Completed' | 'Not Started' | 'Overdue';
+  status: 'In Progress' | 'On Time' | 'Delayed' | 'Completed' | 'Not Started' | 'Overdue';
   trip_type: 'Morning' | 'Evening';
   trip_wave: 1 | 2 | 3;
   stops_completed: number;
@@ -206,13 +206,14 @@ const DropoffBadge: React.FC<{ status: AttendanceRecord['dropoff_status'] }> = (
 
 const TripStatusBadge: React.FC<{ status: string }> = ({ status }) => {
   const map: Record<string, string> = {
+    'In Progress': 'sa-trip-badge sa-trip-badge--ontime',
     'On Time': 'sa-trip-badge sa-trip-badge--ontime',
     'Delayed': 'sa-trip-badge sa-trip-badge--delayed',
     'Completed': 'sa-trip-badge sa-trip-badge--completed',
     'Not Started': 'sa-trip-badge sa-trip-badge--notstarted',
     'Overdue': 'sa-trip-badge sa-trip-badge--overdue',
   };
-  return <span className={map[status] || 'sa-trip-badge'}>{status}</span>;
+  return <span className={map[status] || 'sa-trip-badge'}>{status === 'On Time' ? 'In Progress' : status}</span>;
 };
 
 const EmptyState: React.FC<{ message: string; sub?: string }> = ({ message, sub }) => (

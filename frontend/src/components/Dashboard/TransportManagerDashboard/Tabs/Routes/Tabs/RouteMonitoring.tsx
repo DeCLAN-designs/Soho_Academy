@@ -9,7 +9,7 @@ import './RouteMonitoring.css';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-type TripStatus = 'On Time' | 'Delayed' | 'Completed' | 'Not Started' | 'Overdue';
+type TripStatus = 'In Progress' | 'On Time' | 'Delayed' | 'Completed' | 'Not Started' | 'Overdue';
 type TripStopStatus = 'Pending' | 'Completed' | 'Missed' | 'Skipped';
 
 interface TripStop {
@@ -280,7 +280,7 @@ const RouteMonitoring: React.FC<RouteMonitoringProps> = ({ section }) => {
   // ─── Computed Values ───────────────────────────────────────────────────────
 
   const stats = useMemo(() => ({
-    active: trips.filter(t => t.status === 'On Time').length,
+    active: trips.filter(t => t.status === 'In Progress' || t.status === 'On Time').length,
     delayed: trips.filter(t => t.status === 'Delayed').length,
     completed: trips.filter(t => t.status === 'Completed').length,
     notStarted: trips.filter(t => t.status === 'Not Started').length,
@@ -295,7 +295,9 @@ const RouteMonitoring: React.FC<RouteMonitoringProps> = ({ section }) => {
         trip.route_name.toLowerCase().includes(q) ||
         trip.vehicle_plate.toLowerCase().includes(q) ||
         trip.driver_name.toLowerCase().includes(q);
-      const matchStatus = statusFilter === 'All' || trip.status === statusFilter;
+      const matchStatus = statusFilter === 'All'
+        || trip.status === statusFilter
+        || (statusFilter === 'In Progress' && trip.status === 'On Time');
       return matchQ && matchStatus;
     });
   }, [trips, searchTerm, statusFilter]);
@@ -310,14 +312,14 @@ const RouteMonitoring: React.FC<RouteMonitoringProps> = ({ section }) => {
 
   const statusSteps: Array<{ key: TripStatus; title: string; description: string }> = [
     { key: 'Not Started', title: 'Not Started', description: 'Trip has not yet commenced.' },
-    { key: 'On Time', title: 'Running On Time', description: 'Trip is currently on schedule.' },
+    { key: 'In Progress', title: 'In Progress', description: 'Students have boarded and the trip is underway.' },
     { key: 'Delayed', title: 'Delayed', description: 'Trip is running late or delayed.' },
     { key: 'Completed', title: 'Completed', description: 'Trip has completed successfully.' },
     { key: 'Overdue', title: 'Overdue', description: 'Return has passed expected time.' },
   ];
 
   const getCurrentStepIndex = (status: TripStatus | string | null) => {
-    return statusSteps.findIndex(step => step.key === status);
+    return statusSteps.findIndex(step => step.key === (status === 'On Time' ? 'In Progress' : status));
   };
 
   const fetchTripProgress = async (tripId: number) => {
@@ -373,6 +375,7 @@ const RouteMonitoring: React.FC<RouteMonitoringProps> = ({ section }) => {
   const StatusBadge: React.FC<{ status: TripStatus }> = ({ status }) => {
     let className = 'rm-badge';
     switch (status) {
+      case 'In Progress':
       case 'On Time':
       case 'Completed':
         className += ' rm-badge--green';
@@ -387,7 +390,7 @@ const RouteMonitoring: React.FC<RouteMonitoringProps> = ({ section }) => {
         className += ' rm-badge--red';
         break;
     }
-    return <span className={className}>{status}</span>;
+    return <span className={className}>{status === 'On Time' ? 'In Progress' : status}</span>;
   };
 
   // ─── Render Modal ──────────────────────────────────────────────────────────
@@ -585,7 +588,7 @@ const RouteMonitoring: React.FC<RouteMonitoringProps> = ({ section }) => {
           label="Active Routes Today" 
           value={stats.active} 
           variant="active"
-          subtitle="On Time"
+          subtitle="In Progress"
         />
         <StatCard 
           label="Delayed" 
@@ -655,7 +658,7 @@ const RouteMonitoring: React.FC<RouteMonitoringProps> = ({ section }) => {
           }}
         >
           <option value="All">All Status</option>
-          <option value="On Time">On Time</option>
+          <option value="In Progress">In Progress</option>
           <option value="Delayed">Delayed</option>
           <option value="Completed">Completed</option>
           <option value="Not Started">Not Started</option>

@@ -37,7 +37,7 @@ const getOperationalReports = async (req, res) => {
         COUNT(*) as total_trips,
         SUM(CASE WHEN tm.status = 'Completed' THEN 1 ELSE 0 END) as completed_trips,
         0 as cancelled_trips,
-        SUM(CASE WHEN tm.status IN ('On Time', 'Delayed', 'Overdue') THEN 1 ELSE 0 END) as in_progress_trips
+        SUM(CASE WHEN tm.status IN ('In Progress', 'On Time', 'Delayed', 'Overdue') THEN 1 ELSE 0 END) as in_progress_trips
       FROM trip_monitoring tm
       WHERE 1=1 ${tripDateFilter}
     `, tripParams);
