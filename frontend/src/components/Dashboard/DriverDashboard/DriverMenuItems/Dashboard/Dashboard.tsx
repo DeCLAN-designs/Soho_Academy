@@ -1,13 +1,18 @@
 import { useEffect, useState } from 'react'
-import { formatDateInAppTimeZone, formatDateTimeInAppTimeZone } from '../../../../../utils/dateTime'
+import {
+    formatDateInAppTimeZone,
+    formatDateTimeInAppTimeZone,
+    getTodayInAppTimeZone,
+    parseApiDateTime,
+} from '../../../../../utils/dateTime'
 import {
     authApi,
-    complianceExpiryApi,
+    driverComplianceDocumentApi,
     driverComplaintApi,
     driverIncidentApi,
     fuelMaintenanceApi,
     type AuthenticatedUserRecord,
-    type ComplianceExpiryAlertRecord,
+    type DriverComplianceDocumentRecord,
     type DriverComplaintReportRecord,
     type DriverIncidentReportRecord,
     type FuelMaintenanceRequestRecord,
@@ -122,6 +127,20 @@ const isWithinLastSevenDays = (sortValue: number) => {
     return sortValue >= sevenDaysAgo
 }
 
+const getDaysUntilExpiry = (value: string) => {
+    const expiryDate = parseApiDateTime(value)
+    if (Number.isNaN(expiryDate.getTime())) return null
+
+    const expiryDay = getTodayInAppTimeZone(expiryDate)
+    const today = getTodayInAppTimeZone()
+    const toDayNumber = (day: string) => {
+        const [year, month, date] = day.split('-').map(Number)
+        return Date.UTC(year, month - 1, date) / (24 * 60 * 60 * 1000)
+    }
+
+    return toDayNumber(expiryDay) - toDayNumber(today)
+}
+
 const sortActivityItems = (items: DashboardActivityItem[]) => {
     return [...items].sort((left, right) => right.sortValue - left.sortValue)
 }
@@ -139,7 +158,10 @@ const DriverDashboardMenuItem = () => {
     const [recentActivity, setRecentActivity] = useState<DashboardActivityItem[]>([])
     const [latestIncident, setLatestIncident] = useState<DashboardActivityItem | null>(null)
     const [latestComplaint, setLatestComplaint] = useState<DashboardActivityItem | null>(null)
-    const [expiryAlerts, setExpiryAlerts] = useState<ComplianceExpiryAlertRecord[]>([])
+    const [expiryAlerts, setExpiryAlerts] = useState<Array<DriverComplianceDocumentRecord & {
+        daysRemaining: number
+        urgency: 'warning' | 'upcoming'
+    }>>([])
     const [lastUpdated, setLastUpdated] = useState('')
     const [isLoading, setIsLoading] = useState(true)
     const [isRefreshing, setIsRefreshing] = useState(false)
@@ -171,7 +193,7 @@ const DriverDashboardMenuItem = () => {
             fuelMaintenanceApi.getRequests(),
             driverIncidentApi.getReports(),
             driverComplaintApi.getReports(),
-            complianceExpiryApi.getAlerts(),
+            driverComplianceDocumentApi.getDocuments(),
         ])
 
         const nextProfile =
@@ -182,8 +204,18 @@ const DriverDashboardMenuItem = () => {
             results[2].status === 'fulfilled' ? results[2].value.data?.reports || [] : []
         const complaintReports =
             results[3].status === 'fulfilled' ? results[3].value.data?.reports || [] : []
-        const nextExpiryAlerts =
-            results[4].status === 'fulfilled' ? results[4].value.data?.documents || [] : []
+        const documents = results[4].status === 'fulfilled'
+            ? results[4].value.data?.documents || []
+            : []
+        const nextExpiryAlerts = documents.flatMap((document) => {
+            const daysRemaining = getDaysUntilExpiry(document.validToDate)
+            if (daysRemaining === null || daysRemaining < 0 || daysRemaining > 30) return []
+            return [{
+                ...document,
+                daysRemaining,
+                urgency: daysRemaining <= 15 ? 'warning' as const : 'upcoming' as const,
+            }]
+        })
 
         const failedRequests = results.filter((result) => result.status === 'rejected')
 
