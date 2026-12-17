@@ -1,7 +1,25 @@
 const {
   createComplianceDocument,
+  getComplianceDocumentOptions,
   listComplianceDocumentsByUser,
 } = require("../services/complianceDocument.service.js");
+
+const getDocumentOptions = async (_req, res) => {
+  try {
+    const categories = await getComplianceDocumentOptions();
+    return res.status(200).json({
+      success: true,
+      message: "Compliance document options retrieved successfully.",
+      data: { categories },
+    });
+  } catch (error) {
+    console.error("Get compliance document options error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to load compliance document options.",
+    });
+  }
+};
 
 const createDocument = async (req, res) => {
   if (!req.file) {
@@ -26,6 +44,13 @@ const createDocument = async (req, res) => {
       },
     });
   } catch (error) {
+    if (error && error.code === "INVALID_DOCUMENT_TYPE") {
+      return res.status(400).json({
+        success: false,
+        message: "That document type is not available for the selected related record.",
+      });
+    }
+
     if (error && error.code === "INVALID_VALIDITY_RANGE") {
       return res.status(400).json({
         success: false,
@@ -81,6 +106,7 @@ const getDocuments = async (req, res) => {
 };
 
 module.exports = {
+  getDocumentOptions,
   createDocument,
   getDocuments,
 };

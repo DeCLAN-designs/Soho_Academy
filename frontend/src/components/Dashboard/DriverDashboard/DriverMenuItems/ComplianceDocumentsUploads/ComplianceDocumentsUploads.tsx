@@ -1,7 +1,14 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react'
-import { formatDateInAppTimeZone, formatDateTimeInAppTimeZone } from '../../../../../utils/dateTime'
+import {
+    formatDateInAppTimeZone,
+    formatDateTimeInAppTimeZone,
+    getTodayInAppTimeZone,
+    parseApiDateTime,
+} from '../../../../../utils/dateTime'
 import {
     driverComplianceDocumentApi,
+    type ComplianceDocumentCategoryOption,
+    type ComplianceDocumentRelatedTo,
     type ComplianceDocumentType,
     type DriverComplianceDocumentRecord,
 } from '../../../../../lib/api'
@@ -10,21 +17,9 @@ import Loader from '../../../../Loader/Loader'
 import ListPagination, { LIST_PAGE_SIZE } from '../../../shared/ListPagination'
 import './ComplianceDocumentsUploads.css'
 
-const DOCUMENT_RELATED_TO = 'Driver'
 const MAX_DOCUMENT_SIZE_BYTES = 10 * 1024 * 1024
-const DOCUMENT_TYPES: ComplianceDocumentType[] = [
-    'Insurance',
-    'NTSA Inspection',
-    'Speed Governor',
-    'RSL',
-    'Driving License',
-    'PSV',
-    'Police Clearance',
-    'Warranty Certificate',
-    'Other',
-]
-
 type ComplianceDocumentFormState = {
+    relatedTo: ComplianceDocumentRelatedTo | ''
     documentType: ComplianceDocumentType | ''
     validFromDate: string
     validToDate: string
@@ -41,17 +36,12 @@ type RenewalInfo = {
 }
 
 const formatDate = (value: string) => {
-    const date = new Date(`${value}T00:00:00`)
-
-    if (Number.isNaN(date.getTime())) {
-        return value
-    }
-
-    return formatDateInAppTimeZone(date)
+    if (!value) return '—'
+    return formatDateInAppTimeZone(value)
 }
 
 const formatTimestamp = (value: string) => {
-    const date = new Date(value)
+    const date = parseApiDateTime(value)
 
     if (Number.isNaN(date.getTime())) {
         return value
@@ -71,7 +61,8 @@ const buildUploadedByName = (firstName?: string, lastName?: string) => {
 }
 
 const formatDateRange = (validFromDate: string, validToDate: string) => {
-    return [formatDate(validFromDate), formatDate(validToDate)].filter(Boolean).join(' to ')
+    if (!validFromDate || !validToDate) return 'Validity dates unavailable'
+    return `${formatDate(validFromDate)} – ${formatDate(validToDate)}`
 }
 
 const getRenewalInfo = (validToDate: string): RenewalInfo | null => {
@@ -79,16 +70,19 @@ const getRenewalInfo = (validToDate: string): RenewalInfo | null => {
         return null
     }
 
-    const today = new Date()
-    const startOfToday = new Date(today.getFullYear(), today.getMonth(), today.getDate())
-    const expiryDate = new Date(`${validToDate}T00:00:00`)
-
+    const expiryDate = parseApiDateTime(validToDate)
     if (Number.isNaN(expiryDate.getTime())) {
         return null
     }
 
+    const expiryDay = getTodayInAppTimeZone(expiryDate)
+    const today = getTodayInAppTimeZone()
+    const toUtcDay = (date: string) => {
+        const [year, month, day] = date.split('-').map(Number)
+        return Date.UTC(year, month - 1, day)
+    }
     const millisecondsPerDay = 24 * 60 * 60 * 1000
-    const daysUntilExpiry = Math.round((expiryDate.getTime() - startOfToday.getTime()) / millisecondsPerDay)
+    const daysUntilExpiry = Math.round((toUtcDay(expiryDay) - toUtcDay(today)) / millisecondsPerDay)
 
     if (daysUntilExpiry < 0) {
         const elapsedDays = Math.abs(daysUntilExpiry)
@@ -126,9 +120,11 @@ const isAllowedDocumentFile = (file: File) => {
 const DriverComplianceDocumentsUploadsMenuItem = () => {
     const { user } = useAuth()
     const [documents, setDocuments] = useState<DriverComplianceDocumentRecord[]>([])
+    const [documentCategories, setDocumentCategories] = useState<ComplianceDocumentCategoryOption[]>([])
     const [searchTerm, setSearchTerm] = useState('')
     const [currentPage, setCurrentPage] = useState(1)
     const [formData, setFormData] = useState<ComplianceDocumentFormState>({
+        relatedTo: '',
         documentType: '',
         validFromDate: '',
         validToDate: '',
@@ -143,6 +139,8 @@ const DriverComplianceDocumentsUploadsMenuItem = () => {
 
     const uploadedByName = buildUploadedByName(user?.firstName, user?.lastName)
     const renewalInfo = getRenewalInfo(formData.validToDate)
+    const selectedCategory = documentCategories.find((category) => category.value === formData.relatedTo)
+    const availableDocumentTypes = selectedCategory?.documentTypes || []
     const filteredDocuments = documents.filter((document) => {
         const query = searchTerm.trim().toLowerCase()
         return !query || [
@@ -184,8 +182,25 @@ const DriverComplianceDocumentsUploadsMenuItem = () => {
         }
     }
 
+    const loadDocumentOptions = async () => {
+        try {
+            const response = await driverComplianceDocumentApi.getOptions()
+            const categories = response.data?.categories || []
+            setDocumentCategories(categories)
+            setFormData((current) => ({
+                ...current,
+                relatedTo: categories.some((category) => category.value === current.relatedTo)
+                    ? current.relatedTo
+                    : '',
+            }))
+        } catch (error) {
+            setErrorMessage(error instanceof Error ? error.message : 'Failed to load document categories.')
+        }
+    }
+
     useEffect(() => {
         void loadDocuments(true)
+        void loadDocumentOptions()
     }, [])
 
     const handleInputChange = (
@@ -193,10 +208,13 @@ const DriverComplianceDocumentsUploadsMenuItem = () => {
     ) => {
         const { name, value } = event.target
 
-        setFormData((currentFormData) => ({
-            ...currentFormData,
-            [name]: value,
-        }))
+        setFormData((currentFormData) => name === 'relatedTo'
+            ? {
+                ...currentFormData,
+                relatedTo: value as ComplianceDocumentRelatedTo,
+                documentType: '',
+            }
+            : { ...currentFormData, [name]: value })
         setStatusMessage(null)
     }
 
@@ -232,6 +250,7 @@ const DriverComplianceDocumentsUploadsMenuItem = () => {
 
     const resetForm = () => {
         setFormData({
+            relatedTo: '',
             documentType: '',
             validFromDate: '',
             validToDate: '',
@@ -243,6 +262,11 @@ const DriverComplianceDocumentsUploadsMenuItem = () => {
 
     const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault()
+
+        if (!formData.relatedTo) {
+            setStatusMessage({ tone: 'error', message: 'Choose whether this document is for a driver or vehicle.' })
+            return
+        }
 
         if (!formData.documentType) {
             setStatusMessage({
@@ -281,7 +305,7 @@ const DriverComplianceDocumentsUploadsMenuItem = () => {
         setStatusMessage(null)
 
         const payload = new FormData()
-        payload.append('relatedTo', DOCUMENT_RELATED_TO)
+        payload.append('relatedTo', formData.relatedTo)
         payload.append('documentType', formData.documentType)
         payload.append('validFromDate', formData.validFromDate)
         payload.append('validToDate', formData.validToDate)
@@ -320,8 +344,8 @@ const DriverComplianceDocumentsUploadsMenuItem = () => {
                 <div>
                     <h3 className="driverComplianceDocuments__title">Compliance Documents</h3>
                     <p className="driverComplianceDocuments__description">
-                        Upload clear scanned driver compliance documents and keep an eye on expiry
-                        dates before renewal is due.
+                        Upload driver or vehicle compliance documents and keep an eye on expiry dates
+                        before renewal is due.
                     </p>
                 </div>
 
@@ -364,7 +388,16 @@ const DriverComplianceDocumentsUploadsMenuItem = () => {
                         <div className="driverComplianceDocuments__formGrid">
                             <label className="driverComplianceDocuments__field">
                                 <span>Document Related To</span>
-                                <input type="text" value={DOCUMENT_RELATED_TO} readOnly aria-readonly="true" />
+                                <select
+                                    name="relatedTo"
+                                    value={formData.relatedTo}
+                                    onChange={handleInputChange}
+                                >
+                                    <option value="">Select driver or vehicle</option>
+                                    {documentCategories.map((category) => (
+                                        <option key={category.value} value={category.value}>{category.label}</option>
+                                    ))}
+                                </select>
                             </label>
 
                             <label className="driverComplianceDocuments__field">
@@ -372,12 +405,13 @@ const DriverComplianceDocumentsUploadsMenuItem = () => {
                                 <select
                                     name="documentType"
                                     value={formData.documentType}
+                                    disabled={!formData.relatedTo}
                                     onChange={handleInputChange}
                                 >
-                                    <option value="">Select document type</option>
-                                    {DOCUMENT_TYPES.map((documentType) => (
-                                        <option key={documentType} value={documentType}>
-                                            {documentType}
+                                    <option value="">{formData.relatedTo ? 'Select document type' : 'Select Driver or Vehicle first'}</option>
+                                    {availableDocumentTypes.map((documentType) => (
+                                        <option key={documentType.value} value={documentType.value}>
+                                            {documentType.label}
                                         </option>
                                     ))}
                                 </select>
@@ -503,7 +537,9 @@ const DriverComplianceDocumentsUploadsMenuItem = () => {
                                         <div className="driverComplianceDocuments__documentTop">
                                             <div>
                                                 <strong>{document.documentType}</strong>
-                                                <span>{formatDateRange(document.validFromDate, document.validToDate)}</span>
+                                                <span className="driverComplianceDocuments__validityRange">
+                                                    Valid: {formatDateRange(document.validFromDate, document.validToDate)}
+                                                </span>
                                             </div>
 
                                             {documentRenewalInfo ? (
@@ -533,16 +569,6 @@ const DriverComplianceDocumentsUploadsMenuItem = () => {
                                             <div>
                                                 <span>Related To</span>
                                                 <strong>{document.relatedTo}</strong>
-                                            </div>
-
-                                            <div>
-                                                <span>Valid From</span>
-                                                <strong>{formatDate(document.validFromDate)}</strong>
-                                            </div>
-
-                                            <div>
-                                                <span>Valid To</span>
-                                                <strong>{formatDate(document.validToDate)}</strong>
                                             </div>
 
                                             <div>

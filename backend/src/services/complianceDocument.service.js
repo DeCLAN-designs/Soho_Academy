@@ -4,19 +4,6 @@ const pool = require("../config/db.js");
 const { ensureUsersTable } = require("./auth.service.js");
 const { deleteFilesFromR2, uploadFilesToR2 } = require("./r2.service.js");
 
-const DOCUMENT_RELATED_TO = "Driver";
-const DOCUMENT_TYPES = Object.freeze([
-  "Insurance",
-  "NTSA Inspection",
-  "Speed Governor",
-  "RSL",
-  "Driving License",
-  "PSV",
-  "Police Clearance",
-  "Warranty Certificate",
-  "Other",
-]);
-
 const SCHEMA_PATH = path.join(__dirname, "../migration/schema.sql");
 const rawSchemaSql = fs.readFileSync(SCHEMA_PATH, "utf8");
 
@@ -44,7 +31,7 @@ const complianceDocumentsTableSql =
   `
     CREATE TABLE IF NOT EXISTS compliance_documents (
       id INT AUTO_INCREMENT PRIMARY KEY,
-      relatedTo ENUM('Driver') NOT NULL DEFAULT 'Driver',
+      relatedTo VARCHAR(80) NOT NULL DEFAULT 'Driver',
       documentType ENUM(
         'Insurance',
         'NTSA Inspection',
@@ -128,12 +115,34 @@ const ensureValidityRangeColumns = async () => {
   }
 };
 
+const ensureDocumentOptionColumns = async () => {
+  const [rows] = await pool.query(
+    `SELECT COLUMN_NAME, DATA_TYPE
+     FROM information_schema.COLUMNS
+     WHERE TABLE_SCHEMA = DATABASE()
+       AND TABLE_NAME = 'compliance_documents'
+       AND COLUMN_NAME IN ('relatedTo', 'documentType')`
+  );
+  const dataTypes = new Map(rows.map((row) => [row.COLUMN_NAME, String(row.DATA_TYPE).toLowerCase()]));
+  if (dataTypes.get('relatedTo') !== 'varchar') {
+    await pool.query(
+      "ALTER TABLE compliance_documents MODIFY COLUMN relatedTo VARCHAR(80) NOT NULL DEFAULT 'Driver'"
+    );
+  }
+  if (dataTypes.get('documentType') !== 'varchar') {
+    await pool.query(
+      "ALTER TABLE compliance_documents MODIFY COLUMN documentType VARCHAR(160) NOT NULL"
+    );
+  }
+};
+
 const ensureComplianceDocumentTables = () => {
   if (!ensureComplianceDocumentTablesPromise) {
     ensureComplianceDocumentTablesPromise = (async () => {
       await ensureUsersTable();
       await pool.query(complianceDocumentsTableSql);
       await ensureValidityRangeColumns();
+      await ensureDocumentOptionColumns();
     })();
   }
 
@@ -141,7 +150,7 @@ const ensureComplianceDocumentTables = () => {
 };
 
 const normalizeComplianceDocumentPayload = (payload) => ({
-  relatedTo: String(payload.relatedTo || DOCUMENT_RELATED_TO).trim() || DOCUMENT_RELATED_TO,
+  relatedTo: String(payload.relatedTo || "").trim(),
   documentType: String(payload.documentType || "").trim(),
   validFromDate: String(payload.validFromDate || "").trim(),
   validToDate: String(payload.validToDate || "").trim(),
@@ -162,6 +171,40 @@ const mapComplianceDocumentRow = (row) => ({
   updatedAt: row.updatedAt,
 });
 
+const getComplianceDocumentOptions = async () => {
+  await ensureComplianceDocumentTables();
+  const [rows] = await pool.query(
+    `SELECT
+       category.category_key AS relatedTo,
+       category.display_name AS relatedToLabel,
+       documentType.type_key AS documentType,
+       documentType.display_name AS documentTypeLabel
+     FROM compliance_document_categories category
+     JOIN compliance_document_types documentType
+       ON documentType.category_id = category.id
+     WHERE category.is_active = TRUE
+       AND documentType.is_active = TRUE
+     ORDER BY category.display_order, documentType.display_order, documentType.display_name`
+  );
+
+  const categories = new Map();
+  for (const row of rows) {
+    if (!categories.has(row.relatedTo)) {
+      categories.set(row.relatedTo, {
+        value: row.relatedTo,
+        label: row.relatedToLabel,
+        documentTypes: [],
+      });
+    }
+    categories.get(row.relatedTo).documentTypes.push({
+      value: row.documentType,
+      label: row.documentTypeLabel,
+    });
+  }
+
+  return Array.from(categories.values());
+};
+
 const createComplianceDocument = async ({
   payload,
   documentFile,
@@ -171,13 +214,20 @@ const createComplianceDocument = async ({
 
   const normalized = normalizeComplianceDocumentPayload(payload || {});
 
-  if (normalized.relatedTo !== DOCUMENT_RELATED_TO) {
-    const invalidRelatedToError = new Error("Invalid document relatedTo value.");
-    invalidRelatedToError.code = "INVALID_DOCUMENT_RELATED_TO";
-    throw invalidRelatedToError;
-  }
+  const [allowedDocumentTypes] = await pool.query(
+    `SELECT documentType.id
+     FROM compliance_document_categories category
+     JOIN compliance_document_types documentType
+       ON documentType.category_id = category.id
+     WHERE category.category_key = ?
+       AND category.is_active = TRUE
+       AND documentType.type_key = ?
+       AND documentType.is_active = TRUE
+     LIMIT 1`,
+    [normalized.relatedTo, normalized.documentType]
+  );
 
-  if (!DOCUMENT_TYPES.includes(normalized.documentType)) {
+  if (allowedDocumentTypes.length === 0) {
     const invalidDocumentTypeError = new Error("Invalid document type.");
     invalidDocumentTypeError.code = "INVALID_DOCUMENT_TYPE";
     throw invalidDocumentTypeError;
@@ -252,7 +302,7 @@ const createComplianceDocument = async ({
         normalized.documentType,
         normalized.validFromDate,
         normalized.validToDate,
-        uploadedBy || DOCUMENT_RELATED_TO,
+        uploadedBy || normalized.relatedTo,
         uploadedDocument.fileName,
         uploadedDocument.fileKey,
         uploadedDocument.fileUrl,
@@ -318,8 +368,7 @@ const listComplianceDocumentsByUser = async ({ createdByUserId }) => {
 };
 
 module.exports = {
-  DOCUMENT_RELATED_TO,
-  DOCUMENT_TYPES,
+  getComplianceDocumentOptions,
   createComplianceDocument,
   listComplianceDocumentsByUser,
   ensureComplianceDocumentTables,

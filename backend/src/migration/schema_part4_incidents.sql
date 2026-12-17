@@ -98,14 +98,10 @@ CREATE TABLE IF NOT EXISTS complaint_reports (
 CREATE TABLE IF NOT EXISTS compliance_documents (
     id INT AUTO_INCREMENT PRIMARY KEY,
     documentNumber VARCHAR(100) NULL,
-    relatedTo ENUM('Vehicle', 'Driver', 'Assistant', 'Route', 'School') NOT NULL,
+    relatedTo VARCHAR(80) NOT NULL DEFAULT 'Driver',
     relatedEntityId INT NULL,
     entityIdentifier VARCHAR(50) NULL,
-    documentType ENUM(
-        'Vehicle Insurance', 'Vehicle Registration', 'NTSA Inspection', 'Speed Governor Certificate',
-        'RSL', 'Driving License', 'PSV License', 'Police Clearance', 'Medical Certificate',
-        'First Aid Certificate', 'Fire Safety Certificate', 'Warranty Certificate', 'Route Permit', 'Other'
-    ) NOT NULL,
+    documentType VARCHAR(160) NOT NULL,
     documentCategory ENUM('mandatory', 'recommended', 'optional') NOT NULL DEFAULT 'mandatory',
     validFromDate DATE NOT NULL,
     validToDate DATE NOT NULL,

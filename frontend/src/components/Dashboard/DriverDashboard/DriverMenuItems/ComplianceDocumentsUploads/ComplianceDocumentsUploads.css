@@ -311,6 +311,12 @@
     font-size: 0.86rem;
 }
 
+.driverComplianceDocuments__documentTop .driverComplianceDocuments__validityRange {
+    display: block;
+    margin-top: 0.24rem;
+    line-height: 1.45;
+}
+
 .driverComplianceDocuments__badge {
     width: fit-content;
     border-radius: 999px;

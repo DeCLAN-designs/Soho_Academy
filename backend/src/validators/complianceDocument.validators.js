@@ -1,32 +1,23 @@
 const { body, validationResult } = require("express-validator");
 
-const DOCUMENT_RELATED_TO_VALUES = Object.freeze(["Driver"]);
-const DOCUMENT_TYPES = Object.freeze([
-  "Insurance",
-  "NTSA Inspection",
-  "Speed Governor",
-  "RSL",
-  "Driving License",
-  "PSV",
-  "Police Clearance",
-  "Warranty Certificate",
-  "Other",
-]);
-
 const createComplianceDocumentValidator = [
   body("relatedTo")
     .exists({ checkFalsy: true })
     .withMessage("relatedTo is required.")
     .bail()
-    .isIn(DOCUMENT_RELATED_TO_VALUES)
-    .withMessage(`relatedTo must be one of: ${DOCUMENT_RELATED_TO_VALUES.join(", ")}.`),
+    .isString()
+    .trim()
+    .notEmpty()
+    .withMessage("relatedTo must be selected."),
 
   body("documentType")
     .exists({ checkFalsy: true })
     .withMessage("documentType is required.")
     .bail()
-    .isIn(DOCUMENT_TYPES)
-    .withMessage(`documentType must be one of: ${DOCUMENT_TYPES.join(", ")}.`),
+    .isString()
+    .trim()
+    .notEmpty()
+    .withMessage("documentType must be selected."),
 
   body("validFromDate")
     .exists({ checkFalsy: true })
@@ -76,8 +67,6 @@ const validate = (req, res, next) => {
 };
 
 module.exports = {
-  DOCUMENT_RELATED_TO_VALUES,
-  DOCUMENT_TYPES,
   createComplianceDocumentValidator,
   validate,
 };

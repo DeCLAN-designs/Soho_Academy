@@ -515,18 +515,19 @@ export type DriverComplaintReportRecord = {
   attachment: ComplaintAttachmentRecord | null;
 };
 
-export type ComplianceDocumentRelatedTo = "Driver";
+export type ComplianceDocumentRelatedTo = string;
+export type ComplianceDocumentType = string;
 
-export type ComplianceDocumentType =
-  | "Insurance"
-  | "NTSA Inspection"
-  | "Speed Governor"
-  | "RSL"
-  | "Driving License"
-  | "PSV"
-  | "Police Clearance"
-  | "Warranty Certificate"
-  | "Other";
+export type ComplianceDocumentTypeOption = {
+  value: string;
+  label: string;
+};
+
+export type ComplianceDocumentCategoryOption = {
+  value: string;
+  label: string;
+  documentTypes: ComplianceDocumentTypeOption[];
+};
 
 export type DriverComplianceDocumentRecord = {
   id: number;
@@ -1163,6 +1164,8 @@ export const driverComplaintApi = {
 };
 
 export const driverComplianceDocumentApi = {
+  getOptions: () =>
+    get<{ categories: ComplianceDocumentCategoryOption[] }>("/compliance-documents/options"),
   getDocuments: () =>
     get<{ documents: DriverComplianceDocumentRecord[] }>("/compliance-documents/documents"),
   createDocument: (payload: FormData) =>

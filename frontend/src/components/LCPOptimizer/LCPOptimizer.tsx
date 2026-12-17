@@ -1030,10 +1030,10 @@ interface PreloadConfig {
 }
 
 export const preloadCriticalResources = (customResources?: PreloadConfig[]) => {
-  const defaultResources: PreloadConfig[] = [
-    { href: '/logo.png', as: 'image', importance: 'high' }
-  ]
-  
+  // Only preload resources that a caller has identified as critical. The old
+  // default `/logo.png` is not used by the app and caused a wasted preload.
+  const defaultResources: PreloadConfig[] = []
+
   const resources = customResources || defaultResources
   
   resources.forEach(resource => {

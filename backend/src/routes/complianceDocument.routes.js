@@ -1,5 +1,6 @@
 const express = require("express");
 const {
+  getDocumentOptions,
   createDocument,
   getDocuments,
 } = require("../controllers/complianceDocument.controller.js");
@@ -20,6 +21,7 @@ const router = express.Router();
 router.use(authenticate, authorizeRoles("Driver", "Transport Manager", "School Admin"));
 
 router.get("/documents", getDocuments);
+router.get("/options", getDocumentOptions);
 
 router.post(
   "/documents",
