@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { formatDateInAppTimeZone, getTodayInAppTimeZone } from '../../../../../../utils/dateTime';
 import axios from 'axios';
+import { API_BASE_URL } from '../../../../../../lib/api';
 import ListPagination, { LIST_PAGE_SIZE } from '../../../../shared/ListPagination';
 import './Violations.css';
 
@@ -72,11 +73,11 @@ const Violations = () => {
       if (filterSeverity !== 'All') params.severity = filterSeverity;
       
       const [violationsRes, usersRes] = await Promise.all([
-        axios.get('/api/transport-manager/violations', {
+        axios.get(`${API_BASE_URL}/transport-manager/violations`, {
           headers: { Authorization: `Bearer ${token}` },
           params,
         }),
-        axios.get('/api/users', {
+        axios.get(`${API_BASE_URL}/users`, {
           headers: { Authorization: `Bearer ${token}` },
         }),
       ]);
@@ -129,7 +130,7 @@ const Violations = () => {
     
     try {
       const token = localStorage.getItem('soho_auth_token');
-      await axios.delete(`/api/transport-manager/violations/${id}`, {
+      await axios.delete(`${API_BASE_URL}/transport-manager/violations/${id}`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       fetchData();
@@ -150,11 +151,11 @@ const Violations = () => {
       };
 
       if (editingViolation) {
-        await axios.patch(`/api/transport-manager/violations/${editingViolation.id}`, payload, {
+        await axios.patch(`${API_BASE_URL}/transport-manager/violations/${editingViolation.id}`, payload, {
           headers: { Authorization: `Bearer ${token}` },
         });
       } else {
-        await axios.post('/api/transport-manager/violations', payload, {
+        await axios.post(`${API_BASE_URL}/transport-manager/violations`, payload, {
           headers: { Authorization: `Bearer ${token}` },
         });
       }
@@ -177,7 +178,7 @@ const Violations = () => {
         actionDate: actionFormData.actionDate,
       };
 
-      await axios.patch(`/api/transport-manager/violations/${actionViolation.id}`, payload, {
+      await axios.patch(`${API_BASE_URL}/transport-manager/violations/${actionViolation.id}`, payload, {
         headers: { Authorization: `Bearer ${token}` },
       });
       

@@ -1,27 +1,31 @@
 import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { formatDateInAppTimeZone, formatDateTimeInAppTimeZone } from '../../../../../../utils/dateTime';
+import { API_BASE_URL } from '../../../../../../lib/api';
 import axios from 'axios';
 import ListPagination, { LIST_PAGE_SIZE } from '../../../../shared/ListPagination';
 import './IncidentReports.css';
 
 interface IncidentReport {
   id: number;
-  incidentType: string;
+  incidentDate: string;
+  incidentTime: string;
+  pointOfIncident: string;
+  childrenInvolved: string;
   description: string;
-  location: string;
-  date: string;
-  status: 'Pending' | 'In Progress' | 'Resolved' | 'Closed';
+  actionTaken: string;
+  numberPlate: string;
+  status: 'Pending' | 'Approved' | 'Rejected';
   createdBy: string;
-  photos: string[];
-  vehiclePlate?: string;
+  createdByUserId: number;
+  uploads: { id: number; fileName: string; fileUrl: string }[];
 }
 
 const IncidentReports = () => {
   const [reports, setReports] = useState<IncidentReport[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [filter, setFilter] = useState<'All' | 'Pending' | 'In Progress' | 'Resolved' | 'Closed'>('All');
+  const [filter, setFilter] = useState<'All' | IncidentReport['status']>('All');
   const [searchTerm, setSearchTerm] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const [selectedReport, setSelectedReport] = useState<IncidentReport | null>(null);
@@ -36,10 +40,14 @@ const IncidentReports = () => {
     try {
       setLoading(true);
       const token = localStorage.getItem('soho_auth_token');
-      const response = await axios.get('/api/incidents/all/reports', {
+      const response = await axios.get(`${API_BASE_URL}/incidents/all/reports`, {
         headers: { Authorization: `Bearer ${token}` },
       });
-      setReports(response.data.data.reports || []);
+      setReports((response.data.data.reports || []).map((report: IncidentReport) => ({
+        ...report,
+        createdBy: report.createdBy || `User #${report.createdByUserId}`,
+        uploads: report.uploads || [],
+      })));
     } catch (err: any) {
       setError(err.response?.data?.message || 'Failed to fetch incident reports');
     } finally {
@@ -53,7 +61,7 @@ const IncidentReports = () => {
     try {
       const token = localStorage.getItem('soho_auth_token');
       await axios.patch(
-        `/api/incidents/reports/${selectedReport.id}/status`,
+        `${API_BASE_URL}/incidents/reports/${selectedReport.id}/status`,
         { status: newStatus },
         { headers: { Authorization: `Bearer ${token}` } }
       );
@@ -72,11 +80,11 @@ const IncidentReports = () => {
     const matchesQuery =
       !query ||
       [
-        report.incidentType,
+        report.pointOfIncident,
+        report.childrenInvolved,
         report.description,
-        report.location,
         report.createdBy,
-        report.vehiclePlate,
+        report.numberPlate,
         report.status,
       ].some(value => value?.toLowerCase().includes(query));
     return matchesStatus && matchesQuery;
@@ -91,9 +99,8 @@ const IncidentReports = () => {
   const getStatusColor = (status: string) => {
     switch (status) {
       case 'Pending': return '#f59e0b';
-      case 'In Progress': return '#3b82f6';
-      case 'Resolved': return '#10b981';
-      case 'Closed': return '#6b7280';
+      case 'Approved': return '#10b981';
+      case 'Rejected': return '#ef4444';
       default: return '#6b7280';
     }
   };
@@ -116,9 +123,8 @@ const IncidentReports = () => {
           >
             <option value="All">All Status</option>
             <option value="Pending">Pending</option>
-            <option value="In Progress">In Progress</option>
-            <option value="Resolved">Resolved</option>
-            <option value="Closed">Closed</option>
+            <option value="Approved">Approved</option>
+            <option value="Rejected">Rejected</option>
           </select>
           <input
             type="search"
@@ -140,7 +146,7 @@ const IncidentReports = () => {
           visibleReports.map((report) => (
             <div key={report.id} className="report-card">
               <div className="report-header">
-                <span className="incident-type">{report.incidentType}</span>
+                <span className="incident-type">{report.pointOfIncident}</span>
                 <span 
                   className="status-badge" 
                   style={{ backgroundColor: getStatusColor(report.status) }}
@@ -158,23 +164,23 @@ const IncidentReports = () => {
                 <p className="description">{report.description}</p>
                 <div className="report-details">
                   <span className="detail">
-                    <strong>Location:</strong> {report.location}
+                    <strong>Location:</strong> {report.pointOfIncident}
                   </span>
                   <span className="detail">
-                    <strong>Date:</strong> {formatDateInAppTimeZone(report.date)}
+                    <strong>Date:</strong> {formatDateInAppTimeZone(report.incidentDate)} {report.incidentTime}
                   </span>
-                  {report.vehiclePlate && (
+                  {report.numberPlate && (
                     <span className="detail">
-                      <strong>Vehicle:</strong> {report.vehiclePlate}
+                      <strong>Vehicle:</strong> {report.numberPlate}
                     </span>
                   )}
                   <span className="detail">
                     <strong>Reported by:</strong> {report.createdBy}
                   </span>
                 </div>
-                {report.photos && report.photos.length > 0 && (
+                {report.uploads.length > 0 && (
                   <div className="photos">
-                    <strong>Photos:</strong> {report.photos.length} attached
+                    <strong>Photos:</strong> {report.uploads.length} attached
                   </div>
                 )}
               </div>
@@ -210,8 +216,8 @@ const IncidentReports = () => {
             </div>
             <div className="modal-body">
               <div className="detail-row">
-                <label>Incident Type:</label>
-                <span>{selectedReport.incidentType}</span>
+                <label>Point of Incident:</label>
+                <span>{selectedReport.pointOfIncident}</span>
               </div>
               <div className="detail-row">
                 <label>Status:</label>
@@ -225,32 +231,42 @@ const IncidentReports = () => {
               </div>
               <div className="detail-row">
                 <label>Location:</label>
-                <span>{selectedReport.location}</span>
+                <span>{selectedReport.pointOfIncident}</span>
               </div>
               <div className="detail-row">
                 <label>Date:</label>
-                <span>{formatDateTimeInAppTimeZone(selectedReport.date)}</span>
+                <span>{formatDateTimeInAppTimeZone(`${selectedReport.incidentDate}T${selectedReport.incidentTime}`)}</span>
               </div>
-              {selectedReport.vehiclePlate && (
+              {selectedReport.numberPlate && (
                 <div className="detail-row">
                   <label>Vehicle:</label>
-                  <span>{selectedReport.vehiclePlate}</span>
+                  <span>{selectedReport.numberPlate}</span>
                 </div>
               )}
               <div className="detail-row">
                 <label>Reported by:</label>
                 <span>{selectedReport.createdBy}</span>
               </div>
-              {selectedReport.photos && selectedReport.photos.length > 0 && (
+              {selectedReport.uploads.length > 0 && (
                 <div className="photos-section">
                   <label>Attached Photos:</label>
                   <div className="photo-grid">
-                    {selectedReport.photos.map((photo, idx) => (
-                      <img key={idx} src={photo} alt={`Incident photo ${idx + 1}`} />
+                    {selectedReport.uploads.map((upload) => (
+                      <a key={upload.id} href={upload.fileUrl} target="_blank" rel="noreferrer">
+                        <img src={upload.fileUrl} alt={upload.fileName || 'Incident photo'} />
+                      </a>
                     ))}
                   </div>
                 </div>
               )}
+              <div className="detail-row">
+                <label>Children involved:</label>
+                <span>{selectedReport.childrenInvolved}</span>
+              </div>
+              <div className="detail-row">
+                <label>Action taken:</label>
+                <span>{selectedReport.actionTaken}</span>
+              </div>
             </div>
           </div>
         </div>, document.body)
@@ -275,9 +291,8 @@ const IncidentReports = () => {
                   onChange={(e) => setNewStatus(e.target.value)}
                 >
                   <option value="Pending">Pending</option>
-                  <option value="In Progress">In Progress</option>
-                  <option value="Resolved">Resolved</option>
-                  <option value="Closed">Closed</option>
+                  <option value="Approved">Approved</option>
+                  <option value="Rejected">Rejected</option>
                 </select>
               </div>
               <div className="modal-actions">

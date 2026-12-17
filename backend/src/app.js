@@ -43,6 +43,7 @@ const settingsRoutes = require('./routes/settings.routes.js');
 const reportsRoutes = require('./routes/reports.routes.js');
 const safetyAuditsRoutes = require('./routes/safetyAudits.routes.js');
 const violationsRoutes = require('./routes/violations.routes.js');
+const emergencyManagementRoutes = require('./routes/emergencyManagement.routes.js');
 const tripGenerationRoutes = require('./routes/tripGeneration.routes.js');
 const { auditLogMiddleware } = require("./middlewares/auditLog.middleware.js");
 
@@ -153,6 +154,7 @@ app.use('/api/transport-manager', settingsRoutes);
 app.use('/api/transport-manager/reports', reportsRoutes);
 app.use('/api/transport-manager/safety-audits', safetyAuditsRoutes);
 app.use('/api/transport-manager/violations', violationsRoutes);
+app.use('/api/transport-manager/emergency-management', emergencyManagementRoutes);
 
 app.use('/api/realtime', realtimeRoutes);
 app.use('/api/scheduler', schedulerRoutes);

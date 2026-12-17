@@ -258,6 +258,7 @@ const mapIncidentReportRow = (row) => ({
   confirmedBy: row.confirmedBy || null,
   status: row.status || 'Pending',
   createdByUserId: row.createdByUserId,
+  createdBy: row.createdBy || null,
   createdAt: row.createdAt,
   updatedAt: row.updatedAt,
 });
@@ -491,7 +492,7 @@ const listIncidentReportsByUser = async ({ createdByUserId }) => {
         updatedAt
       FROM incident_reports
       WHERE createdByUserId = ?
-      ORDER BY incidentDate DESC, incidentTime DESC, id DESC
+      ORDER BY incident_reports.incidentDate DESC, incident_reports.incidentTime DESC, incident_reports.id DESC
       LIMIT 200
     `,
     [createdByUserId]
@@ -585,20 +586,22 @@ const listAllIncidentReports = async ({ pageSize = 50, pageNumber = 1 } = {}) =>
   const [rows] = await pool.query(
     `
       SELECT
-        id,
-        incidentDate,
-        incidentTime,
-        pointOfIncident,
-        childrenInvolved,
-        description,
-        actionTaken,
-        numberPlate,
-        confirmedBy,
-        status,
-        createdByUserId,
-        createdAt,
-        updatedAt
+        incident_reports.id,
+        incident_reports.incidentDate,
+        incident_reports.incidentTime,
+        incident_reports.pointOfIncident,
+        incident_reports.childrenInvolved,
+        incident_reports.description,
+        incident_reports.actionTaken,
+        incident_reports.numberPlate,
+        incident_reports.confirmedBy,
+        incident_reports.status,
+        incident_reports.createdByUserId,
+        CONCAT_WS(' ', reporter.firstName, reporter.lastName) AS createdBy,
+        incident_reports.createdAt,
+        incident_reports.updatedAt
       FROM incident_reports
+      LEFT JOIN users reporter ON reporter.id = incident_reports.createdByUserId
       ORDER BY incidentDate DESC, incidentTime DESC, id DESC
       LIMIT ? OFFSET ?
     `,

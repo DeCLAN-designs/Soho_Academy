@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import axios from 'axios';
+import { API_BASE_URL } from '../../../../../../lib/api';
 import './EmergencyManagement.css';
 
 interface EmergencyContact {
@@ -51,53 +52,82 @@ const EmergencyManagement = () => {
   const fetchEmergencyData = async () => {
     try {
       setLoading(true);
-      // For now, using mock data since backend endpoints don't exist yet
-      // TODO: Replace with actual API calls when backend is ready
-      setContacts([
-        { id: 1, name: 'Dr. John Smith', role: 'School Doctor', phone: '+254700000001', email: 'doctor@soho.academy', priority: 'High' },
-        { id: 2, name: 'Officer Jane Doe', role: 'Security', phone: '+254700000002', email: 'security@soho.academy', priority: 'High' },
-        { id: 3, name: 'Roadside Assistance', role: 'Emergency Service', phone: '+254700000003', email: 'roadside@service.com', priority: 'Medium' },
-      ]);
-      setProtocols([
-        { id: 1, title: 'Medical Emergency', description: 'Call school doctor immediately. If unreachable, call 911.', type: 'Medical' },
-        { id: 2, title: 'Vehicle Breakdown', description: 'Contact roadside assistance. Notify parents of delay.', type: 'Breakdown' },
-        { id: 3, title: 'Traffic Accident', description: 'Ensure student safety. Call police and ambulance. Notify school admin.', type: 'Accident' },
-      ]);
+      setError('');
+      const token = localStorage.getItem('soho_auth_token');
+      const response = await axios.get(`${API_BASE_URL}/transport-manager/emergency-management`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      setContacts(response.data.data.contacts || []);
+      setProtocols(response.data.data.protocols || []);
     } catch (err: any) {
-      setError('Failed to fetch emergency data');
+      setError(err.response?.data?.message || 'Failed to fetch emergency data');
     } finally {
       setLoading(false);
     }
   };
 
-  const handleSaveContact = () => {
-    if (editingContact) {
-      setContacts(contacts.map(c => c.id === editingContact.id ? { ...contactForm, id: editingContact.id } : c));
-    } else {
-      setContacts([...contacts, { ...contactForm, id: Date.now() }]);
+  const handleSaveContact = async () => {
+    try {
+      const token = localStorage.getItem('soho_auth_token');
+      const url = `${API_BASE_URL}/transport-manager/emergency-management/contacts`;
+      const config = { headers: { Authorization: `Bearer ${token}` } };
+      if (editingContact?.id) {
+        await axios.patch(`${url}/${editingContact.id}`, contactForm, config);
+      } else {
+        await axios.post(url, contactForm, config);
+      }
+      setShowContactModal(false);
+      setEditingContact(null);
+      setContactForm({ name: '', role: '', phone: '', email: '', priority: 'Medium' });
+      await fetchEmergencyData();
+    } catch (err: any) {
+      setError(err.response?.data?.message || 'Failed to save emergency contact');
     }
-    setShowContactModal(false);
-    setEditingContact(null);
-    setContactForm({ name: '', role: '', phone: '', email: '', priority: 'Medium' });
   };
 
-  const handleSaveProtocol = () => {
-    if (editingProtocol) {
-      setProtocols(protocols.map(p => p.id === editingProtocol.id ? { ...protocolForm, id: editingProtocol.id } : p));
-    } else {
-      setProtocols([...protocols, { ...protocolForm, id: Date.now() }]);
+  const handleSaveProtocol = async () => {
+    try {
+      const token = localStorage.getItem('soho_auth_token');
+      const url = `${API_BASE_URL}/transport-manager/emergency-management/protocols`;
+      const config = { headers: { Authorization: `Bearer ${token}` } };
+      if (editingProtocol?.id) {
+        await axios.patch(`${url}/${editingProtocol.id}`, protocolForm, config);
+      } else {
+        await axios.post(url, protocolForm, config);
+      }
+      setShowProtocolModal(false);
+      setEditingProtocol(null);
+      setProtocolForm({ title: '', description: '', type: 'Medical' });
+      await fetchEmergencyData();
+    } catch (err: any) {
+      setError(err.response?.data?.message || 'Failed to save emergency protocol');
     }
-    setShowProtocolModal(false);
-    setEditingProtocol(null);
-    setProtocolForm({ title: '', description: '', type: 'Medical' });
   };
 
-  const handleDeleteContact = (id: number) => {
-    setContacts(contacts.filter(c => c.id !== id));
+  const handleDeleteContact = async (id: number) => {
+    if (!confirm('Delete this emergency contact?')) return;
+    try {
+      const token = localStorage.getItem('soho_auth_token');
+      await axios.delete(`${API_BASE_URL}/transport-manager/emergency-management/contacts/${id}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      await fetchEmergencyData();
+    } catch (err: any) {
+      setError(err.response?.data?.message || 'Failed to delete emergency contact');
+    }
   };
 
-  const handleDeleteProtocol = (id: number) => {
-    setProtocols(protocols.filter(p => p.id !== id));
+  const handleDeleteProtocol = async (id: number) => {
+    if (!confirm('Delete this emergency protocol?')) return;
+    try {
+      const token = localStorage.getItem('soho_auth_token');
+      await axios.delete(`${API_BASE_URL}/transport-manager/emergency-management/protocols/${id}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      await fetchEmergencyData();
+    } catch (err: any) {
+      setError(err.response?.data?.message || 'Failed to delete emergency protocol');
+    }
   };
 
   const getPriorityColor = (priority: string) => {
@@ -180,7 +210,7 @@ const EmergencyManagement = () => {
                     className="btn-edit"
                     onClick={() => {
                       setEditingContact(contact);
-                      setContactForm(contact);
+                      setContactForm({ ...contact, email: contact.email || '' });
                       setShowContactModal(true);
                     }}
                   >

@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { formatDateInAppTimeZone } from '../../../../../../utils/dateTime';
 import { createPortal } from 'react-dom';
 import axios from 'axios';
+import { API_BASE_URL } from '../../../../../../lib/api';
 import ListPagination, { LIST_PAGE_SIZE } from '../../../../shared/ListPagination';
 import './SafetyAudits.css';
 
@@ -60,11 +61,11 @@ const SafetyAudits = () => {
       const token = localStorage.getItem('soho_auth_token');
       
       const [auditsRes, usersRes] = await Promise.all([
-        axios.get('/api/transport-manager/safety-audits', {
+        axios.get(`${API_BASE_URL}/transport-manager/safety-audits`, {
           headers: { Authorization: `Bearer ${token}` },
           params: filter !== 'All' ? { status: filter } : {},
         }),
-        axios.get('/api/users', {
+        axios.get(`${API_BASE_URL}/users`, {
           headers: { Authorization: `Bearer ${token}` },
         }),
       ]);
@@ -115,7 +116,7 @@ const SafetyAudits = () => {
     
     try {
       const token = localStorage.getItem('soho_auth_token');
-      await axios.delete(`/api/transport-manager/safety-audits/${id}`, {
+      await axios.delete(`${API_BASE_URL}/transport-manager/safety-audits/${id}`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       fetchData();
@@ -140,11 +141,11 @@ const SafetyAudits = () => {
       };
 
       if (editingAudit) {
-        await axios.patch(`/api/transport-manager/safety-audits/${editingAudit.id}`, payload, {
+        await axios.patch(`${API_BASE_URL}/transport-manager/safety-audits/${editingAudit.id}`, payload, {
           headers: { Authorization: `Bearer ${token}` },
         });
       } else {
-        await axios.post('/api/transport-manager/safety-audits', payload, {
+        await axios.post(`${API_BASE_URL}/transport-manager/safety-audits`, payload, {
           headers: { Authorization: `Bearer ${token}` },
         });
       }
