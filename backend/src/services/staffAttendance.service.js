@@ -93,8 +93,13 @@ const listStaffTripsForDate = async ({ userId, date, tripType }) => {
         tm.id,
         tm.trip_id,
         tm.route_id,
-        r.routeCode AS route_code,
-        r.routeName AS route_name,
+        COALESCE(NULLIF(r.routeCode, ''), NULLIF(r.route_id, '')) AS route_code,
+        COALESCE(
+          NULLIF(r.routeName, ''),
+          NULLIF(r.route_name, ''),
+          NULLIF(JSON_UNQUOTE(JSON_EXTRACT(tm.route_snapshot, '$.routeName')), ''),
+          NULLIF(JSON_UNQUOTE(JSON_EXTRACT(tm.route_snapshot, '$.route_name')), '')
+        ) AS route_name,
         tm.vehicle_plate,
         tm.driver_name,
         tm.assistant_name,
