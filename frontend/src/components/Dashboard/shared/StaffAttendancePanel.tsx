@@ -231,7 +231,7 @@ export const StaffAttendancePanel = ({ roleLabel }: StaffAttendancePanelProps) =
                             >
                                 <strong>{trip.tripType} Trip</strong>
                                 <span>
-                                    {trip.routeCode} · {formatDeparture(trip.departureTime)}
+                                    {trip.routeName || 'Route name unavailable'} · {formatDeparture(trip.departureTime)}
                                 </span>
                             </button>
                         ))}
@@ -241,9 +241,7 @@ export const StaffAttendancePanel = ({ roleLabel }: StaffAttendancePanelProps) =
                         <div className="staffAttendance__tripMeta">
                             <div>
                                 <span className="staffAttendance__label">Route</span>
-                                <strong>
-                                    {selectedTrip.routeCode} - {selectedTrip.routeName}
-                                </strong>
+                                <strong>{selectedTrip.routeName || 'Route name unavailable'}</strong>
                             </div>
                             <div>
                                 <span className="staffAttendance__label">Vehicle</span>
