@@ -8,7 +8,7 @@ import { driverIncidentApi } from '../../../../../lib/api'
 import type { DriverIncidentReportRecord } from '../../../../../lib/api'
 import { useAuth } from '../../../../../contexts/AuthContext'
 import Loader from '../../../../Loader/Loader'
-import ListPagination, { LIST_PAGE_SIZE } from '../../../shared/ListPagination'
+import ListPagination from '../../../shared/ListPagination'
 import './IncidentsAndAccidents.css'
 
 type IncidentFormState = {
@@ -28,6 +28,7 @@ type ImagePreview = {
 }
 
 type IncidentView = 'report' | 'history'
+const INCIDENT_PAGE_SIZE = 5
 
 const MAX_IMAGE_COUNT = 5
 const MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024
@@ -71,6 +72,7 @@ const DriverIncidentsAndAccidentsMenuItem = () => {
     const [selectedFiles, setSelectedFiles] = useState<File[]>([])
     const [imagePreviews, setImagePreviews] = useState<ImagePreview[]>([])
     const [reports, setReports] = useState<DriverIncidentReportRecord[]>([])
+    const [expandedReportId, setExpandedReportId] = useState<number | null>(null)
     const [searchTerm, setSearchTerm] = useState('')
     const [currentPage, setCurrentPage] = useState(1)
     const [isLoadingReports, setIsLoadingReports] = useState(false)
@@ -89,11 +91,11 @@ const DriverIncidentsAndAccidentsMenuItem = () => {
             report.actionTaken,
         ].some((value) => value?.toLowerCase().includes(query))
     })
-    const pageCount = Math.max(1, Math.ceil(filteredReports.length / LIST_PAGE_SIZE))
+    const pageCount = Math.max(1, Math.ceil(filteredReports.length / INCIDENT_PAGE_SIZE))
     const visiblePage = Math.min(currentPage, pageCount)
     const visibleReports = filteredReports.slice(
-        (visiblePage - 1) * LIST_PAGE_SIZE,
-        visiblePage * LIST_PAGE_SIZE
+        (visiblePage - 1) * INCIDENT_PAGE_SIZE,
+        visiblePage * INCIDENT_PAGE_SIZE
     )
 
     const assignedNumberPlate = user?.numberPlate?.trim() || ''
@@ -236,7 +238,7 @@ const DriverIncidentsAndAccidentsMenuItem = () => {
 
     return (
         <section className="driverIncidentReport">
-            <div className="driverIncidentReport__tabs">
+            <div className="driverIncidentReport__viewSwitch">
                 <button
                     type="button"
                     className={
@@ -474,18 +476,31 @@ const DriverIncidentsAndAccidentsMenuItem = () => {
                                     <div className="driverIncidentReport__historyTop">
                                         <div>
                                             <strong>{report.pointOfIncident || 'Incident report'}</strong>
-                                            <span>{formatDateTime(report.incidentDate, report.incidentTime)}</span>
-                                        </div>
-
-                                        <div className="driverIncidentReport__historyBadges">
-                                            <span className="driverIncidentReport__badge">{report.numberPlate}</span>
-                                            <span className={`driverIncidentReport__statusBadge driverIncidentReport__statusBadge--${String(report.status || 'pending').toLowerCase()}`}>
-                                                {report.status || 'Pending'}
-                                            </span>
+                                            <span>Reported by {[user?.firstName, user?.lastName].filter(Boolean).join(' ') || 'You'}</span>
                                         </div>
                                     </div>
 
+                                    <button
+                                        type="button"
+                                        className="driverIncidentReport__viewButton"
+                                        aria-expanded={expandedReportId === report.id}
+                                        onClick={() => setExpandedReportId((current) => current === report.id ? null : report.id)}
+                                    >
+                                        {expandedReportId === report.id ? 'Hide details' : 'View report'}
+                                    </button>
+
+                                    {expandedReportId === report.id ? <>
                                     <div className="driverIncidentReport__detailGrid">
+                                        <div>
+                                            <h4>Date and Time</h4>
+                                            <p>{formatDateTime(report.incidentDate, report.incidentTime)}</p>
+                                        </div>
+
+                                        <div>
+                                            <h4>Vehicle</h4>
+                                            <p>{report.numberPlate}</p>
+                                        </div>
+
                                         <div>
                                             <h4>Point of accident or incident</h4>
                                             <p>{report.pointOfIncident}</p>
@@ -546,6 +561,7 @@ const DriverIncidentsAndAccidentsMenuItem = () => {
                                             </div>
                                         )}
                                     </div>
+                                    </> : null}
                                 </li>
                             ))}
                         </ul>
@@ -556,6 +572,7 @@ const DriverIncidentsAndAccidentsMenuItem = () => {
                             totalItems={filteredReports.length}
                             onPageChange={setCurrentPage}
                             itemLabel="incident reports"
+                            pageSize={INCIDENT_PAGE_SIZE}
                         />
                     ) : null}
                 </div>

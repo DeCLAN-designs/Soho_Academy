@@ -384,20 +384,19 @@ const DriverComplianceDocumentsUploadsMenuItem = () => {
             <nav className="driverComplianceDocuments__sectionNav" aria-label="Compliance document sections">
                 <button
                     type="button"
-                    className={`driverComplianceDocuments__sectionButton${activeSection === 'upload' ? ' driverComplianceDocuments__sectionButton--active' : ''}`}
-                    onClick={() => setActiveSection('upload')}
-                    aria-pressed={activeSection === 'upload'}
-                >
-                    <strong>Upload document</strong>
-                </button>
-                <button
-                    type="button"
                     className={`driverComplianceDocuments__sectionButton${activeSection === 'uploaded' ? ' driverComplianceDocuments__sectionButton--active' : ''}`}
                     onClick={() => setActiveSection('uploaded')}
                     aria-pressed={activeSection === 'uploaded'}
                 >
-                    <strong>All documents</strong>
-                    <span>{documents.length} saved document{documents.length === 1 ? '' : 's'}</span>
+                    <strong>All Documents</strong>
+                </button>
+                <button
+                    type="button"
+                    className={`driverComplianceDocuments__sectionButton${activeSection === 'upload' ? ' driverComplianceDocuments__sectionButton--active' : ''}`}
+                    onClick={() => setActiveSection('upload')}
+                    aria-pressed={activeSection === 'upload'}
+                >
+                    <strong>Upload Document</strong>
                 </button>
             </nav>
 
@@ -618,7 +617,7 @@ const DriverComplianceDocumentsUploadsMenuItem = () => {
                                             target="_blank"
                                             rel="noreferrer"
                                         >
-                                            Open document
+                                            View
                                         </a>
                                     </li>
                                 )
@@ -646,7 +645,7 @@ const DriverComplianceDocumentsUploadsMenuItem = () => {
                                         <div className="driverComplianceDocuments__documentTop">
                                             <div>
                                                 <strong>{document.documentType}</strong>
-                                                <span>{document.relatedTo} · Uploaded {formatTimestamp(document.createdAt)}</span>
+                                                <span>{document.relatedTo} · Uploaded by {document.uploadedBy} · {formatTimestamp(document.createdAt)}</span>
                                             </div>
                                             <span className="driverComplianceDocuments__validityRange">
                                                 Valid: {formatDateRange(document.validFromDate, document.validToDate)}
@@ -658,7 +657,7 @@ const DriverComplianceDocumentsUploadsMenuItem = () => {
                                             target="_blank"
                                             rel="noreferrer"
                                         >
-                                            Open document
+                                            View
                                         </a>
                                     </li>
                                 ))}
@@ -670,17 +669,17 @@ const DriverComplianceDocumentsUploadsMenuItem = () => {
                         <div className="driverComplianceDocuments__actions">
                             <button
                                 type="button"
-                                className="driverComplianceDocuments__primaryButton"
-                                onClick={() => setActiveSection('upload')}
-                            >
-                                Upload a document
-                            </button>
-                            <button
-                                type="button"
                                 className="driverComplianceDocuments__ghostButton"
                                 onClick={() => setActiveSection('uploaded')}
                             >
-                                View all uploaded documents
+                                All Documents
+                            </button>
+                            <button
+                                type="button"
+                                className="driverComplianceDocuments__primaryButton"
+                                onClick={() => setActiveSection('upload')}
+                            >
+                                Upload Document
                             </button>
                         </div>
                     </section>
