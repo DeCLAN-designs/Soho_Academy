@@ -20,11 +20,11 @@ export default defineConfig(({ mode }) => {
       }),
       VitePWA({
         registerType: 'autoUpdate',
-        includeAssets: ['favicon.ico', 'logo.png', 'pwa-icon.svg'],
+        includeAssets: ['favicon.ico', 'logo.png', 'pwa-icon.svg', 'Soho Academy.png', 'Soho Academy.svg'],
         manifest: {
-          name: 'Soho Transport Management',
-          short_name: 'Soho Transport',
-          description: 'Transport management system for schools',
+          name: 'Soho Academy - School Management System',
+          short_name: 'Soho Academy',
+          description: 'Comprehensive school management system for Soho Academy',
           theme_color: '#670122',
           background_color: '#ffffff',
           display: 'standalone',
@@ -33,7 +33,13 @@ export default defineConfig(({ mode }) => {
           start_url: '/',
           icons: [
             {
-              src: '/pwa-icon.svg',
+              src: '/Soho%20Academy.png',
+              sizes: '1200x900',
+              type: 'image/png',
+              purpose: 'any',
+            },
+            {
+              src: '/Soho%20Academy.svg',
               sizes: 'any',
               type: 'image/svg+xml',
               purpose: 'any',
